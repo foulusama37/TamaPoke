@@ -46,6 +46,15 @@ to its team, and to the people its own credits list for those resources:
 These resources belong to their authors; they are used here in the same
 non-commercial, personal-use spirit as the rest of this project.
 
+## Trainer sprites
+
+The 106 trainer-class sprites (`tools/gen_treinadores.py`, packed into
+`por/treinadores.bin`) were taken from the trainer graphics of **Pokémon Añil
+(Definitive Edition)** and of the fan game **Project Vanguard**, then reduced and
+restyled for the round screen. Credit to both teams and to the graphics
+contributors listed in their own credits (Project Vanguard: `Credits/General
+Development.txt`).
+
 ## Software / hardware
 
 | Component | Author / source |
