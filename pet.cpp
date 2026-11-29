@@ -233,13 +233,26 @@ uint8_t Pet::aventuraItem(uint16_t i) const {
   else if (r < 94) bolsillo = BP_BALL;
   else if (r < 98) bolsillo = BP_EVO;
   else { bolsillo = BP_HELD; mega = true; }
+  // Leva 82: a Shiny Potion SAI do sorteio por igual. Valia o mesmo que
+  // uma Antidote (1 entre 30 da bolsa de batalha, ~1% por tirada, uma a
+  // cada ~8 aventuras de 8 h) e o dono reclamou: "ta vindo com frequencia
+  // grande". Agora tem tirada propria, 1 em AV_SHINY_EM dentro da bolsa
+  // de batalha: ~0,2% por tirada, ~1 a cada 40 aventuras cheias.
+  if (bolsillo == BP_BATTLE && avMezcla(avSeed, i, 3) % AV_SHINY_EM == 0) {
+    for (uint16_t k = 1; k < ITEM_COUNT; k++)
+      if (ITEM_TBL[k].fx == IT_SHINY) return (uint8_t)k;
+  }
+  auto entra = [&](uint16_t k) {
+    return ITEM_TBL[k].pocket == bolsillo && (ITEM_TBL[k].fx == IT_MEGA) == mega &&
+           ITEM_TBL[k].fx != IT_SHINY;
+  };
   uint16_t n = 0;
   for (uint16_t k = 1; k < ITEM_COUNT; k++)
-    if (ITEM_TBL[k].pocket == bolsillo && (ITEM_TBL[k].fx == IT_MEGA) == mega) n++;
+    if (entra(k)) n++;
   if (!n) return 0;
   uint16_t alvo = (uint16_t)(avMezcla(avSeed, i, 2) % n);
   for (uint16_t k = 1; k < ITEM_COUNT; k++)
-    if (ITEM_TBL[k].pocket == bolsillo && (ITEM_TBL[k].fx == IT_MEGA) == mega && alvo-- == 0)
+    if (entra(k) && alvo-- == 0)
       return (uint8_t)k;
   return 0;
 }
@@ -1515,6 +1528,18 @@ uint16_t Pet::wildLevelFor(int16_t dex) const {
   return n ? n : 1;
 }
 
+int16_t Pet::pickTrainerSpecies(uint8_t tr, uint8_t hour) const {
+  // Sorteos del reparto de la hierba hasta que salga uno de los tipos de la
+  // clase. 48 porque el tipo mas raro de una region (hielo en Kanto) sale
+  // ~1 de cada 30: con 48 casi siempre aparece si lo hay. La bateria mide
+  // cuantas veces no (test treinadores82.*).
+  for (uint8_t k = 0; k < 48; k++) {
+    int16_t d = pickWildSpecies(hour, true);
+    if (d > 0 && trainerUsa(tr, d)) return d;
+  }
+  return 0;
+}
+
 void Pet::rollWild(uint8_t hour) {
   if (wildTtl > 0 && --wildTtl == 0) wildDex = 0;   // se canso de esperar
   if (wildGap > 0) wildGap--;
@@ -1528,7 +1553,12 @@ void Pet::rollWild(uint8_t hour) {
   if (wildWait < 255) wildWait++;
   if (random(100) >= (int)pct) return;
   // O aviso automatico e sempre um treinador (ver abaixo): sem lendario.
-  int16_t d = pickWildSpecies(hour, true);
+  // Leva 82: primeiro QUEM e, depois o bicho dos tipos dele. Se a regiao
+  // nao tem nenhum desses tipos ali, sai um qualquer e o battleStart o
+  // troca por um do tipo certo (gymTrainerSpecies vive no battle_ui).
+  const uint8_t tr = (uint8_t)random(TRAINER_COUNT);
+  int16_t d = pickTrainerSpecies(tr, hour);
+  if (d <= 0) d = pickWildSpecies(hour, true);
   // El contador se borra cuando SALE uno de verdad, no al ganar el
   // sorteo: si la hora no tiene ningun bicho que ofrecer, la espera
   // acumulada no se puede tirar a la basura.
@@ -1545,7 +1575,7 @@ void Pet::rollWild(uint8_t hour) {
   // el camino hasta el gimnasio. Su bicho no se captura pero paga mejor,
   // y el nivel es el MISMO que el tuyo: lo que sube el liston es que
   // salen varios seguidos y tu vas gastando PS y PP por el camino.
-  wildTrainer = (int8_t)random(TRAINER_COUNT);
+  wildTrainer = (int8_t)tr;
   wildShiny = false;     // el bicho de un entrenador es suyo, no un hallazgo
   wildTtl = WILD_TTL_MIN;
 }

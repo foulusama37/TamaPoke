@@ -4037,17 +4037,27 @@ TEST(gimnasio, los_tres_de_la_casa_pelean_por_debajo_del_lider) {
 TEST(gimnasio, cada_casa_tiene_sus_tres_caras_y_no_se_salen_de_la_tabla) {
   // El indice sale de una cuenta, no de una tabla curada: si algun dia
   // cambia TRAINER_COUNT, esto es lo que avisa de que se sale.
-  for (uint8_t gi = 0; gi < GYM_TOTAL; gi++)
-    for (uint8_t i = 0; i < GYM_TRAINERS; i++)
-      CHECK(gymTrainerIdx(gi, i) < TRAINER_COUNT);
-  // Y los tres de una misma casa son TRES caras distintas, no la misma
-  // repetida: con ocho entrenadores y tres por casa, la cuenta lo da.
-  for (uint8_t gi = 0; gi < GYM_TOTAL; gi++) {
-    uint8_t a = gymTrainerIdx(gi, 0), b = gymTrainerIdx(gi, 1),
-            c = gymTrainerIdx(gi, 2);
-    CHECK_MSG(a != b && b != c && a != c,
-              "la casa " + std::to_string(gi) + " repite cara");
-  }
+  // Leva 82: en TODAS las regiones, y la clase lleva el tipo del gimnasio
+  // (antes el cazabichos abria el gimnasio de agua).
+  int casas = 0;
+  for (uint8_t r = 0; r < REGION_COUNT; r++)
+    for (uint8_t gi = 0; gi < GYM_TOTAL; gi++) {
+      const GymEntry &g = gymAt(r, gi);
+      if (!g.leader || g.type == T_NONE) continue;
+      casas++;
+      uint8_t t[GYM_TRAINERS];
+      for (uint8_t i = 0; i < GYM_TRAINERS; i++) {
+        t[i] = gymTrainerIdx(g.type, r, gi, i);
+        CHECK(t[i] < TRAINER_COUNT);
+        CHECK_MSG(trainerAt(t[i]).tipos & TB(g.type),
+                  std::string(trainerAt(t[i]).name) + " na casa de " + g.leader +
+                  " nao usa o tipo do ginasio");
+      }
+      // Y los tres de una misma casa son TRES caras distintas.
+      CHECK_MSG(t[0] != t[1] && t[1] != t[2] && t[0] != t[2],
+                std::string("a casa de ") + g.leader + " repite cara");
+    }
+  CHECK_MSG(casas > 50, "premisa: recorri as casas de verdade (" + std::to_string(casas) + ")");
 }
 
 TEST(gimnasio, ganar_da_insignia_y_vuelve_a_cerrar_el_porton) {
@@ -7240,4 +7250,105 @@ TEST(relogio81, um_prazo_velho_nao_reacende) {
   // e um prazo de verdade continua valendo depois disso tudo
   p.caress();
   CHECK_MSG(p.showHeart(), "um carinho novo deixou de acender o coracao");
+}
+
+// Leva 82: "a pocao de shiny ta vindo com frequencia grande no modo
+// aventura". Mede-se a FREQUENCIA de verdade em 20 mil aventuras cheias
+// (12 tiradas cada), nao a constante: antes saia em ~1% das tiradas
+// (uma a cada ~8 aventuras); agora tem de ficar perto de 0,2%, e nunca
+// a zero, que ela continua sendo um premio possivel.
+TEST(aventura, a_shiny_potion_e_rara_mas_existe) {
+  Pet p;
+  conEquipoParaAventura(p);
+  const uint8_t shiny = quizItemDe(IT_SHINY);
+  CHECK_MSG(shiny != 0, "premisa: a Shiny Potion existe na tabela");
+  long tiradas = 0, sh = 0, aventurasCom = 0, batalha = 0;
+  for (uint32_t s = 1; s <= 20000; s++) {
+    p.avSeed = s;
+    bool teve = false;
+    for (uint16_t i = 0; i < AV_TETO_MIN / AV_ROLO_MIN; i++) {
+      uint8_t id = p.aventuraItem(i);
+      tiradas++;
+      if (id == shiny) { sh++; teve = true; }
+      if (id && ITEM_TBL[id].pocket == BP_BATTLE) batalha++;
+    }
+    if (teve) aventurasCom++;
+  }
+  double porTirada = 100.0 * sh / tiradas;
+  printf("    shiny potion: %ld em %ld tiradas (%.3f%%), em %ld de 20000 aventuras (1 a cada %.0f)\n",
+         sh, tiradas, porTirada, aventurasCom, aventurasCom ? 20000.0 / aventurasCom : 0.0);
+  CHECK_MSG(sh > 0, "a Shiny Potion sumiu da aventura");
+  CHECK_MSG(porTirada < 0.35, "Shiny Potion frequente demais: " + std::to_string(porTirada) + "% das tiradas");
+  CHECK_MSG(porTirada > 0.10, "Shiny Potion rara demais: " + std::to_string(porTirada) + "% das tiradas");
+  // e a bolsa de batalha continua a sair como antes (~32%)
+  CHECK_MSG(batalha > tiradas * 28 / 100 && batalha < tiradas * 36 / 100,
+            "a bolsa de batalha mudou de peso: " + std::to_string(batalha) + " de " + std::to_string(tiradas));
+}
+
+// ---------------------------------------------------------------- leva 82
+// Os treinadores com o tipo da classe: "o pescador deveria usar pokemons de
+// agua, hiker de terra/pedra". Mede-se o EFEITO: o bicho que o aviso traz.
+TEST(treinadores82, a_tabela_e_assinada_e_os_oito_de_antes_seguem_no_lugar) {
+  CHECK_EQ(trainerFirma(), TRAINER_FIRMA);
+  // Um save guarda o indice do treinador que esta te esperando: os 8 de
+  // antes tem de continuar a ser os mesmos, na mesma ordem.
+  const char *antes[8] = { "BUG CATCHER", "GAMBLER", "SWIMMER", "BIKER",
+                           "SCIENTIST", "HIKER", "FISHERMAN", "ROCKET" };
+  for (uint8_t i = 0; i < 8; i++) CHECK_EQ(std::string(trainerAt(i).name), std::string(antes[i]));
+  CHECK_MSG(TRAINER_COUNT >= 100, "eram para ser ~106 classes");
+  CHECK_MSG(TRAINER_COUNT <= 127, "Pet::wildTrainer e int8_t");
+  for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
+    CHECK_MSG(trainerAt(i).tipos != 0, std::string(trainerAt(i).name) + " sem tipo");
+    CHECK(trainerAt(i).reserva < TRAINER_FLASH);
+  }
+  // Cada tipo tem classes que cheguem para uma casa de ginasio (3 caras).
+  for (uint8_t t = 1; t < T_COUNT; t++) {
+    int n = 0;
+    for (uint8_t i = 0; i < TRAINER_COUNT; i++) if (trainerAt(i).tipos & TB(t)) n++;
+    CHECK_MSG(n >= 4, "tipo " + std::to_string(t) + " so tem " + std::to_string(n) + " classes");
+  }
+}
+
+TEST(treinadores82, o_bicho_do_aviso_e_do_tipo_da_classe) {
+  randomSeed(8201);
+  Pet p;
+  makePet(p, 4);
+  setStats(p, 90, 90, 90, 90);
+  setLevel(p, 30);
+  p.hpSync();
+  int vistos = 0, certos = 0, porRegiao[REGION_COUNT] = { 0 };
+  for (uint8_t r = 0; r < REGION_COUNT; r++) {
+    p.region = r;
+    p.badges = 4;
+    for (int i = 0; i < 400; i++) {
+      p.wildGap = 0; p.wildTtl = 0; p.wildDex = 0; p.wildTrainer = -1;
+      p.rollWild((uint8_t)(i % 24));
+      if (!p.wildDex || p.wildTrainer < 0) continue;
+      vistos++;
+      porRegiao[r]++;
+      if (trainerUsa((uint8_t)p.wildTrainer, p.wildDex)) certos++;
+    }
+  }
+  printf("    aviso de treinador: %d de %d ja com o tipo da classe (%.1f%%); o resto o battleStart troca%c",
+         certos, vistos, vistos ? 100.0 * certos / vistos : 0.0, 10);
+  CHECK_MSG(vistos > 500, "premisa: sairam avisos (" + std::to_string(vistos) + ")");
+  // A maioria ja vem certa da hierba; os que nao, o battleStart pede por
+  // tipo (ver o teste de ui). Antes era ~1 em 6 por acaso.
+  CHECK_MSG(certos * 100 >= vistos * 85, "so " + std::to_string(certos) + " de " + std::to_string(vistos));
+}
+
+TEST(treinadores82, as_classes_variam) {
+  randomSeed(8202);
+  Pet p;
+  makePet(p, 4);
+  setStats(p, 90, 90, 90, 90);
+  p.badges = 4;
+  bool visto[TRAINER_COUNT] = { false };
+  int n = 0;
+  for (int i = 0; i < 6000; i++) {
+    p.wildGap = 0; p.wildTtl = 0; p.wildDex = 0; p.wildTrainer = -1;
+    p.rollWild(12);
+    if (p.wildTrainer >= 0 && !visto[p.wildTrainer]) { visto[p.wildTrainer] = true; n++; }
+  }
+  CHECK_MSG(n >= TRAINER_COUNT * 9 / 10, "so apareceram " + std::to_string(n) + " classes");
 }

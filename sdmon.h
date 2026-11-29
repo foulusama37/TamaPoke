@@ -350,6 +350,31 @@ struct SdTira {
 extern SdTira insigniasSd;   // /por/insignias.bin, grupo = regiao
 extern SdTira fitasSd;       // /por/fitas.bin, grupo 0, indice = conquista
 
+// UN treinador do cartao (/por/treinadores.bin, TPTR, tools/gen_treinadores.py).
+// Leva 82: sao 106 classes; um SdTira carrega um grupo inteiro de ate 32, e
+// a casa do ginasio mostra TRES ao mesmo tempo, que podem cair em grupos
+// diferentes —— cada quadro releria o cartao. Este carrega um so, e a casa
+// usa tres destes.
+//
+//   "TPTR" u8 ver=1 u8 n u16 0 u32 firma   u32 deslocamento[n]
+//   entrada: u8 indice, w, h, 0, u16 cores, u16 bytes RLE, paleta, RLE
+//
+// Duas assinaturas: a entrada diz o SEU indice, e a firma do cabecalho tem
+// de ser a da tabela do firmware (trainerFirma) —— um cartao de outra
+// versao, com uma classe inserida no meio, desenharia a vizinha. Sem
+// cartao ou com firma errada, get() da nullptr e quem pinta usa a reserva.
+struct SdTreinador {
+  int16_t idx = -1;        // carregado; -1 = nenhum
+  Art art = { 0, 0, nullptr, nullptr, 0 };
+  uint8_t *blob = nullptr;
+  int16_t falhou = -1;
+  uint32_t falhouEm = 0;
+  bool load(uint8_t i, uint32_t firma);
+  void unload();
+  const Art *get(uint8_t i, uint32_t firma) { return load(i, firma) ? &art : nullptr; }
+};
+extern SdTreinador treinadorSd[3];   // [0] o do caminho e o 1o da casa; [1],[2] os outros
+
 // Confere /snd/golpes.txt (pack_audio.py) contra a tabela de golpes do
 // firmware, FILA A FILA: o MOVE_COUNT declarado e o nome de cada fila.
 // true so se tudo bate. Vive aqui e nao no audio.cpp para poder ser

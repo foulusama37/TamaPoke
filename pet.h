@@ -401,6 +401,7 @@ static inline uint8_t quizPremioCheio(uint8_t *qtd) {
 #define AV_ENTERO_MIN 120      // hasta aqui cuenta entero; de aqui al techo, la mitad
 #define AV_ROLO_MIN 40         // una tirada de objeto cada tanto
 #define AV_MAX_ITENS 8
+#define AV_SHINY_EM 150      // Shiny Potion: 1 em 150 tiradas da bolsa de batalha (leva 82)
 #define AV_DE_LA_CAJA 6        // cuantos del banco salen en cada aventura
 #define AV_MAX_ELENCO (TEAM_SLOTS + AV_DE_LA_CAJA)
 struct AvParticipa {
@@ -1122,6 +1123,10 @@ public:
   // terminada, nem os que entram no peso comum com as oito insignias.
   // Um lendario e um encontro, nao o bicho de um treinador qualquer.
   int16_t pickWildSpecies(uint8_t hour, bool deTreinador = false) const;
+  // Leva 82: o bicho de um TREINADOR da classe `tr`: do mesmo reparto que a
+  // hierba (bioma, hora, insignias), mas so dos tipos da classe. 0 se a
+  // regiao nao tem nenhum ali: quem chama pede por tipo (gymTrainerSpecies).
+  int16_t pickTrainerSpecies(uint8_t tr, uint8_t hour) const;
   // El sorteo APARTE de los legendarios de una region ya terminada.
   // Devuelve 0 si no toca ninguno. Publica para poder medirla.
   int16_t rollLegendary(uint8_t hour) const;

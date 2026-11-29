@@ -341,6 +341,49 @@ bool sdFirmaGolpes(uint16_t n, const char *(*nome)(uint16_t)) {
 SdPor porMon;
 SdTira insigniasSd("/por/insignias.bin", "TPIN");
 SdTira fitasSd("/por/fitas.bin", "TPFT");
+SdTreinador treinadorSd[3];
+
+void SdTreinador::unload() {
+  if (blob) { free(blob); blob = nullptr; }
+  idx = -1;
+  art = { 0, 0, nullptr, nullptr, 0 };
+}
+
+bool SdTreinador::load(uint8_t i, uint32_t firma) {
+  if (idx == i && blob) return true;
+  if (falhou == i && millis() - falhouEm < 5000) return false;
+  unload();
+  if (!sdUsable()) return false;
+  File f = SD_MMC.open("/por/treinadores.bin", FILE_READ);
+  uint8_t cab[12], e[8];
+  uint32_t fi = 0, off = 0;
+  uint16_t np = 0, nr = 0;
+  bool ok = f && f.read(cab, 12) == 12 && memcmp(cab, "TPTR", 4) == 0 && cab[4] == 1 &&
+            i < cab[5];
+  if (ok) memcpy(&fi, cab + 8, 4);
+  ok = ok && fi == firma && f.seek(12 + 4UL * i) && f.read((uint8_t *)&off, 4) == 4 && off &&
+       f.seek(off) && f.read(e, 8) == 8;
+  if (ok) { memcpy(&np, e + 4, 2); memcpy(&nr, e + 6, 2); }
+  // A assinatura da entrada: o SEU indice.
+  ok = ok && e[0] == i && e[1] && e[2] && np && np <= 256 && nr;
+  const uint32_t tam = 2UL * np + nr;
+  if (ok) blob = (uint8_t *)ps_malloc(tam);
+  ok = ok && blob && f.read(blob, tam) == (int)tam;
+  if (f) f.close();
+  if (!ok) {
+    unload();
+    falhou = i;
+    falhouEm = millis();
+    return false;
+  }
+  art.w = e[1];
+  art.h = e[2];
+  art.pal = (const uint16_t *)blob;
+  art.rle = blob + 2UL * np;
+  art.rleLen = nr;
+  idx = i;
+  return true;
+}
 
 void SdTira::unload() {
   if (blob) free(blob);

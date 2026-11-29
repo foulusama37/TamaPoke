@@ -310,7 +310,16 @@ static void btSorteaDelCamino(int16_t &d, uint16_t &nv) {
     d = gymTrainerSpecies(g.type, (uint8_t)nv);
     if (d < 1) d = pet.pickWildSpecies(hora, true);
   } else {
-    d = pet.pickWildSpecies(hora, true);
+    // Leva 82: del tipo de su clase, como el primero (ver battleStart).
+    const uint8_t tr = (uint8_t)(bt.trainer >= 0 ? bt.trainer : 0);
+    d = pet.pickTrainerSpecies(tr, hora);
+    if (d < 1) {
+      int16_t base = pet.pickWildSpecies(hora, true);
+      uint16_t nvb = base > 0 ? pet.wildLevelFor(base) : pet.battleLevel();
+      d = gymTrainerSpecies(trainerTipo(tr, (uint32_t)random(1000)),
+                            (uint8_t)(nvb > 255 ? 255 : nvb));
+      if (d < 1) d = base;
+    }
     nv = pet.wildLevelFor(d);
   }
 }
@@ -360,6 +369,15 @@ void battleStart(int16_t foeDex, uint16_t foeLevel, int8_t gym,
                  bool revancha) {
   if (pet.isEgg() || foeDex < 1 || foeDex > DEX_COUNT) return;
   if (!pet.canBattle()) return;   // muy tocado: primero hay que cuidarlo
+  // Leva 82: el bicho de un entrenador del CAMINO es de los tipos de su
+  // clase. Pet::rollWild ya lo busca asi en la hierba de la region; si no
+  // habia ninguno (o el aviso vino de un guion), aqui se pide por tipo.
+  // La casa del gimnasio ya sale del tipo del gimnasio (gymTrainerSpecies).
+  if (gym < 0 && trainer >= 0 && gymTr < 0 && !trainerUsa((uint8_t)trainer, foeDex)) {
+    int16_t d2 = gymTrainerSpecies(trainerTipo((uint8_t)trainer, (uint32_t)random(1000)),
+                                   (uint8_t)(foeLevel > 255 ? 255 : foeLevel));
+    if (d2 > 0) foeDex = d2;
+  }
   bt.rematch = revancha && gym >= 0;   // solo un desafio se revancha
   bt.insigniaDada = false;
   bt.gym = gym;                   // -1 = salvaje; si no, indice en GYM_TBL

@@ -46,7 +46,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.48"
+#define FW_VERSION "1.49"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -218,6 +218,11 @@ struct {
 } beh;
 #define PET_GROUND 304  // linea de suelo de la mascota
 PmdMon galleryPmd;  // sprite grande de la vista detalle de la galeria (PMD/TPK2, legal)
+// Leva 82: o "quem e esse Pokemon?" desenha o sprite do PMD em silhueta. A
+// miniatura da Pokedex ampliada nao dava: "alguns literalmente sao quase
+// impossiveis de distinguir ali". Proprio, e nao o da galeria, para que
+// abrir uma nao descarregue a outra.
+PmdMon quizPmd;
 
 // galeria pokedex
 bool galleryOpen = false;
@@ -350,7 +355,7 @@ uint8_t bagPocket = 0;        // BP_*: pestana abierta en la bolsa
 #define SLOT_Y 66
 #define SLOT_W 152
 #define SLOT_H 28
-#define SLOT_NOME_CJK_Y 5   // leva 80: nome JA/KO: tinta nas linhas 2-16 da caixa (o kana sobe 3 px acima do "A", o hangul desce 1 a mais)
+#define SLOT_NOME_CJK_Y 6   // leva 80/82: nome JA/KO: tinta nas linhas 2-17 da caixa. Era 5, e o "き" de きしかいせい (Reversal) subia ate a linha 1, encostado na borda (o teste so pegou quando o sorteio deu esse golpe)
 #define SLOT_PP_CJK_Y 19    // e o "PP" na 5x7 nas linhas 19-25 (bordas em 0 e 27)
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
 bool manualQrOpen = false;    // o QR do manual, aberto pelo botao do topo dos ajustes
@@ -4574,6 +4579,16 @@ void clockTap(int16_t x, int16_t y) {
 //
 // Se puede ignorar sin coste: a los WILD_TTL_MIN minutos se va solo. Eso es
 // lo que deja que siga siendo un tamagotchi y no una lista de tareas.
+// El dibujo de la clase `tr` (leva 82): del cartao, en el hueco `slot` de
+// treinadorSd (la casa del gimnasio pinta tres a la vez); sin cartao, o con
+// el de otra version, el de flash que mas se le parece.
+const Art &trainerArt(uint8_t tr, uint8_t slot) {
+  const Art *a = treinadorSd[slot < 3 ? slot : 0].get(tr, TRAINER_FIRMA);
+  if (a) return *a;
+  uint8_t r = trainerAt(tr).reserva;
+  return *ART_TRAINER[r < TRAINER_FLASH ? r : 0];
+}
+
 void drawWildMark() {
   int bob = (int)(sinf(millis() * 0.006f) * 5.0f);
   int cy = WILD_MARK_Y + bob;
@@ -4581,7 +4596,7 @@ void drawWildMark() {
   // antes de tocar: pega mas fuerte, su bicho no se captura y a cambio paga
   // mejor, y decidir si vas o no es media gracia del aviso.
   if (pet.wildTrainer >= 0) {
-    const Art &a = *ART_TRAINER[(uint8_t)pet.wildTrainer % 8];
+    const Art &a = trainerArt((uint8_t)pet.wildTrainer, 0);
     drawArt(a, WILD_MARK_X, cy + 40, 1);
     // El bocadillo del "!" del Anil (Animations/029-Emotion01), que es
     // el que sale cuando un entrenador te ve. Antes era el caracter "!"
@@ -4723,10 +4738,15 @@ static void quizPrompt(char *out, size_t n) {
 #define QZ_BTN_GAP 62
 // "Quem e esse Pokemon?": o dibujo vai entre o enunciado e os botoes, e
 // os botoes descem. A resposta (CORRECT/WRONG) desce junto.
-#define QZ_WHO_Y0 224
-#define QZ_WHO_GAP 58
-#define QZ_WHO_H 50
+#define QZ_WHO_Y0 236
+#define QZ_WHO_GAP 54
+#define QZ_WHO_H 46
 #define QZ_WHO_IMG_Y 166
+// Leva 82: o sprite do PMD apoia os pes em QZ_WHO_CHAO e o corpo mede ate
+// QZ_WHO_ALTO px (o enunciado acaba em ~122, os botoes comecam em 236).
+#define QZ_WHO_CHAO 228
+#define QZ_WHO_ALTO 96
+#define QZ_WHO_LARGO 300
 static int qzBtnY(int i) {
   return quizQ.kind == QZ_WHO ? QZ_WHO_Y0 + i * QZ_WHO_GAP : QZ_BTN_Y0 + i * QZ_BTN_GAP;
 }
@@ -4793,8 +4813,38 @@ void renderQuiz() {
   if (quem) {
     // O dibujo a 2x (80 px). Em silhueta, todo preto ate responder: depois
     // de tocar se revela a cor, que e metade da graca.
-    const uint8_t *th = thumbs.get(quizQ.subjDex);
-    if (th) drawThumbFit(th, CX, QZ_WHO_IMG_Y, 80, quizQ.silueta && quizPick < 0);
+    // Leva 82: o sprite do PMD. Colorido; em silhueta SO a quinta (a
+    // dificil, que paga melhor), ate responder. Escala
+    // inteira pela TINTA (o lienzo mente, ver PmdAct::top), centrado pela
+    // tinta tambem. Sem o sprite no cartao, a miniatura de antes.
+    const PmdAct &qa = quizPmd.acts[PMD_IDLE];
+    if (quizPmd.loaded && qa.frames) {
+      int tw = (qa.inkR >= qa.inkL) ? qa.inkR - qa.inkL + 1 : qa.w;
+      int s = QZ_WHO_ALTO / qa.inkH();
+      while (s > 1 && tw * s > QZ_WHO_LARGO) s--;
+      if (s < 1) s = 1;
+      if (s > 4) s = 4;
+      // Os grandes (Pidgeotto voando: 116 px de corpo, Yveltal 148) nao
+      // cabem nem a 1x: esses vao reduzidos por um fator, pelo mesmo
+      // caminho de deformacao que o combate usa. Medido nas 1025 pelo
+      // teste quem_e_pmd_cabe_e_se_ve_em_todas_as_especies.
+      // E o arredondamento da escala inteira para baixo perde ate metade
+      // (Gengar e Snorlax ficavam com ~60 px): o fator tambem completa
+      // ate o alto pedido, no maximo 1.5x por cima da escala inteira.
+      float k = QZ_WHO_ALTO / (float)(qa.inkH() * s);
+      if (tw * s * k > QZ_WHO_LARGO) k = QZ_WHO_LARGO / (float)(tw * s);
+      if (k > 1.5f) k = 1.5f;
+      if (k > 0.97f && k < 1.03f) k = 1.0f;
+      int cx = CX + (int)((qa.w * 0.5f - (qa.inkL + qa.inkR + 1) * 0.5f) * s * k);
+      if (qa.inkR < qa.inkL) cx = CX;
+      PetFx qf;
+      qf.sx = qf.sy = k;
+      drawPmdActM(quizPmd, PMD_IDLE, cx, QZ_WHO_CHAO, 0, true, quizQ.silueta && quizPick < 0,
+                  (uint8_t)s, k != 1.0f ? &qf : nullptr, 0);
+    } else {
+      const uint8_t *th = thumbs.get(quizQ.subjDex);
+      if (th) drawThumbFit(th, CX, QZ_WHO_IMG_Y, 80, quizQ.silueta && quizPick < 0);
+    }
   }
 
   for (int i = 0; i < QUIZ_OPTS; i++) {
@@ -4845,6 +4895,7 @@ void quizNextQ() {
     quizPrize = dados ? it : 0;
     quizPrizeQtd = dados ? dados : 1;
     if (quizPrize) jinglePlay(JIN_BADGE);
+    quizPmd.unload();
     return;
   }
   if (quizIdx == QUIZ_LEN - 1 && quizHits == QUIZ_LEN - 1) {
@@ -4863,6 +4914,9 @@ void quizNextQ() {
     if (quizQ.kind == QZ_WHO && !thumbs.get(quizQ.subjDex)) quizUna(quizQ, QZ_MOVE_TYPE);
   }
   quizLastKind = quizQ.kind;
+  // O sprite grande da pergunta "quem e": carrega so quando ela vem.
+  quizPmd.unload();
+  if (quizQ.kind == QZ_WHO) quizPmd.load(quizQ.subjDex);
 }
 
 void quizStart() {
@@ -4880,7 +4934,7 @@ void quizStart() {
 }
 
 void quizTap(int16_t x, int16_t y) {
-  if (quizEnd) { quizOpen = false; return; }
+  if (quizEnd) { quizOpen = false; quizPmd.unload(); return; }
   if (quizPick >= 0) {                 // ensenando el resultado
     if (millis() < quizUntil) return;  // un momento para leerlo
     quizAuto = 0;
@@ -5598,7 +5652,7 @@ static void gymDrawTrainers(const GymEntry &g) {
     int x = GYMTR_X0 + i * (GYMTR_W + GYMTR_GAP);
     bool ganado = (i < hecho);
     bool toca = (i == hecho);
-    const Art &spr = *ART_TRAINER[gymTrainerIdx(pet.gymNext(), i)];
+    const Art &spr = trainerArt(gymTrainerIdx(g.type, pet.region, pet.gymNext(), i), i);
     gfx->fillRoundRect(x, GYMTR_Y0, GYMTR_W, GYMTR_H, 12,
                        toca ? CARD_DIM : CARD_PAPER);
     // El que toca, con filo que late: es lo unico que se puede tocar en
@@ -5813,7 +5867,7 @@ void cardGymTap(int16_t x, int16_t y) {
         if (d < 1) { sfxPlay(SFX_DENY); return; }
         cardOpen = false;
         battleStart(d, gymTrainerLevel(g, i), -1, false,
-                    (int8_t)gymTrainerIdx(pet.gymNext(), i), (int8_t)i);
+                    (int8_t)gymTrainerIdx(g.type, pet.region, pet.gymNext(), i), (int8_t)i);
         return;
       }
     }

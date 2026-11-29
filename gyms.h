@@ -28,11 +28,25 @@
 // medir —— si llegas o no llegas.
 #define GYM_TRAINERS 3
 
-// Quien es el i-esimo de la casa del gimnasio G. Cuenta fija sobre los
-// ocho de a pie: el primero de Pewter es SIEMPRE el mismo y se reconoce
-// al volver, sin una tabla de 13x3 que curar a mano.
-static inline uint8_t gymTrainerIdx(uint8_t gym, uint8_t i) {
-  return (uint8_t)(((uint16_t)gym * GYM_TRAINERS + i) % TRAINER_COUNT);
+// Quien es el i-esimo de la casa del gimnasio G. Cuenta fija: el primero de
+// Pewter es SIEMPRE el mismo y se reconoce al volver, sin una tabla de 13x3
+// que curar a mano.
+//
+// Leva 82: sale de las clases que llevan EL TIPO DEL GIMNASIO (en un
+// gimnasio de hielo, esquiadores; en uno de fantasma, la medium y la Hex
+// Maniac). Antes era la misma cuenta sobre los ocho de siempre, y el
+// cazabichos abria el gimnasio de agua. Separados n/3 en la lista para que
+// los tres no sean el mismo dibujo en chico y en chica.
+static inline uint8_t gymTrainerIdx(uint8_t tipo, uint8_t region, uint8_t gym, uint8_t i) {
+  uint8_t lista[TRAINER_COUNT];
+  uint8_t n = 0;
+  for (uint8_t k = 0; k < TRAINER_COUNT; k++)
+    if (tipo != T_NONE && (TRAINER_TBL[k].tipos & TB(tipo))) lista[n++] = k;
+  if (n < GYM_TRAINERS)   // tipo sin clases (no pasa: lo mide la bateria)
+    return (uint8_t)(((uint16_t)gym * GYM_TRAINERS + i) % TRAINER_COUNT);
+  const uint16_t base = (uint16_t)(region * 7u + gym * 3u);
+  const uint16_t paso = n / GYM_TRAINERS;
+  return lista[(base + (uint16_t)i * paso) % n];
 }
 
 struct GymEntry {

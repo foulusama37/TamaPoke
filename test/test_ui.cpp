@@ -7971,6 +7971,7 @@ TEST(interfaz, o_bicho_abandonado_chama_com_o_grito) {
   CHECK_MSG(a.find("cry:#" + std::to_string(pet.speciesId) + " ") != std::string::npos,
             "abandonado e nao chamou: " + a);
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8018,7 +8019,7 @@ void quizStart();
 void quizTap(int16_t x, int16_t y);
 // O centro do botao i, com a MESMA conta da tela (qzBtnY e static la).
 static int qzCentroY(int i) {
-  return quizQ.kind == QZ_WHO ? 224 + i * 58 + 25 : 186 + i * 62 + 27;
+  return quizQ.kind == QZ_WHO ? 236 + i * 54 + 23 : 186 + i * 62 + 27;
 }
 static void qzResponde(bool certo) {
   int i = certo ? quizQ.right : (quizQ.right + 1) % QUIZ_OPTS;
@@ -8063,6 +8064,7 @@ TEST(quiz_ui, quatro_certas_e_a_quinta_e_quem_e_em_silhueta) {
   volcaPantalla("quiz_premio");
   quizTap(233, 233);
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8094,6 +8096,7 @@ TEST(quiz_ui, tres_de_quatro_e_a_quinta_e_normal) {
   }
   CHECK_MSG(viuQuemColorido, "em 12 rondas nao saiu nenhum quem e colorido");
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8176,14 +8179,17 @@ TEST(formas_ui, o_meu_aegislash_vira_filo_e_volta) {
   CHECK_MSG(marcaPmdT(pmd) == marcaPmdT(escudo), "e volta ao escudo");
   cierraElCombate();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
 TEST(formas_ui, o_zoroark_do_treinador_entra_com_a_cara_do_ultimo) {
   int8_t tr = -1;
+  // Leva 82: o treinador do caminho so usa os tipos da classe, entao tem
+  // de ser um que use SOMBRIO, ou o battleStart troca o Zoroark.
   for (uint8_t i = 0; i < TRAINER_COUNT && tr < 0; i++)
-    if (trainerAt(i).team >= 2) tr = (int8_t)i;
-  CHECK_MSG(tr >= 0, "premissa: um treinador com dois ou mais");
+    if (trainerAt(i).team >= 2 && trainerUsa(i, 571)) tr = (int8_t)i;
+  CHECK_MSG(tr >= 0, "premissa: um treinador sombrio com dois ou mais");
   arranca();
   cierraElCombate();
   if (pet.awaitingStarter()) pet.chooseStarter(1);
@@ -8243,6 +8249,7 @@ TEST(formas_ui, o_meu_ditto_transformado_fica_com_o_desenho_do_outro) {
   CHECK_MSG(marcaPmdT(pmd) == marcaPmdT(outro), "o Ditto voltou a ser Ditto no desenho");
   cierraElCombate();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8299,6 +8306,7 @@ TEST(fotos71, as_tres_telas) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8440,6 +8448,7 @@ TEST(carteles71, as_tres_telas_tem_a_cara_nova) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8546,6 +8555,7 @@ TEST(fotos72, a_pokedex_com_vistos) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8597,6 +8607,7 @@ TEST(vistos72, o_rival_da_batalha_fica_visto_na_pokedex) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8629,6 +8640,7 @@ TEST(vistos72, a_grade_tem_tres_estados_e_o_anel_do_cacado) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8668,6 +8680,7 @@ TEST(vistos72, na_ficha_do_visto_o_botao_liga_e_desliga_a_cacada) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -8689,6 +8702,7 @@ TEST(vistos72, o_lendario_visto_nao_tem_botao_e_o_toque_nao_caca) {
   setLang(langAntes);
   applyLangFont();
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -9894,6 +9908,7 @@ TEST(quiz_ui, sem_tocar_a_proxima_vem_sozinha) {
   avanza(100);
   CHECK_MSG(!quizOpen, "o toque na tela do premio nao fechou");
   pet = guarda;
+  cardPage = 0;
   todoCerradoT();
 }
 
@@ -10691,4 +10706,155 @@ TEST(textos80, o_nome_do_golpe_nao_pisa_no_pp) {
   }
   setLang(LANG_EN);
   applyLangFont();
+}
+
+// Leva 82: o "quem e" desenha o sprite do PMD em silhueta. Mede-se nas
+// 1025 especies o ALTO DE CORPO que o desenhador pintou de verdade (a
+// sonda ultimoAltoPintado), nao a conta: o corpo tem de caber entre o
+// enunciado (acaba em ~122) e o chao (228), e nao pode sair minusculo,
+// que era justamente a queixa ("quase impossiveis de distinguir").
+extern PmdMon quizPmd;
+extern int16_t ultimoAltoPintado;
+void renderQuiz();
+TEST(quiz_ui, quem_e_pmd_cabe_e_se_ve_em_todas_as_especies) {
+  arranca();
+  todoCerradoT();
+  if (pet.awaitingStarter()) pet.chooseStarter(1);
+  while (pet.isEgg()) pet.eggTap();
+  quizStart();
+  avanza(50);
+  int semSprite = 0, menor = 999, maior = 0, dMenor = 0, dMaior = 0, pequenos = 0;
+  for (int d = 1; d <= DEX_COUNT; d++) {
+    quizQ.kind = QZ_WHO;
+    quizQ.subjDex = (int16_t)d;
+    quizPick = -1;
+    quizPmd.unload();
+    if (!quizPmd.load((int16_t)d)) { semSprite++; continue; }
+    ultimoAltoPintado = -1;
+    renderQuiz();
+    int h = ultimoAltoPintado;
+    CHECK_MSG(h > 0, "dex " + std::to_string(d) + " nao pintou nada");
+    CHECK_MSG(h <= 104, "dex " + std::to_string(d) + " invade o enunciado: alto " + std::to_string(h));
+    if (h > 0 && h < menor) { menor = h; dMenor = d; }
+    if (h > maior) { maior = h; dMaior = d; }
+    if (h > 0 && h < 48) pequenos++;
+  }
+  // As telas de previa (silhueta e revelado) de alguns bichos de formas
+  // bem diferentes: um pequeno, um largo, um alto, um que voa, um grande.
+  const int amostra[] = {25, 7, 94, 130, 143, 6, 17, 715};
+  for (int d : amostra) {
+    quizQ.kind = QZ_WHO;
+    quizQ.subjDex = (int16_t)d;
+    quizQ.opt[0] = dexName(d);
+    quizQ.right = 0;
+    quizPmd.unload();
+    char nome[48];
+    quizPick = -1;
+    quizQ.silueta = false;
+    renderQuiz();                          // sem o sprite = a miniatura de antes
+    snprintf(nome, sizeof(nome), "quiz82_%04d_antes", d);
+    volcaPantalla(nome);
+    quizPmd.load((int16_t)d);
+    renderQuiz();                          // pergunta normal: colorido
+    snprintf(nome, sizeof(nome), "quiz82_%04d_normal", d);
+    volcaPantalla(nome);
+    quizQ.silueta = true;                  // a quinta: silhueta ate responder
+    renderQuiz();
+    snprintf(nome, sizeof(nome), "quiz82_%04d_sil", d);
+    volcaPantalla(nome);
+    quizPick = 0;
+    renderQuiz();
+    snprintf(nome, sizeof(nome), "quiz82_%04d_cor", d);
+    volcaPantalla(nome);
+  }
+  quizPick = -1;
+  printf("    quem-e PMD: alto %d..%d px (dex %d..%d), %d abaixo de 48 px, %d sem sprite\n",
+         menor, maior, dMenor, dMaior, pequenos, semSprite);
+  CHECK_EQ(semSprite, 0);
+  quizPmd.unload();
+  quizEnd = true;
+  quizTap(233, 233);
+}
+
+// ---------------------------------------------------------------- leva 82
+// Os treinadores: 106 classes com o desenho no cartao, e o time do tipo
+// da classe. Mede-se o que se PINTA e o bicho que SAI, nao a tabela.
+const Art &trainerArt(uint8_t tr, uint8_t slot);
+void renderCard();
+void drawWildMark();
+TEST(treinadores82_ui, os_106_desenhos_vem_do_cartao_e_cabem_na_casa) {
+  arranca();
+  int carregados = 0;
+  for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
+    const Art *a = treinadorSd[0].get(i, TRAINER_FIRMA);
+    CHECK_MSG(a != nullptr, std::string("sem desenho no cartao: ") + trainerAt(i).name);
+    if (!a) continue;
+    carregados++;
+    CHECK_MSG(a->h <= 84, std::string(trainerAt(i).name) + " nao cabe na caixa da casa");
+    CHECK_MSG(a->w <= 96, std::string(trainerAt(i).name) + " largo demais");
+    CHECK(&trainerArt(i, 0) == a);
+  }
+  CHECK_EQ(carregados, (int)TRAINER_COUNT);
+  // Firma de OUTRA versao: nao desenha o vizinho, cai na reserva de flash.
+  treinadorSd[1].unload();
+  CHECK_MSG(treinadorSd[1].get(5, TRAINER_FIRMA ^ 1) == nullptr, "um cartao de outra versao foi aceito");
+  treinadorSd[1].falhou = -1;
+}
+
+TEST(treinadores82_ui, o_time_do_treinador_do_caminho_e_do_tipo_dele) {
+  arranca();
+  cierraElCombate();
+  if (pet.awaitingStarter()) pet.chooseStarter(1);
+  while (pet.isEgg()) pet.eggTap();
+  Pet guarda = pet;
+  randomSeed(8203);
+  int bichos = 0, certos = 0;
+  for (uint8_t tr = 0; tr < TRAINER_COUNT; tr += 3) {
+    pet.sleeping = false;
+    pet.energy = 100;
+    pet.hpLeft = pet.maxHp();
+    // o primeiro de PROPOSITO de outro tipo (Charmander/Caterpie): o
+    // battleStart tem de trocar pelo do tipo da classe
+    int16_t errado = trainerUsa(tr, 4) ? 10 : 4;
+    battleStart(errado, 20, -1, false, (int8_t)tr);
+    CHECK_MSG(bt.open, "premissa: o combate abre");
+    if (!bt.open) continue;
+    uint8_t n = bt.foesLeft;
+    for (uint8_t k = 0; k < n; k++) {
+      int16_t d = bt.b.side[BT_FOE].dex;
+      bichos++;
+      if (trainerUsa(tr, d)) certos++;
+      else CHECK_MSG(false, std::string(trainerAt(tr).name) + " saiu com " + dexName(d));
+      if (k + 1 < n) btNextFoe();
+    }
+    cierraElCombate();
+  }
+  printf("    times de treinador: %d de %d bichos do tipo da classe%c", certos, bichos, 10);
+  CHECK(bichos > 40);
+  pet = guarda;
+  cardPage = 0;
+  todoCerradoT();
+}
+
+TEST(treinadores82_ui, previa_da_casa_e_do_aviso) {
+  arranca();
+  todoCerradoT();
+  if (pet.awaitingStarter()) pet.chooseStarter(1);
+  while (pet.isEgg()) pet.eggTap();
+  Pet guarda = pet;
+  // casas de tipos bem diferentes: (regiao, ginasio)
+  const uint8_t casas[][2] = { {0, 1}, {0, 3}, {1, 6}, {2, 4}, {3, 3}, {0, 5} };
+  for (auto &c : casas) {
+    pet.region = c[0];
+    pet.badges = c[1];
+    pet.gymTrainers = 1;
+    cardPage = 5;
+    renderCard();
+    char nome[48];
+    snprintf(nome, sizeof(nome), "trein82_casa_%u_%u", c[0], c[1]);
+    volcaPantalla(nome);
+  }
+  pet = guarda;
+  cardPage = 0;
+  todoCerradoT();
 }
