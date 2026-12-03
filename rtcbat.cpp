@@ -4,6 +4,7 @@
 #include <time.h>
 #include <SensorPCF85063.hpp>
 #include <XPowersLib.h>
+#include "pwr_irq.h"     // leva 83: INTSTS2 decodificado sem a armadilha do 0xFF
 
 static SensorPCF85063 rtc;
 static XPowersPMU pmu;
@@ -153,14 +154,25 @@ static bool evCorto = false;      // hubo toque corto sin recoger
 static bool teclaAbajo = false;   // el boton esta apretado
 static uint32_t abajoDesde = 0;   // cuando se apreto (ms)
 
+// Os bits de pwr_irq.h tem de ser os da biblioteca, ou o PWR fica mudo.
+static_assert(PWR_BIT_CURTO == (XPOWERS_AXP2101_PKEY_SHORT_IRQ >> 8), "bit do toque curto");
+static_assert(PWR_BIT_DESCE == (XPOWERS_AXP2101_PKEY_NEGATIVE_IRQ >> 8), "bit do flanco negativo");
+static_assert(PWR_BIT_SOBE == (XPOWERS_AXP2101_PKEY_POSITIVE_IRQ >> 8), "bit do flanco positivo");
+
 static void pwrSondea() {
   if (!pmuOk) return;
-  pmu.getIrqStatus();
-  if (pmu.isPekeyShortPressIrq()) evCorto = true;
-  // PWRON es activo a nivel BAJO: el flanco negativo es apretar.
-  if (pmu.isPekeyNegativeIrq()) { teclaAbajo = true; abajoDesde = millis(); }
-  if (pmu.isPekeyPositiveIrq()) teclaAbajo = false;
-  pmu.clearIrqStatus();
+  // Leva 83: INTSTS2 lido a mao (ver pwr_irq.h). Com getIrqStatus() uma
+  // leitura I2C falha virava 0xFF = toque curto + apertou + soltou, e a tela
+  // acendia ou apagava sozinha. Leitura falha = nada aconteceu; e tambem
+  // nao limpa, para o proximo sondeio ainda ver um toque verdadeiro.
+  PwrIrq e = pwrDecodifica(pmu.readRegister(XPOWERS_AXP2101_INTSTS2));
+  if (e.ok) {
+    if (e.curto) evCorto = true;
+    // PWRON es activo a nivel BAJO: el flanco negativo es apretar.
+    if (e.desce) { teclaAbajo = true; abajoDesde = millis(); }
+    if (e.sobe) teclaAbajo = false;
+    pmu.clearIrqStatus();
+  }
   // Red de seguridad por si me equivoco de polaridad o se pierde el flanco
   // de soltar: a los 8 s el chip ya habria cortado la corriente hace dos,
   // asi que si seguimos vivos con la tecla "abajo" es que no lo esta. Sin

@@ -1156,3 +1156,21 @@ TEST(tarjeta, insignias_e_fitas_vem_do_cartao_com_assinatura) {
   CHECK_MSG(!carregou, "a entrada com o indice errado foi aceita");
   teste.unload();
 }
+
+// Leva 83: um PUT que para no meio (cabo solto, timeout) respondia ERR mas
+// deixava o arquivo truncado no cartao ate alguem reenviar. Agora apaga.
+// A serie do shim devolve 0 bytes no readBytes: e exatamente um envio cortado.
+// Pasta propria em build/, para nunca escrever no tools/sdcard de verdade.
+TEST(tarjeta, put_cortado_nao_deixa_arquivo_pela_metade) {
+  if (!hayTarjeta()) return;
+  std::filesystem::create_directories("build/sd_put/mons");
+  mockSdRoot("build/sd_put");
+  mockSerialSilence(true);
+  bool tratou = sdSerialCommand("PUT /mons/zz_put_cortado.bin 100");
+  mockSerialSilence(false);
+  bool sobrou = SD_MMC.exists("/mons/zz_put_cortado.bin");
+  mockSdRoot(RAIZ_SD);
+  std::filesystem::remove("build/sd_put/mons/zz_put_cortado.bin");
+  CHECK_MSG(tratou, "premissa: o PUT foi tratado");
+  CHECK_MSG(!sobrou, "o PUT cortado deixou o arquivo truncado no cartao");
+}

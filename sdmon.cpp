@@ -1083,6 +1083,9 @@ bool sdSerialCommand(const String &line) {
     }
     f.close();
     Serial.setTimeout(1000);
+    // Leva 83: envio cortado (cabo, timeout, cartao cheio) respondia ERR mas
+    // deixava o arquivo truncado no cartao ate alguem reenviar. Apaga.
+    if (remaining != 0) SD_MMC.remove(path);
     sdDirty = (remaining == 0);
     Serial.println(remaining == 0 ? "DONE" : "ERR");
     return true;

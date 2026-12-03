@@ -97,6 +97,14 @@ void Pet::newEgg() {
 // progresion offline: el tiempo paso aunque estuviera apagado, pero con
 // piedad — las barras bajan con suelo en 15 (vuelve hambriento, no muerto),
 // sin descuidos ni escapadas en ausencia
+static uint8_t dropTo(uint8_t v, uint8_t d, uint8_t fl);
+
+// Leva 83: careMistakes e uint8_t; sem teto, o 256o descuido voltava a 0 e o
+// bicho abandonado passava por perfeitamente cuidado (melhor ovo e shiny).
+static inline void somaDescuido(uint8_t &m) {
+  if (m < 255) m++;
+}
+
 static uint8_t dropTo(uint8_t v, uint8_t d, uint8_t fl) {
   if (v <= fl) return v;
   return (v - fl > d) ? v - d : fl;
@@ -425,7 +433,7 @@ void Pet::tick() {
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
   if (lowestStat() <= 10 && mistakeCooldown == 0) {
-    careMistakes++;
+    somaDescuido(careMistakes);
     mistakeCooldown = 60;
     if (bond > 1) bond--;  // el descuido enfria el vinculo, pero sin arrasarlo:
                            // a -3 cada 30 min se perdia mucho mas de lo que se
@@ -2364,7 +2372,7 @@ void Pet::hpFaint() {
   // de shiny. No se pierde el bicho, ni nivel, ni nada del presente: se pierde
   // un poco del futuro. Eso es tamagotchi, no RPG.
   if (mistakeCooldown == 0) {
-    careMistakes++;
+    somaDescuido(careMistakes);
     mistakeCooldown = 60;
     if (bond > 1) bond--;
   }
@@ -2470,6 +2478,10 @@ void Pet::registerCare() {
   if (isEgg() || ceremony != CER_NONE) return;
   uint32_t d = today();
   if (d == 0 || d == lastCareDay) return;  // sin reloj, o ya conto hoy
+  // Leva 83: um dia ANTES do ultimo contado nao e buraco. E o relogio que
+  // estava adiantado (cuidou-se logo depois da meia-noite da placa) e foi
+  // acertado. Esse dia ja contou; mais para tras que isso, recomeca.
+  if (d + 1 == lastCareDay) return;
   if (lastCareDay == 0 || d == lastCareDay + 1) {
     streak++;
   } else {

@@ -6,6 +6,7 @@
 #include "../dex.h"
 #include "../moves.h"
 #include "../battle.h"   // disobeyChance: el vinculo del Pet se lee desde aqui
+#include "../pwr_irq.h"  // pwrDecodifica: o PWR fantasma (leva 83)
 #include <string.h>
 
 // ---------------------------------------------------------------- helpers
@@ -756,6 +757,33 @@ TEST(tick, descuido_cuenta_una_vez_por_hora) {
   CHECK_MSG(p.careMistakes == 1, "el enfriamiento evita contar el mismo descuido cada minuto");
   advance(p, 11);
   CHECK_EQ(p.careMistakes, (uint8_t)2);
+}
+
+// Leva 83: careMistakes e uint8_t. Sem teto, o 256o descuido (uns 11 dias de
+// abandono) virava 0 e o bicho passava por "perfeitamente cuidado" — melhor
+// sorteio de ovo e de shiny. Apontado no upstream (socquique/TamaPoke#50).
+TEST(tick, os_descuidos_param_em_255) {
+  Pet p;
+  makePet(p, 4);
+  p.careMistakes = 254;
+  setStats(p, 0, 0, 0, 0);
+  advance(p, 1);
+  CHECK_EQ(p.careMistakes, (uint8_t)255);
+  advance(p, 61);  // passa o resfriamento: viria outro descuido
+  CHECK_MSG(p.careMistakes == 255, "sem teto o contador dava a volta para 0");
+}
+
+TEST(tick, desmaiar_com_255_descuidos_nao_zera) {
+  Pet q;  // premissa: num bicho recem-nascido o desmaio soma mesmo
+  makePet(q, 4);
+  q.careMistakes = 3;
+  q.hpFaint();
+  CHECK_MSG(q.careMistakes == 4, "premissa: o desmaio de um bicho novo conta descuido");
+  Pet p;
+  makePet(p, 4);
+  p.careMistakes = 255;
+  p.hpFaint();
+  CHECK_MSG(p.careMistakes == 255, "o desmaio tambem soma descuido e dava a volta");
 }
 
 // regresion v1.4: el descuido restaba 3 de vinculo cada 30 min y era imposible
@@ -2169,6 +2197,57 @@ TEST(streak, un_dia_perdido_reinicia) {
   p.caress();
   CHECK_EQ(p.streak, (uint16_t)1);
   CHECK_MSG(p.bestStreak == 2, "el record de racha se conserva");
+}
+
+// Leva 83: relogio adiantado. Cuida-se logo depois da meia-noite DA PLACA (o
+// dia conta), depois acerta-se a hora e "hoje" vira ontem. Isso nao e um
+// buraco de dias: a sequencia tem de continuar.
+TEST(streak, acertar_o_relogio_um_dia_para_tras_nao_zera) {
+  Pet p;
+  makePet(p, 4);
+  p.setClock(100u * 86400);
+  p.caress();
+  p.setClock(101u * 86400 + 120);  // relogio adiantado: ja e "amanha", 00:02
+  p.caress();
+  CHECK_EQ(p.streak, (uint16_t)2);
+  p.setClock(101u * 86400 - 300);  // acertado: volta a ser dia 100, 23:55
+  p.caress();
+  CHECK_MSG(p.streak == 2, "um dia para tras nao e buraco: a sequencia continua");
+  p.setClock(102u * 86400 + 60);   // dia seguinte de verdade
+  p.caress();
+  CHECK_EQ(p.streak, (uint16_t)3);
+}
+
+TEST(streak, relogio_muito_para_tras_recomeca) {
+  Pet p;
+  makePet(p, 4);
+  p.setClock(100u * 86400);
+  p.caress();
+  p.setClock(101u * 86400);
+  p.caress();
+  p.setClock(95u * 86400);  // seis dias atras: relogio errado, recomeca
+  p.caress();
+  CHECK_EQ(p.streak, (uint16_t)1);
+}
+
+// Leva 83: o PWR fantasma. A XPowersLib guarda uma leitura I2C que falhou (-1)
+// como 0xFF, e 0xFF tem os bits de toque curto E dos dois flancos ligados: a
+// tela acendia ou apagava sozinha (socquique/TamaPoke#47, achado pelo Mu-Muu).
+// pwrDecodifica() e o que rtcbat.cpp usa sobre o INTSTS2 lido a mao.
+TEST(pwr, leitura_i2c_falha_nao_e_toque) {
+  PwrIrq e = pwrDecodifica(-1);
+  CHECK_MSG(!e.ok, "-1 e falha de leitura, nao um registro");
+  CHECK_MSG(!e.curto && !e.desce && !e.sobe, "falha de I2C nao pode virar toque nem flanco");
+}
+
+TEST(pwr, os_bits_do_intsts2) {
+  CHECK(pwrDecodifica(0x00).ok);
+  CHECK(!pwrDecodifica(0x00).curto);
+  CHECK(pwrDecodifica(0x08).curto);   // bit 11 do mapa de IRQ = bit 3 do INTSTS2
+  CHECK(pwrDecodifica(0x02).desce);   // bit 9: flanco negativo = apertar
+  CHECK(pwrDecodifica(0x01).sobe);    // bit 8: flanco positivo = soltar
+  PwrIrq so = pwrDecodifica(0x04);    // bit 10 = toque longo, que nao usamos
+  CHECK(so.ok && !so.curto && !so.desce && !so.sobe);
 }
 
 TEST(streak, sin_reloj_no_hay_racha) {
