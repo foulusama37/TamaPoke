@@ -727,7 +727,7 @@
   },
   "ARENATRAP": {
    "nome": "Armadilha de Areia",
-   "desc": "Impede o rival de fugir ou ser trocado, salvo se for tipo FANTASMA ou VOADOR, levitar, levar Casca Solta ou usar um golpe de troca."
+   "desc": "Impede o rival de fugir ou ser trocado, salvo se for tipo FANTASMA ou VOADOR, levitar, segurar Casca Solta ou usar um golpe de troca."
   },
   "ARMORTAIL": {
    "nome": "Cauda Blindada",
@@ -743,7 +743,7 @@
   },
   "BALLFETCH": {
    "nome": "Busca-Bola",
-   "desc": "Se não levar nenhum item, recupera a Poké Bola da primeira captura falha."
+   "desc": "Se não estiver segurando item, recupera a Poké Bola da primeira captura falha."
   },
   "BATTERY": {
    "nome": "Bateria",
@@ -779,7 +779,7 @@
   },
   "BURNTOUCH": {
    "nome": "Toque Ardente",
-   "desc": "Pode queimar o alvo só de tocá-lo, com 30% de chance."
+   "desc": "Pode queimar o alvo só de tocar nele, com 30% de chance."
   },
   "CAMORRISTA": {
    "nome": "Brigão",
@@ -815,7 +815,7 @@
   },
   "COMMANDER": {
    "nome": "Comandante",
-   "desc": "Se entrar em combate com um Dondozo aliado, entra na boca dele para comandá-lo."
+   "desc": "Se entrar em combate com um Dondozo aliado, entra na boca dele para comandar."
   },
   "COMPETITIVE": {
    "nome": "Competitivo",
@@ -903,11 +903,11 @@
   },
   "DRIZZLE": {
    "nome": "Garoa",
-   "desc": "Ao entrar em combate, faz chover por 5 turnos. Dura 8 turnos se levar Rocha Molhada."
+   "desc": "Ao entrar em combate, faz chover por 5 turnos. Dura 8 turnos se segurar Rocha Molhada."
   },
   "DROUGHT": {
    "nome": "Seca",
-   "desc": "Ao entrar em combate, traz sol forte por 5 turnos. Dura 8 turnos se levar Rocha Quente."
+   "desc": "Ao entrar em combate, traz sol forte por 5 turnos. Dura 8 turnos se segurar Rocha Quente."
   },
   "DRYSKIN": {
    "nome": "Pele Seca",
@@ -991,7 +991,7 @@
   },
   "FRISK": {
    "nome": "Revista",
-   "desc": "Ao entrar em combate, vê o item que o rival leva."
+   "desc": "Ao entrar em combate, vê o item que o rival segura."
   },
   "FULLMETALBODY": {
    "nome": "Corpo de Metal",
@@ -1159,7 +1159,7 @@
   },
   "KLUTZ": {
    "nome": "Desastrado",
-   "desc": "Não pode usar itens que leva e anula o efeito deles. Itens de experiência e dinheiro funcionam."
+   "desc": "Não pode usar os itens que segura e anula o efeito deles. Itens de experiência e dinheiro funcionam."
   },
   "LEAFGUARD": {
    "nome": "Guarda Folha",
@@ -1171,7 +1171,7 @@
   },
   "LIBERO": {
    "nome": "Líbero",
-   "desc": "Muda para o tipo do golpe que vai usar antes de executá-lo, mesmo que o golpe falhe."
+   "desc": "Muda para o tipo do golpe que vai usar antes de executar, mesmo que o golpe falhe."
   },
   "LIGHTMETAL": {
    "nome": "Metal Leve",
@@ -1267,7 +1267,7 @@
   },
   "MULTITYPE": {
    "nome": "Multitipo",
-   "desc": "Muda o tipo do Pokémon para o da placa ou cristal Z que leva."
+   "desc": "Muda o tipo do Pokémon para o da placa ou cristal Z que segura."
   },
   "MUMMY": {
    "nome": "Múmia",
@@ -1331,7 +1331,7 @@
   },
   "PICKPOCKET": {
    "nome": "Punguista",
-   "desc": "Se o rival usar golpe de contato, rouba o item dele se não levar nenhum. Não vale com certos itens."
+   "desc": "Se o rival usar golpe de contato, rouba o item dele se não estiver segurando nenhum. Não vale com certos itens."
   },
   "PICKUP": {
    "nome": "Coleta",
@@ -1371,7 +1371,7 @@
   },
   "POISONTOUCH": {
    "nome": "Toque Venenoso",
-   "desc": "Pode envenenar o alvo só de tocá-lo, com 30% de chance."
+   "desc": "Pode envenenar o alvo só de tocar nele, com 30% de chance."
   },
   "POWERCONSTRUCT": {
    "nome": "Construção",
@@ -1399,7 +1399,7 @@
   },
   "PROTEAN": {
    "nome": "Proteano",
-   "desc": "Muda para o tipo do golpe que vai usar, antes de usá-lo, mesmo que o golpe falhe."
+   "desc": "Muda para o tipo do golpe que vai usar, antes de usar, mesmo que o golpe falhe."
   },
   "PROTOSYNTHESIS": {
    "nome": "Protossíntese",
@@ -1463,7 +1463,7 @@
   },
   "RIPEN": {
    "nome": "Amadurecer",
-   "desc": "Amadurece as bagas e duplica seus efeitos ao comê-las."
+   "desc": "Amadurece as bagas e duplica seus efeitos ao comer."
   },
   "RIVALRY": {
    "nome": "Rivalidade",
@@ -1471,7 +1471,7 @@
   },
   "RKSSYSTEM": {
    "nome": "Sistema RKS",
-   "desc": "Muda de tipo conforme o disco que leva, mudando também o tipo de Multiataque."
+   "desc": "Muda de tipo conforme o disco que segura, mudando também o tipo de Multiataque."
   },
   "ROCKHEAD": {
    "nome": "Cabeça de Pedra",
@@ -1499,11 +1499,11 @@
   },
   "SANDSPIT": {
    "nome": "Cuspe de Areia",
-   "desc": "Cria uma tempestade de areia ao ser atingido. Dura 8 turnos se levar Rocha Lisa."
+   "desc": "Cria uma tempestade de areia ao ser atingido. Dura 8 turnos se segurar Rocha Lisa."
   },
   "SANDSTREAM": {
    "nome": "Fluxo de Areia",
-   "desc": "Ao entrar em combate, cria uma tempestade de areia por 5 turnos. Dura 8 turnos se levar Rocha Lisa."
+   "desc": "Ao entrar em combate, cria uma tempestade de areia por 5 turnos. Dura 8 turnos se segurar Rocha Lisa."
   },
   "SANDVEIL": {
    "nome": "Véu de Areia",
@@ -1539,7 +1539,7 @@
   },
   "SHADOWTAG": {
    "nome": "Pega-Sombra",
-   "desc": "Impede o rival de fugir ou ser trocado, salvo se for tipo FANTASMA, levar Casca Solta ou usar golpe de troca."
+   "desc": "Impede o rival de fugir ou ser trocado, salvo se for tipo FANTASMA, segurar Casca Solta ou usar golpe de troca."
   },
   "SHARPNESS": {
    "nome": "Afiado",
@@ -1595,7 +1595,7 @@
   },
   "SNOWWARNING": {
    "nome": "Nevasca",
-   "desc": "Ao entrar em combate, faz nevar por 5 turnos. Dura 8 turnos se levar Rocha Gelada."
+   "desc": "Ao entrar em combate, faz nevar por 5 turnos. Dura 8 turnos se segurar Rocha Gelada."
   },
   "SOBRECARGA": {
    "nome": "Sobrecarga",
@@ -1671,7 +1671,7 @@
   },
   "STICKYHOLD": {
    "nome": "Aderência",
-   "desc": "O item que leva fica grudado no corpo e não pode ser roubado em combate."
+   "desc": "O item que segura fica grudado no corpo e não pode ser roubado em combate."
   },
   "STORMDRAIN": {
    "nome": "Dreno Pluvial",
@@ -1819,7 +1819,7 @@
   },
   "UNBURDEN": {
    "nome": "Leveza",
-   "desc": "Duplica a Velocidade se usar ou perder o item que leva. O efeito some ao ser trocado."
+   "desc": "Duplica a Velocidade se usar ou perder o item que segura. O efeito some ao ser trocado."
   },
   "UNNERVE": {
    "nome": "Nervosismo",

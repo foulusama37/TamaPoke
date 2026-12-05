@@ -343,6 +343,16 @@ NUVEM_PERTO = 30      # px do Anil entre a cel do usuario e o foco do alvo
 NUVEM_MIN = 3         # particulas na frente para contar como nuvem
 
 
+# A UNICA coisa que NAO sai igual ao Anil, a pedido do dono ("Explosion
+# continua errada, com o pokemon que esta recebendo a explosao ficando
+# branco, e nao o q esta explodindo"). No arquivo do Anil a tinta de quem
+# vai explodir esta na cel 1 (o ALVO): Self-Destruct clareia o alvo por 54
+# quadros e o usuario por 6; Explosion tinge o alvo de 255 e o usuario de
+# 180 -- com as explosoes desenhadas em cima de quem USA (foco 2). Aqui as
+# duas cels de bicho trocam de dono: quem acende e quem explode.
+PAPEIS_TROCADOS = {"EXPLOSION", "SELFDESTRUCT", "MISTYEXPLOSION"}
+
+
 # O ALVO de cada golpe no PBS do Anil. pbAnimation passa `targets[0]`
 # como alvo da animacao, e pbFindTargets (script 170) diz quem e:
 #   * User / UserOrNearAlly / UserAndAllies -> o proprio usuario. A cel 1
@@ -540,9 +550,11 @@ def empacota(todas, golpe, rival, hitk=0):
                 quem = usu if pat == -1 else alv
                 if quem[0] is None:
                     continue          # papel sem sprite: o Anil pula a cel
-                img = -1 if quem[0] == "J" else -2
                 repouso = quem[1]
                 x, y = x - repouso[0], y - repouso[1]
+                if golpe in PAPEIS_TROCADOS and usu[0] and alv[0]:
+                    quem = alv if pat == -1 else usu
+                img = -1 if quem[0] == "J" else -2
                 z = quem[2]
             elif pat >= 0:
                 img = imagem(pat)

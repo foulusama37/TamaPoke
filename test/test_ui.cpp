@@ -10858,3 +10858,84 @@ TEST(treinadores82_ui, previa_da_casa_e_do_aviso) {
   cardPage = 0;
   todoCerradoT();
 }
+
+// ---------------------------------------------------------------- leva 84
+TEST(leva84, a_tela_diz_quando_a_chuva_e_o_terreno_acabam) {
+  // No Anil o fim do clima tem frase ("Ha dejado de llover"); aqui o chip
+  // do campo sumia calado. Mede-se a FRASE na tela, nao a bandeira.
+  uint16_t mv[1] = { golpeAnim("TACKLE") };
+  if (!mv[0] || !combateDe(mv, 1)) { CHECK_MSG(false, "premissa: combate"); return; }
+  bt.b.side[BT_FOE].nMoves = 1;
+  bt.b.side[BT_PLAYER].hpMax = bt.b.side[BT_PLAYER].hp = 60000;
+  bt.b.side[BT_FOE].hpMax = bt.b.side[BT_FOE].hp = 60000;
+  bt.b.weather = WE_RAIN; bt.b.weatherTurns = 1;
+  bt.b.terrain = TR_ELEC; bt.b.terrainTurns = 1;
+  bool chuva = false, suelo = false;
+  int ordem = 0;
+  bt.sel = 0;
+  toca(233, (BT_CARD_Y0_T + BT_CARD_Y1_T) / 2);
+  for (int i = 0; i < 4000 && bt.open; i++) {
+    avanza(10, 10);
+    if (!strcmp(bt.msg, T(S_BM_RAIN_STOPPED))) { chuva = true; if (!ordem) ordem = 1; }
+    if (!strcmp(bt.msg, T(S_BM_ELEC_GONE))) { suelo = true; if (!ordem) ordem = 2; }
+    CHECK_MSG(strcmp(bt.msg, T(S_BM_RAIN_GOES_ON)) != 0,
+              "disse que continua chovendo no turno em que a chuva acaba");
+    if (i > 50 && bt.phase == BP_CHOOSE) break;
+  }
+  CHECK_MSG(bt.phase == BP_CHOOSE, "premissa: o turno acaba");
+  CHECK_EQ((int)bt.b.weather, (int)WE_NONE);
+  CHECK_MSG(chuva, "a chuva acabou e a tela nao disse");
+  CHECK_MSG(suelo, "o terreno acabou e a tela nao disse");
+  CHECK_EQ(ordem, 1);          // primeiro o ceu, depois o chao (ordem do Anil)
+  fechaCombate();
+}
+
+TEST(leva84, a_tela_diz_que_o_clima_segue_uma_vez_por_rodada) {
+  // A frase de toda rodada do Anil ("Sigue lloviendo."), pedida pelo dono.
+  // Uma por rodada, antes do desgaste, e nunca sem clima.
+  uint16_t mv[1] = { golpeAnim("TACKLE") };
+  if (!mv[0] || !combateDe(mv, 1)) { CHECK_MSG(false, "premissa: combate"); return; }
+  bt.b.side[BT_FOE].nMoves = 1;
+  bt.b.side[BT_PLAYER].hpMax = bt.b.side[BT_PLAYER].hp = 60000;
+  bt.b.side[BT_FOE].hpMax = bt.b.side[BT_FOE].hp = 60000;
+  for (int rodada = 0; rodada < 3; rodada++) {
+    // rodadas 0 e 1 com areia (3 turnos no relogio), a 2 sem clima nenhum
+    if (rodada == 0) { bt.b.weather = WE_SAND; bt.b.weatherTurns = 3; }
+    if (rodada == 2) { bt.b.weather = WE_NONE; bt.b.weatherTurns = 0; }
+    int vezes = 0;
+    bool estava = false;
+    bt.sel = 0;
+    toca(233, (BT_CARD_Y0_T + BT_CARD_Y1_T) / 2);
+    for (int i = 0; i < 4000 && bt.open; i++) {
+      avanza(10, 10);
+      bool agora = !strcmp(bt.msg, T(S_BM_SAND_GOES_ON));
+      if (agora && !estava) vezes++;
+      estava = agora;
+      if (i > 50 && bt.phase == BP_CHOOSE) break;
+    }
+    CHECK_MSG(bt.phase == BP_CHOOSE, "premissa: a rodada acaba");
+    CHECK_EQ(vezes, rodada < 2 ? 1 : 0);
+  }
+  fechaCombate();
+}
+
+TEST(leva84, a_bola_de_quem_entra_tem_som) {
+  // No Anil a bola da troca soa ao sair da mao e ao abrir; aqui so a de
+  // captura soava. Le-se o registro de som do simulador.
+  uint16_t mv[1] = { golpeAnim("TACKLE") };
+  if (!mv[0] || !combateDe(mv, 1)) { CHECK_MSG(false, "premissa: combate"); return; }
+  auto conta = [](const char *que) {
+    int n = 0;
+    for (const char *p = mockAudioLog(); (p = strstr(p, que)) != nullptr; p += strlen(que)) n++;
+    return n;
+  };
+  mockAudioLogClear();
+  btSoltaBola(BT_PLAYER);
+  CHECK_EQ(conta("sfx:BALL_THROW "), 1);
+  CHECK_EQ(conta("sfx:BALL_OPEN "), 0);       // ainda fechada, no ar
+  for (int i = 0; i < 200; i++) avanza(10, 10);   // 2 s: a entrada dura 0,7
+  CHECK_EQ(conta("sfx:BALL_THROW "), 1);
+  CHECK_EQ(conta("sfx:BALL_OPEN "), 1);       // abriu uma vez, nao a cada quadro
+  bt.sendAt = 0;
+  fechaCombate();
+}

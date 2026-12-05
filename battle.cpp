@@ -5662,7 +5662,8 @@ uint16_t Battle::endTurn(uint8_t who) {
   // siguiente: es la ventana en la que la pantalla puede leerlo.
   if (who == 0) { futureHitOn = 0xFF; futureHitDmg = 0; }
   if (who == 0) { wishHealOn = 0xFF; wishHealAmt = 0; perishTick = 0xFF;
-                  encoreFin = 0xFF; yawnDurmio = 0xFF; }
+                  encoreFin = 0xFF; yawnDurmio = 0xFF;
+                  climaFim = WE_NONE; sueloFim = TR_NONE; }
   // RESPIRO dura UN TURNO: al cerrarlo, el que lo uso vuelve a ser
   // volador. En el Anil es una linea del cierre de ronda
   // (028_Battle/012_Battle_EndOfRoundPhase.rb:800). Va ANTES del `over`
@@ -6065,10 +6066,10 @@ uint16_t Battle::endTurn(uint8_t who) {
   // El reloj del clima corre UNA vez por turno, no una por bando: se descuenta
   // al cerrar el segundo lado. El del suelo igual.
   if (who == 1 && weatherTurns) {
-    if (--weatherTurns == 0) weather = WE_NONE;
+    if (--weatherTurns == 0) { climaFim = weather; weather = WE_NONE; }
   }
   if (who == 1 && terrainTurns) {
-    if (--terrainTurns == 0) terrain = TR_NONE;
+    if (--terrainTurns == 0) { sueloFim = terrain; terrain = TR_NONE; }
   }
 
   if (side[who].fainted()) knockOut(who);

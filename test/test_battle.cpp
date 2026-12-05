@@ -13932,3 +13932,28 @@ TEST(placas, mesma_semente_da_o_mesmo_combate_mesmo_com_a_tela_gastando_random) 
   CHECK_MSG(outro, "semente diferente deu o mesmo combate: o dado nao esta a ser usado");
   CHECK_MSG(!btRngLigado(), "o teste tem de devolver o dado ao random()");
 }
+
+// ---------------------------------------------------------------- leva 84
+// O clima e o terreno que ACABAM deixam o aviso para a tela (climaFim /
+// sueloFim), no fecho do turno em que o relogio chega a zero e so nesse.
+TEST(leva84, o_clima_que_acaba_avisa_no_turno_em_que_acaba) {
+  Combatant a = blancoLiso(50), d = blancoLiso(50);
+  Battle b;
+  b.start(a, d);
+  b.weather = WE_RAIN; b.weatherTurns = 2;
+  b.terrain = TR_GRASS; b.terrainTurns = 1;
+  b.endTurn(0);
+  CHECK_EQ((int)b.sueloFim, (int)TR_NONE);     // quem desconta e o segundo lado
+  b.endTurn(1);
+  CHECK_EQ((int)b.sueloFim, (int)TR_GRASS);
+  CHECK_EQ((int)b.terrain, (int)TR_NONE);
+  CHECK_EQ((int)b.climaFim, (int)WE_NONE);     // a chuva ainda tem um turno
+  CHECK_EQ((int)b.weather, (int)WE_RAIN);
+  b.endTurn(0);
+  CHECK_EQ((int)b.sueloFim, (int)TR_NONE);     // o aviso nao sobra para o turno seguinte
+  b.endTurn(1);
+  CHECK_EQ((int)b.climaFim, (int)WE_RAIN);
+  CHECK_EQ((int)b.weather, (int)WE_NONE);
+  b.endTurn(0); b.endTurn(1);
+  CHECK_EQ((int)b.climaFim, (int)WE_NONE);
+}

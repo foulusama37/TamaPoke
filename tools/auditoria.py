@@ -921,6 +921,26 @@ def sec_animaciones():
                 mal("animaciones", "%s_%s: el que ataca se queda a la vista "
                     "dentro de la nube (%d de %d fotogramas oculto)"
                     % (lado, nombre, ocultos, len(ops)))
+    # QUEM EXPLODE e quem acende. No arquivo do Anil a tinta esta na cel
+    # do ALVO; o dono reportou ("o pokemon que esta recebendo a explosao
+    # ficando branco, e nao o q esta explodindo") e pack_anim troca os
+    # papeis (PAPEIS_TROCADOS). Mede-se a tinta SOMADA de cada lado.
+    for nombre in sorted(PA.PAPEIS_TROCADOS):
+        for lado, usa, recebe in (("p", -1, -2), ("f", -2, -1)):
+            p = os.path.join(carpeta, "%s_%s.bin" % (lado, nombre))
+            if not os.path.exists(p):
+                mal("animaciones", "falta anim/%s_%s.bin" % (lado, nombre))
+                continue
+            _n, _l, _i, quadros = VA.le(p)
+            luz = {usa: 0, recebe: 0}
+            for q in quadros:
+                for c in q[2]:
+                    if c[0] in luz:
+                        luz[c[0]] += sum(v for v in c[13:16] if v > 0)
+            if luz[usa] <= luz[recebe]:
+                mal("animaciones", "%s_%s: acende mais quem RECEBE (%d) do que "
+                    "quem explode (%d): python tools/pack_anim.py %s"
+                    % (lado, nombre, luz[recebe], luz[usa], nombre))
     if not mirados:
         mal("animaciones", "NO SE MIRO ningun golpe: esto no comprueba nada")
     else:

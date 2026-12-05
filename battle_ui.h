@@ -79,6 +79,7 @@ enum : uint8_t {
 // O modo sombra do desenhador (ver gSombra no TamaPoke.ino). Aqui no
 // header porque o teste precisa de `desligada` para medir a sombra por
 // diferenca: tela com ela menos tela sem ela.
+void btSoltaBola(uint8_t lado);   // a bola de quem entra, com som (battle_ui.ino)
 struct SombraModo {
   bool on = false;
   bool desligada = false;   // so os testes ligam
@@ -184,6 +185,7 @@ struct BattleUi {
   uint8_t foeSlot = 0;
   uint8_t pendingSlot = 0;  // el golpe anunciado, pendiente de resolverse
   uint8_t extraStep = 9;    // cola de avisos tras el golpe: 0 drenaje, 1 retroceso, 2 estado
+  bool climaDito = false;   // a frase "continua chovendo" desta rodada ja saiu
   uint8_t endStep = 0;      // 0 y 1 = el desgaste de cada lado al cerrar el turno
   uint8_t introAbil = 0;    // por que bando va el anuncio de habilidad de salida
   uint8_t fainter = 0;      // quien se esta hundiendo en BP_FAINT

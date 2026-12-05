@@ -494,6 +494,11 @@ void battleStart(int16_t foeDex, uint16_t foeLevel, int8_t gym,
   bt.sel = 0;
   bt.introAbil = 0;
   bt.secondPending = false;
+  // O fecho de turno comeca do zero (leva 84). Um combate que acabava com
+  // nocaute por veneno/areia deixava endStep em 1 ou 2, e o PRIMEIRO turno
+  // do combate seguinte pulava o desgaste, os Restos e o relogio do clima.
+  bt.endStep = 0;
+  bt.climaDito = false;
   bt.itemPick = 0;          // nadie entra con un objeto a medio usar
   bt.megaSide = BT_PLAYER;
   // El escondite de Excavar/Vuelo/Buceo es del combate anterior: sin
@@ -731,8 +736,7 @@ static void btSwitchTo(uint8_t slot, bool porGusto = false) {
   }
   cryPlay((uint16_t)c.dex);
   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GO), dexName(c.pareceDex()));
-  bt.sendAt = millis();                // la bola, en btSendoutFx
-  bt.sendSide = BT_PLAYER;
+  btSoltaBola(BT_PLAYER);              // la bola, en btSendoutFx
   // Entrou com Drought & cia: a animacao do campo depois da bola abrir.
   if (btAnimDoCampo(BT_PLAYER, millis() + 900))
     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GO_2), dexName(c.pareceDex()),
@@ -861,8 +865,7 @@ void btNextFoe() {
   // nao saia.
   bt.b.sendOut(BT_FOE, nuevo, false);
   cryPlay((uint16_t)d);
-  bt.sendAt = millis();                // la bola, en btSendoutFx
-  bt.sendSide = BT_FOE;
+  btSoltaBola(BT_FOE);                 // la bola, en btSendoutFx
   bt.b.over = false;
   bt.b.winner = 0xFF;
   bt.secondPending = false;
@@ -2138,6 +2141,36 @@ void battleTick() {
                  dexName(bt.b.side[bt.b.encoreFin].pareceDex()));
         bt.b.encoreFin = 0xFF;
         bt.until = now + 900;
+      } else if (bt.b.climaFim != WE_NONE) {
+        // O clima passou (leva 84). So chega aqui depois do endTurn do
+        // segundo lado, que e quem desconta o relogio.
+        static const StrId FIM_CIELO[] = { S_BM_SUN_FADED, S_BM_RAIN_STOPPED,
+                                           S_BM_SAND_SUBSIDED, S_BM_HAIL_STOPPED };
+        static_assert(sizeof(FIM_CIELO) / sizeof(FIM_CIELO[0]) == WE_HAIL,
+                      "falta a frase de fim de algum clima");
+        snprintf(bt.msg, sizeof(bt.msg), "%s", T(FIM_CIELO[bt.b.climaFim - 1]));
+        bt.b.climaFim = WE_NONE;
+        bt.until = now + 900;
+      } else if (bt.b.sueloFim != TR_NONE) {
+        static const StrId FIM_SUELO[] = { S_BM_ELEC_GONE, S_BM_GRASS_GONE,
+                                           S_BM_MIST_GONE, S_BM_PSY_GONE };
+        static_assert(sizeof(FIM_SUELO) / sizeof(FIM_SUELO[0]) == TR_PSY,
+                      "falta a frase de fim de algum terreno");
+        snprintf(bt.msg, sizeof(bt.msg), "%s", T(FIM_SUELO[bt.b.sueloFim - 1]));
+        bt.b.sueloFim = TR_NONE;
+        bt.until = now + 900;
+      } else if (bt.endStep == 0 && !bt.climaDito && bt.b.weather != WE_NONE &&
+                 bt.b.weatherTurns != 1) {
+        // O clima SEGUE: a frase de toda rodada do Anil (pbEORWeather),
+        // antes do desgaste. Com 1 turno no relogio ele acaba neste fecho
+        // e quem fala e o "parou de chover" de cima; relogio 0 = sem prazo.
+        static const StrId SIGUE[] = { S_BM_SUN_GOES_ON, S_BM_RAIN_GOES_ON,
+                                       S_BM_SAND_GOES_ON, S_BM_HAIL_GOES_ON };
+        static_assert(sizeof(SIGUE) / sizeof(SIGUE[0]) == WE_HAIL,
+                      "falta a frase de algum clima");
+        snprintf(bt.msg, sizeof(bt.msg), "%s", T(SIGUE[bt.b.weather - 1]));
+        bt.climaDito = true;
+        bt.until = now + 900;
       } else if (bt.endStep < 2) {
         // Los dos ya se han movido: ahora cobran el veneno y la quemadura, uno
         // por uno para que se vea de quien es cada mordisco.
@@ -2218,6 +2251,7 @@ void battleTick() {
         }
       } else {
         bt.endStep = 0;
+        bt.climaDito = false;
         bt.phase = BP_CHOOSE;
       }
       break;
@@ -3913,11 +3947,27 @@ static float btSendoutU(uint8_t lado, uint32_t now) {
 //
 // Primera mitad cerrada y cayendo hacia la plataforma; segunda mitad
 // abierta y desvaneciendose, que es cuando el bicho ya esta subiendo.
+// Solta a bola de quem entra, COM O SOM (leva 84): no Anil a bola de
+// troca soa "Battle throw" ao sair da mao e "Battle recall" ao abrir.
+// Ate aqui so a bola de captura tinha som.
+static uint32_t btBolaAbriu = 0;     // o sendAt cuja abertura ja soou
+void btSoltaBola(uint8_t lado) {
+  bt.sendAt = millis();
+  if (!bt.sendAt) bt.sendAt = 1;     // 0 quer dizer "ninguem entrando"
+  bt.sendSide = lado;
+  btBolaAbriu = 0;
+  sfxPlay(SFX_BALL_THROW);
+}
+
 static void btSendoutFx(uint32_t now) {
   for (uint8_t lado = 0; lado < 2; lado++) {
     float u = btSendoutU(lado, now);
     btBolaX[lado] = -1;
     if (u < 0) continue;
+    if (u >= 0.5f && btBolaAbriu != bt.sendAt) {   // abre: uma vez por bola
+      btBolaAbriu = bt.sendAt;
+      sfxPlay(SFX_BALL_OPEN);
+    }
     bool mio = (lado == btAbajo());
     int cx = mio ? 145 : BT_FOE_CX;
     int suelo = mio ? BT_GROUND_MINE : BT_GROUND_FOE;
@@ -4219,8 +4269,7 @@ static bool pvpTrocaAgora(uint8_t lado, uint8_t i, bool porGusto) {
   cryPlay((uint16_t)c.dex);
   if (lado == pvpEu) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GO), dexName(c.pareceDex()));
   else snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FOE_SENDS), dexName(c.pareceDex()));
-  bt.sendAt = millis();
-  bt.sendSide = lado;
+  btSoltaBola(lado);
   bt.phase = BP_MSG;
   bt.extraStep = 9;
   bt.until = millis() + 900;

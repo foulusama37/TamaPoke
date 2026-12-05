@@ -765,6 +765,11 @@ struct Battle {
   uint8_t perishTick = 0xFF;
   uint8_t encoreFin = 0xFF;   // a quien se le acaba de pasar el Encore
   uint8_t yawnDurmio = 0xFF;  // a quien acaba de dormir el Bostezo
+  // O clima / o terreno que ACABOU de passar neste fecho de turno (leva
+  // 84): a tela anuncia e zera, como os dois de cima. No Anil e a frase
+  // de pbEORWeather / pbEORTerrain ("Ha dejado de llover").
+  uint8_t climaFim = WE_NONE;
+  uint8_t sueloFim = TR_NONE;
   // PALIZA (Beat Up): el ataque base de los del equipo que pueden pegar
   // (en pie y sin estado). El combate no conoce el banquillo, asi que se
   // lo cuenta la pantalla con ponEquipo; sin eso, solo el que esta.
