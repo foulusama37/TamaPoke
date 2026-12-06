@@ -2342,6 +2342,7 @@ void Pet::battleSave() {
 void Pet::hpSync() {
   if (isEgg()) { hpLeft = 0; hpSeen = 0; return; }
   uint16_t tope = maxHp();
+  if (travaCaido && hpLeft == 0) { hpSeen = tope; return; }   // caido em combate
   if (hpSeen == 0) {
     hpLeft = tope;                       // recien nacido, o partida vieja
   } else if (tope > hpSeen) {
@@ -2356,6 +2357,7 @@ void Pet::hpSync() {
 
 void Pet::hpHeal(uint16_t cuanto) {
   hpSync();
+  if (travaCaido && hpLeft == 0) return;   // caido em combate: so o Reviver
   uint16_t tope = maxHp();
   if (!tope) return;
   hpLeft = (uint32_t)hpLeft + cuanto > tope ? tope : (uint16_t)(hpLeft + cuanto);

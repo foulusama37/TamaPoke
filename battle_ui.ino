@@ -484,6 +484,7 @@ void battleStart(int16_t foeDex, uint16_t foeLevel, int8_t gym,
   bt.partyScroll = 0;
   bt.mustSwitch = false;
   btSyncReserves();
+  pet.travaCaido = true;    // caiu, fica caido ate o fim (ver pet.h)
   bt.open = true;
   bt.phase = BP_INTRO;
   bt.until = millis() + BT_INTRO_MS;
@@ -950,6 +951,7 @@ static bool btCobrarBotin() {
 }
 
 static void battleClose() {
+  pet.travaCaido = false;   // acabou: o fio de PS e o afterBattle voltam a valer
   if (bt.pvp) { pvpFecha(); return; }
   // Quien se acaba de capturar, apuntado ANTES de tocar nada: de aqui para
   // abajo el combatiente del rival se da por perdido.
@@ -1613,6 +1615,12 @@ void battleTick() {
     if (!yo.fainted() && yo.encoreTurns > 0 && yo.encoreSlot < yo.nMoves)
       bt.sel = yo.encoreSlot;
   }
+
+  // Leva 87: o banco muda A MEIO do combate (um Reviver num caido, por
+  // exemplo), e o motor so sabia dele ao comecar e a cada troca. Com a conta
+  // velha, perder o que estava em pista acabava o combate com alguem vivo no
+  // banco. Recontar antes de cada fase custa 6 voltas e fecha isso.
+  if (!bt.pvp) btSyncReserves();
 
   switch (bt.phase) {
     case BP_INTRO:

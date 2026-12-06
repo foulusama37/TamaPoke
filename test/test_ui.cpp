@@ -11568,3 +11568,79 @@ TEST(manual, as_fotos_da_atualizacao) {
   todoCerradoT();
   avanza(100);
 }
+
+// ------------------------------------------------- leva 87: caiu, fica caido
+// O que o dono viu: o principal cai, entra o suplente, e minutos depois o
+// principal "revive" sozinho no mesmo combate (o Reviver nao serve nele) e
+// a conta do banco se perde (perder o outro acabava a luta com alguem vivo).
+// Causa: o relogio do bicho corre durante o combate e o fio de 1 PS a cada
+// 5 min tirava o hpLeft do 0; e o motor so recontava o banco ao comecar e a
+// cada troca.
+
+// Principal + UM suplente; o principal cai e entra o suplente.
+bool btItemEnSlot(uint8_t id, uint8_t slot, bool aplicar);   // capture.ino
+static uint8_t caiOPrincipalT() {
+  preparaElMundoT();
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot) pet.team[i] = StoredMon{};
+  CHECK_EQ((int)pet.catchMon(19, 10, false, 0), (int)CATCH_TEAM);
+  uint8_t hueco = 0xFF;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot && pet.team[i].used()) hueco = i;
+  battleStart(16, 10, -1, false, -1);
+  CHECK_MSG(bt.open, "o combate nao abriu");
+  bt.b.side[BT_PLAYER].hp = 0;
+  bt.b.knockOut(BT_PLAYER);
+  bt.fainter = BT_PLAYER;
+  bt.phase = BP_FAINT;
+  bt.until = millis();
+  avanza(2400);
+  CHECK_MSG(bt.phase == BP_PARTY && bt.mustSwitch, "premissa: pede quem entra");
+  CHECK_MSG(pet.hpLeft == 0, "premissa: o principal ficou com 0 PS guardados");
+  CHECK_MSG(btPartyTap(96, 128 + hueco * 44 + 15), "a lista nao pegou o toque");
+  CHECK_MSG(bt.mySlot == hueco, "o suplente nao entrou");
+  return hueco;
+}
+
+TEST(caido87, o_principal_caido_nao_levanta_sozinho_no_meio_do_combate) {
+  caiOPrincipalT();
+  bt.phase = BP_CHOOSE;
+  uint32_t a = pet.ageMinutes;
+  avanza(12 * 60000, 1000);     // 12 min no menu: o fio de PS passa 2 vezes
+  CHECK_MSG(bt.open, "premissa: o combate continua aberto");
+  CHECK_MSG(pet.ageMinutes >= a + 10, "premissa: o relogio do bicho andou");
+  CHECK_MSG(pet.hpLeft == 0, "o principal levantou sozinho com " +
+                                 std::to_string((int)pet.hpLeft) + " PS");
+  // e o Reviver serve nele
+  uint8_t rev = itemT("Revive");
+  CHECK_MSG(btItemEnSlot(rev, pet.mainSlot, false), "o Reviver nao serve no caido");
+  cierraElCombate();
+  // fora do combate volta tudo: caiu = desmaia, dorme e o fio volta a curar
+  CHECK_MSG(!pet.travaCaido, "a trava ficou ligada depois do combate");
+  CHECK_MSG(pet.hpLeft > 0, "fechou e nao passou pelo desmaio (hpFaint)");
+  pet.sleeping = false;
+}
+
+TEST(caido87, reviver_no_banco_conta_e_perder_o_da_pista_nao_acaba) {
+  uint8_t hueco = caiOPrincipalT();
+  bt.phase = BP_CHOOSE;
+  avanza(500);
+  CHECK_MSG(!bt.b.playerReserves, "premissa: com o principal caido, banco vazio");
+  uint8_t rev = itemT("Revive");
+  pet.bag[rev] = 1;
+  CHECK_MSG(btItemEnSlot(rev, pet.mainSlot, true), "o Reviver nao entrou");
+  CHECK_MSG(pet.hpLeft > 0, "premissa: o Reviver levantou o principal");
+  avanza(500);                  // uma volta do combate, como apos a bolsa
+  // cai o suplente: com o principal revivido no banco, tem de pedir troca
+  bt.b.side[BT_PLAYER].hp = 0;
+  bt.b.knockOut(BT_PLAYER);
+  CHECK_MSG(!bt.b.over, "o combate acabou com o principal revivido no banco");
+  bt.fainter = BT_PLAYER;
+  bt.phase = BP_FAINT;
+  bt.until = millis();
+  avanza(2400);
+  CHECK_MSG(bt.phase == BP_PARTY && bt.mustSwitch, "nao pediu para mandar o revivido");
+  (void)hueco;
+  cierraElCombate();
+  pet.sleeping = false;
+}

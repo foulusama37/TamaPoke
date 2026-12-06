@@ -882,6 +882,12 @@ public:
   uint16_t hpLeft = 0;
   uint16_t hpSeen = 0;   // maxHp la ultima vez: al subir de nivel, la subida
                          // se suma a los PS actuales, como en los juegos
+  // Leva 87: em combate, um principal CAIDO (hpLeft 0) fica caido ate o
+  // combate fechar. O relogio do bicho continua a correr durante a luta, e
+  // o fio de 1 PS a cada 5 min (ou subir de nivel) o levantava a meio do
+  // combate: o Reviver deixava de servir e a conta do banco ficava errada.
+  // So RAM: liga battleStart, desliga battleClose. Fora do combate nao muda nada.
+  bool travaCaido = false;
 
   // Lo que lleva encima, y lo que tiene guardado. La bolsa es un contador
   // por objeto y no una lista: con 28 objetos son 28 bytes y no hay que
