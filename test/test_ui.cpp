@@ -11527,3 +11527,44 @@ TEST(atu86ui, a_tela_baixando_mostra_o_andamento) {
   todoCerradoT();
   avanza(100);
 }
+
+// As fotos da atualizacao pelo Wi-Fi para o manual (leva 86). Mesmo
+// esquema de TEST(manual, as_fotos_do_manual): so com TAMA_MANUAL=pt|en.
+TEST(manual, as_fotos_da_atualizacao) {
+  const char *qual = getenv("TAMA_MANUAL");
+  if (!qual) return;
+  manLingua = qual;
+  preparaElMundoT();
+  setLang(manLingua == "en" ? LANG_EN : LANG_PT);
+  applyLangFont();
+  redeGuarda("CasaDoAsh", "pikachu1");
+  releaseFantasmaT(true);
+  atuTrabalhoComeca(ATU_T_CHECA);
+  atuTrabalhoAcabou(nullptr);
+  CHECK_MSG(atuDisponivel(), "premissa: ha versao nova");
+  openClock();
+  avanza(100);
+  onTap(126, 364);   // o leque
+  avanza(100);
+  onTap(233, 147);   // "Nova versao"
+  avanza(100);
+  CHECK_MSG(redeTela == 4, "premissa: a tela da atualizacao");
+  fotoMan("atualizacao");
+  atuTentou = true;
+  redeFantasmaEstado(REDE_INSTALANDO);
+  AtuProgresso *p = atuProgresso();
+  p->etapa = ATU_E_SD;
+  p->arq = 2;
+  p->narq = 4;
+  p->feitos = 2300000;
+  p->total = 5300000;
+  renderClock();
+  fotoMan("atualizacao_baixando");
+  redeFantasmaEstado(REDE_PARADA);
+  memset((void *)p, 0, sizeof(*p));
+  atuTentou = false;
+  setLang(LANG_PT);
+  applyLangFont();
+  todoCerradoT();
+  avanza(100);
+}

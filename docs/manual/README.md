@@ -73,6 +73,9 @@ flasher in Chrome or Edge: <https://espressif.github.io/esptool-js/>. Click
 If the board does not connect, hold **BOOT**, press and release **RESET**, then
 release BOOT: it enters flashing mode.
 
+From v1.53 on, new versions also arrive **over Wi-Fi**, no PC needed (see
+*Updating over Wi-Fi*, in Settings). The cable always works too.
+
 ---
 
 ## 1. Getting started
@@ -487,6 +490,12 @@ off. The time zone is learned from the time you set by hand (fix it with
 once. Only the **time of day** changes, never the board's **day**, so the
 streak and age stay right. The password stays on the board only.
 
+<p align="center">
+<img src="img/en_wifi_inicio.png" width="250" alt="Wi-Fi">
+<img src="img/en_wifi_lista.png" width="250" alt="Find networks">
+<img src="img/en_wifi_senha.png" width="250" alt="Password">
+</p>
+
 **Updating over Wi-Fi:** when it sets the clock, it also checks for a new
 version. If there is one, a red dot shows on the Wi-Fi button and the Wi-Fi
 screen has a **New version** button. Tap it, then **Install**. The battery must
@@ -498,6 +507,12 @@ board restarts by itself on the new version. If the new version does not start
 properly, the board goes back to the old one by itself, with the old card files.
 The save is never touched. Flashing over the cable still works as always. A very
 large update asks you to use the zip on a PC.
+
+<p align="center">
+<img src="img/en_wifi_versao_nova.png" width="250" alt="New version">
+<img src="img/en_atualizacao.png" width="250" alt="Update">
+<img src="img/en_atualizacao_baixando.png" width="250" alt="Downloading">
+</p>
 
 The number next to the battery, at the edge of the screen, is the charge in %.
 
@@ -555,3 +570,13 @@ python tools/pack_sdcard_zip.py      # -> dist/TamaPoke-sdcard-vX.YY.zip (verifi
 
 Then attach the zip and both `.bin` files (`build/.../TamaPoke.ino.merged.bin` as
 `instalacao-completa`, `TamaPoke.ino.bin` as `atualizacao`) to a new Release.
+
+For boards to find the version over Wi-Fi, also build the list:
+
+```sh
+python tools/ota_manifesto.py --tag vX.YY-levaNN   # -> dist/ota-vX.YY/
+```
+
+and attach to the Release the `ota.txt` and any `sd-NNN.bin` it names (the card
+files that changed since the base zip). Boards read `ota.txt` from the Release
+marked *latest*.

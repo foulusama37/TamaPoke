@@ -74,6 +74,9 @@ escolha a porta da placa e grave **um** destes arquivos:
 Se a placa não conectar, segure o botão **BOOT**, aperte e solte **RESET**, e
 solte o BOOT: ela entra no modo de gravação.
 
+Da v1.53 em diante, as versões novas também chegam **pelo Wi-Fi**, sem PC (veja
+*Atualizar pelo Wi-Fi*, nos ajustes). O cabo continua valendo sempre.
+
 ---
 
 ## 1. Começando
@@ -492,6 +495,12 @@ fuso ou de horário de verão, acerte a hora à mão uma vez. Só a **hora** mud
 nunca o **dia** da placa, para não bagunçar a sequência e a idade. A senha fica
 só na placa.
 
+<p align="center">
+<img src="img/pt_wifi_inicio.png" width="250" alt="Wi-Fi">
+<img src="img/pt_wifi_lista.png" width="250" alt="Procurar redes">
+<img src="img/pt_wifi_senha.png" width="250" alt="Senha">
+</p>
+
 **Atualizar pelo Wi-Fi:** quando ele acerta a hora, também confere se saiu
 versão nova. Se saiu, aparece uma bolinha vermelha no botão do Wi-Fi e, na tela
 de Wi-Fi, o botão **Nova versão**. Toque nele e em **Instalar**. Precisa de
@@ -503,6 +512,12 @@ versão nova. Se a versão nova não ligar direito, a placa volta sozinha para a
 anterior, com os arquivos do cartão de antes. O save nunca é tocado. Gravar pelo
 cabo continua funcionando como sempre. Uma atualização muito grande pede o zip
 no PC.
+
+<p align="center">
+<img src="img/pt_wifi_versao_nova.png" width="250" alt="Nova versão">
+<img src="img/pt_atualizacao.png" width="250" alt="Atualização">
+<img src="img/pt_atualizacao_baixando.png" width="250" alt="Baixando">
+</p>
 
 O número ao lado da bateria, no canto da tela, é a carga em %.
 
@@ -560,3 +575,13 @@ python tools/pack_sdcard_zip.py      # -> dist/TamaPoke-sdcard-vX.YY.zip (confer
 
 Depois anexe o zip e os dois `.bin` (`build/.../TamaPoke.ino.merged.bin` como
 `instalacao-completa`, `TamaPoke.ino.bin` como `atualizacao`) num Release novo.
+
+Para as placas acharem a versão pelo Wi-Fi, gere também a lista:
+
+```sh
+python tools/ota_manifesto.py --tag vX.YY-levaNN   # -> dist/ota-vX.YY/
+```
+
+e anexe ao Release o `ota.txt` e os `sd-NNN.bin` que ela mandar (os arquivos do
+cartão que mudaram desde o zip-base). As placas leem o `ota.txt` do Release
+marcado como *latest*.
