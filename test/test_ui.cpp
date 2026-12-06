@@ -4838,6 +4838,14 @@ TEST(evolucao, toca_a_musica_e_depois_a_fanfarria) {
 // la lista y solo se cierra tocando FUERA del panel.
 extern bool clockOpen;
 extern bool manualQrOpen;   // leva 74
+// leva 85: o Wi-Fi dentro dos ajustes
+#include "../rede.h"
+#include "../troca_radio.h"
+int anchoUtil(int y, int alto);
+extern uint8_t redeTela;
+extern uint8_t senhaLen, senhaCamada;
+extern int clockH, clockM;
+void redeLimpaSenha();
 TEST(combate_ui, en_la_bolsa_se_pasa_pagina_sin_que_se_cierre) {
   combateConObjetos(0, 0);
   uint8_t guardada[ITEM_COUNT];
@@ -4977,6 +4985,14 @@ static uint32_t huellaDelEstado() {
   HV(duelo.estado); HV(duelo.tenhoMeu); HV(duelo.motivo);
   // o combate entre placas: a jogada posta e a bandeira armada
   HV(pvpTem); HV(pvpDesistirAte);
+  // o Wi-Fi (leva 85): o passo, a senha sendo escrita, a rede e o fuso
+  HV(redeTela); HV(senhaLen); HV(senhaCamada);
+  {
+    uint8_t est = (uint8_t)redeEstado();
+    bool tem = redeTemRede(), fok = redeFusoConhecido();
+    int16_t fz = redeFuso();
+    HV(est); HV(tem); HV(fok); HV(fz);
+  }
 #undef HV
   return h;
 }
@@ -5003,6 +5019,10 @@ static void todoCerradoT() {
   cardOpen = false; kbOpen = false; galleryOpen = false; galleryDetail = 0;
   galleryVer = 0; mapOpen = false; rematchOpen = false; clockOpen = false;
   manualQrOpen = false;
+  redeTela = 0; redeLimpaSenha(); senhaCamada = 0;
+  redeEsquece();                        // tambem para o que estiver no ar
+  redeReaprendeFuso();
+  redeFantasma(0, REDE_OK);
   quizOpen = false; gymOpen = false; choiceKind = 0; confirmUntil = 0;
   feedMenuUntil = 0; apagarUntil = 0; abilShown = false; bankView = false;
   bankSoltar = -1; bagShown = 0; moveShown = 0; movesSlot = 0xFF;
@@ -5307,6 +5327,18 @@ static std::vector<PantallaT> pantallasT() {
   v.push_back({ "duelo_regras", false, []() { dueloParaT(2, false, false); }, nullptr });
   v.push_back({ "duelo_escolha", false, []() { dueloParaT(0, true, false); }, nullptr });
   v.push_back({ "duelo_espera", false, []() { dueloParaT(0, true, true); }, nullptr });
+  // ---- o Wi-Fi (leva 85): so sai pelos botoes e pelo deslizar
+  v.push_back({ "wifi_inicio", false, []() {
+                  clockOpen = true; redeTela = 1;
+                  redeGuarda("CasaDoAsh", "pikachu1"); redeDefineFuso(-180);
+                }, nullptr });
+  v.push_back({ "wifi_lista", false, []() {
+                  clockOpen = true; redeTela = 2; redeDefineFuso(-180);
+                  redeProcura(); redeTick(0); redeTick(2000);
+                }, nullptr });
+  v.push_back({ "wifi_senha", false, []() {
+                  clockOpen = true; redeTela = 3; redeDefineFuso(-180);
+                }, nullptr });
   v.push_back({ "casa", false, []() {}, nullptr });
   return v;
 }
@@ -10938,4 +10970,228 @@ TEST(leva84, a_bola_de_quem_entra_tem_som) {
   CHECK_EQ(conta("sfx:BALL_OPEN "), 1);       // abriu uma vez, nao a cada quadro
   bt.sendAt = 0;
   fechaCombate();
+}
+
+// ================================================================ leva 85: Wi-Fi
+// O relogio acertado pela rede. A conta (redeAjusta) e pura; o resto e o
+// caminho de verdade: botao dos ajustes, tela, lista, teclado, serial.
+
+// 2026-12-05 00:00 UTC, e o dia em que as placas nascem (2026-01-01)
+#define UTC_DIA85 1796428800UL
+#define PLACA_DIA85 1767225600UL
+
+TEST(rede85, a_conta_aprende_o_fuso_e_guarda_o_dia) {
+  int16_t fz = 0;
+  bool ok = false;
+  // Brasil: a placa diz 12:07 (o dono acertou a olho), a UTC e 15:00:30
+  uint32_t e = redeAjusta(PLACA_DIA85 + 12 * 3600 + 7 * 60, UTC_DIA85 + 15 * 3600 + 30, &fz, &ok);
+  CHECK_MSG(ok, "o fuso nao ficou aprendido");
+  CHECK_EQ((int)fz, -180);
+  CHECK_EQ(e, PLACA_DIA85 + 12 * 3600 + 30);   // o DIA da placa, a hora certa
+  // ja aprendido: um relogio torto nao muda mais o fuso
+  e = redeAjusta(PLACA_DIA85 + 13 * 3600, UTC_DIA85 + 15 * 3600, &fz, &ok);
+  CHECK_EQ((int)fz, -180);
+  CHECK_EQ(e, PLACA_DIA85 + 12 * 3600);
+  // a meia-noite, para a frente: 23:58 na placa, 00:01 de verdade
+  e = redeAjusta(PLACA_DIA85 + 23 * 3600 + 58 * 60, UTC_DIA85 + 3 * 3600 + 60, &fz, &ok);
+  CHECK_EQ(e, PLACA_DIA85 + 86400 + 60);
+  // e para tras: 00:02 na placa, 23:59 de verdade (do dia anterior)
+  e = redeAjusta(PLACA_DIA85 + 86400 + 120, UTC_DIA85 + 2 * 3600 + 59 * 60, &fz, &ok);
+  CHECK_EQ(e, PLACA_DIA85 + 23 * 3600 + 59 * 60);
+  // India, fuso de meia hora: placa 20:31, UTC 15:00
+  ok = false;
+  e = redeAjusta(PLACA_DIA85 + 20 * 3600 + 31 * 60, UTC_DIA85 + 15 * 3600, &fz, &ok);
+  CHECK_EQ((int)fz, 330);
+  CHECK_EQ(e, PLACA_DIA85 + 20 * 3600 + 30 * 60);
+  // Japao (+9) com a placa 11 min atrasada
+  ok = false;
+  // (UTC 23:00 = 08:00 do dia seguinte em Toquio; a placa diz 07:49)
+  e = redeAjusta(PLACA_DIA85 + 7 * 3600 + 49 * 60, UTC_DIA85 + 23 * 3600, &fz, &ok);
+  CHECK_EQ((int)fz, 540);
+  CHECK_EQ(e, PLACA_DIA85 + 8 * 3600);
+  // o que nao se aplica: placa sem hora, UTC de antes de 2025
+  ok = false;
+  CHECK_EQ(redeAjusta(0, UTC_DIA85, &fz, &ok), 0u);
+  CHECK_MSG(!ok, "sem hora na placa nao se aprende fuso nenhum");
+  CHECK_EQ(redeAjusta(PLACA_DIA85, 1000, &fz, &ok), 0u);
+}
+
+TEST(rede85, o_botao_dos_ajustes_acerta_a_hora_pela_rede) {
+  preparaElMundoT();
+  setLang(LANG_PT);
+  applyLangFont();
+  uint32_t placa = PLACA_DIA85 + 12 * 3600 + 7 * 60;   // 12:07, sete minutos adiantada
+  mockSetEpoch(placa);
+  pet.setClock(placa);
+  redeGuarda("CasaDoAsh", "pikachu1");
+  uint32_t utc = UTC_DIA85 + 15 * 3600 + 30;
+  redeFantasma(utc, REDE_OK);
+  CHECK_MSG(!redeFusoConhecido(), "premissa: o fuso comeca desconhecido");
+  openClock();
+  avanza(100);
+  CHECK_EQ(clockM, 7);
+  onTap(126, 364);   // o leque, a esquerda do OK
+  avanza(100);
+  CHECK_MSG(redeTela == 1, "o botao do Wi-Fi nao abriu a tela de Wi-Fi");
+  volcaPantalla("wifi85_inicio");
+  onTap(140, 325);   // Acertar hora
+  avanza(2500);
+  CHECK_MSG(redeFusoConhecido() && redeFuso() == -180,
+            "o fuso nao foi aprendido: " + std::to_string(redeFuso()));
+  uint32_t certa = PLACA_DIA85 + 12 * 3600 + 30;
+  CHECK_RANGE(pet.lastSeenEpoch, certa, certa + 5);
+  CHECK_RANGE(rtcEpoch(), certa, certa + 5);
+  CHECK_EQ(redeUltima(), certa);
+  // os ajustes abertos por baixo andam junto: o OK nao desfaz o acerto
+  CHECK_EQ(clockH, 12);
+  CHECK_EQ(clockM, 0);
+  volcaPantalla("wifi85_acertada");
+  onTap(233, 382);   // OK do Wi-Fi: volta aos ajustes
+  avanza(100);
+  CHECK_MSG(clockOpen && redeTela == 0, "o OK do Wi-Fi tem de voltar aos ajustes");
+  onTap(300, 364);   // OK dos ajustes (a parte da direita, que nao mudou)
+  avanza(100);
+  CHECK_MSG(!clockOpen, "o OK dos ajustes fecha");
+  CHECK_RANGE(pet.lastSeenEpoch, certa, certa + 6);
+  CHECK_MSG(redeFusoConhecido(), "OK sem mexer na hora nao pode esquecer o fuso");
+  // mexer na hora a mao = o fuso se reaprende no proximo acerto
+  openClock();
+  avanza(100);
+  onTap(199, 219);   // hora +
+  onTap(300, 364);
+  avanza(100);
+  CHECK_MSG(!redeFusoConhecido(), "acertar a hora a mao tem de reaprender o fuso");
+  todoCerradoT();
+  avanza(100);
+}
+
+static void teclaSenha85(int i) {
+  onTap((int16_t)(40 + (i % 6) * 64 + 29), (int16_t)(116 + (i / 6) * 52 + 23));
+}
+
+TEST(rede85, a_lista_e_o_teclado_guardam_a_senha_com_simbolos) {
+  preparaElMundoT();
+  setLang(LANG_PT);
+  applyLangFont();
+  openClock();
+  avanza(100);
+  onTap(126, 364);
+  avanza(100);
+  onTap(233, 269);   // Procurar redes
+  CHECK_MSG(redeTela == 2, "Procurar redes nao abriu a lista");
+  avanza(2000);
+  CHECK_EQ(redeAchadas(), 4);
+  volcaPantalla("wifi85_lista");
+  onTap(233, 98);    // a primeira (a mais forte): CasaDoAsh, com senha
+  avanza(100);
+  CHECK_MSG(redeTela == 3, "a rede com cadeado tem de pedir a senha");
+  teclaSenha85(26);  // ABC: vale UMA letra
+  teclaSenha85(15);  // P
+  teclaSenha85(8);   // i
+  teclaSenha85(27);  // 123
+  teclaSenha85(0);   // 1
+  teclaSenha85(25);  // espaco (a ultima da camada de numeros)
+  teclaSenha85(27);  // #+=
+  teclaSenha85(14);  // a barra invertida
+  teclaSenha85(26);  // abc
+  teclaSenha85(25);  // z
+  teclaSenha85(28);  // apaga o z
+  volcaPantalla("wifi85_teclado");
+  teclaSenha85(29);  // OK
+  avanza(100);
+  CHECK_MSG(redeTela == 1, "o OK da senha volta a tela do Wi-Fi");
+  CHECK_STREQ(redeSsid(), "CasaDoAsh");
+  Preferences p;
+  p.begin("rede", true);
+  char b[65] = "";
+  p.getString("pass", b, sizeof(b));
+  p.end();
+  const char esperada[] = { 'P', 'i', '1', ' ', (char)92, 0 };
+  CHECK_STREQ(b, esperada);
+  CHECK_EQ((int)senhaLen, 0);   // o buffer da tela nao guarda a senha
+  // a rede aberta nao pede senha nenhuma
+  onTap(233, 269);
+  avanza(2000);
+  onTap(233, 98 + 2 * 48);   // "Cafe livre"
+  avanza(100);
+  CHECK_MSG(redeTela == 1, "rede aberta: direto para o acerto, sem teclado");
+  CHECK_STREQ(redeSsid(), "Cafe livre");
+  todoCerradoT();
+  avanza(100);
+}
+
+static std::string hex85(const char *s) {
+  std::string h;
+  char b[3];
+  for (; *s; s++) {
+    snprintf(b, sizeof(b), "%02x", (unsigned)(uint8_t)*s);
+    h += b;
+  }
+  return h;
+}
+
+TEST(rede85, o_serial_guarda_a_rede_e_nunca_devolve_a_senha) {
+  preparaElMundoT();
+  std::string saida;
+  mockSerialCaptura(&saida);
+  const char *senha = "s3nh@ muito secreta";
+  mockSerialPush("WIFI SET " + hex85("Casa do Ash") + " " + hex85(senha));
+  avanza(300);
+  mockSerialPush("WIFI");
+  avanza(300);
+  mockSerialPush("WIFI FUSO -180");
+  avanza(300);
+  mockSerialPush("WIFI SET zz");
+  avanza(300);
+  mockSerialCaptura(nullptr);
+  CHECK_STREQ(redeSsid(), "Casa do Ash");
+  CHECK_MSG(saida.find("rede=Casa do Ash") != std::string::npos, "WIFI nao diz a rede: " + saida);
+  CHECK_MSG(saida.find("s3nh@") == std::string::npos && saida.find("secreta") == std::string::npos &&
+                saida.find(hex85(senha)) == std::string::npos,
+            "a senha saiu pelo serial: " + saida);
+  CHECK_MSG(redeFusoConhecido() && redeFuso() == -180, "WIFI FUSO nao pos o fuso");
+  CHECK_MSG(saida.find("ERRO: WIFI SET") != std::string::npos, "lixo no SET tem de dar erro");
+  todoCerradoT();
+  avanza(100);
+}
+
+TEST(rede85, a_troca_tem_prioridade_sobre_o_acerto) {
+  preparaElMundoT();
+  redeGuarda("CasaDoAsh", "pikachu1");
+  CHECK_MSG(radioLiga(), "premissa: o radio de troca liga");
+  CHECK_MSG(!redeSincroniza(), "com a troca no radio o Wi-Fi nao pode comecar");
+  radioDesliga();
+  CHECK_MSG(redeSincroniza(), "sem a troca o acerto comeca");
+  redeCancela();
+  CHECK_MSG(!redeOcupada(), "cancelar solta o radio");
+  todoCerradoT();
+  avanza(100);
+}
+
+// Os textos do Wi-Fi cabem onde sao desenhados, nos idiomas de fonte latina
+// (o simulador nao tem a CJK; glifos_cjk confere que as letras existem).
+TEST(rede85, os_textos_do_wifi_cabem) {
+  std::string mal;
+  for (int li = 0; li < LANG_COUNT; li++) {
+    if (LANG_IS_CJK((Lang)li)) continue;
+    setLang((Lang)li);
+    applyLangFont();
+    auto cabe = [&](StrId id, int largura) {
+      if ((int)textW(T(id), 1) > largura)
+        mal += std::to_string(li) + ":" + T(id) + " (" + std::to_string(textW(T(id), 1)) +
+               " > " + std::to_string(largura) + "); ";
+    };
+    cabe(S_WIFI_SYNC, 174 - 14);
+    cabe(S_WIFI_FORGET, 174 - 14);
+    cabe(S_WIFI_SCAN, 110 - 14);      // o botao pequeno de baixo da lista
+    cabe(S_WIFI_NONE, 300 - 16);
+    cabe(S_WIFI_PASSWORD, 300 - 24);
+    cabe(S_WIFI_TZ, anchoUtil(174, 8));
+    for (StrId id : { S_WIFI_CONNECTING, S_WIFI_SEARCHING, S_WIFI_ERR_PASS, S_WIFI_ERR_NET,
+                      S_WIFI_ERR_TIME, S_WIFI_NOTHING, S_WIFI_NEVER, S_WIFI_SYNCED })
+      cabe(id, anchoUtil(140, 8));
+  }
+  setLang(LANG_PT);
+  applyLangFont();
+  CHECK_MSG(mal.empty(), mal);
 }

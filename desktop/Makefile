@@ -17,7 +17,7 @@ SKETCH   := $(BUILD)/sketch.cpp
 # compile tambien test/: alli sdmon.cpp entro en la bateria y abre los
 # sprites con el codigo del firmware. Una sola implementacion.
 SOURCES  := main.cpp guion.cpp shim/shim.cpp shim/fs.cpp shim/gfx.cpp $(SKETCH) \
-            $(SRC)/pet.cpp $(SRC)/i18n.cpp $(SRC)/sdmon.cpp $(SRC)/battle.cpp $(SRC)/troca.cpp $(SRC)/troca_radio.cpp $(SRC)/duelo.cpp $(SRC)/pvp.cpp
+            $(SRC)/pet.cpp $(SRC)/i18n.cpp $(SRC)/sdmon.cpp $(SRC)/battle.cpp $(SRC)/troca.cpp $(SRC)/troca_radio.cpp $(SRC)/rede.cpp $(SRC)/duelo.cpp $(SRC)/pvp.cpp
 INCLUDES := -I shim -I $(SRC)
 
 SCRIPT ?= sesion.txt
@@ -28,7 +28,7 @@ SD     ?= $(SRC)/tools/sdcard
 WINBIN   := $(BUILD)/tamapoke_win.exe
 WINSRC   := win/main_win.cpp guion.cpp shim/shim.cpp shim/fs.cpp shim/gfx.cpp \
             $(SKETCH) \
-            $(SRC)/pet.cpp $(SRC)/i18n.cpp $(SRC)/sdmon.cpp $(SRC)/battle.cpp $(SRC)/troca.cpp $(SRC)/troca_radio.cpp $(SRC)/duelo.cpp $(SRC)/pvp.cpp
+            $(SRC)/pet.cpp $(SRC)/i18n.cpp $(SRC)/sdmon.cpp $(SRC)/battle.cpp $(SRC)/troca.cpp $(SRC)/troca_radio.cpp $(SRC)/rede.cpp $(SRC)/duelo.cpp $(SRC)/pvp.cpp
 
 .PHONY: all run gif win jugar clean
 

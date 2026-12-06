@@ -120,8 +120,15 @@ void rtcSetEpoch(uint32_t e) { mockSetEpoch(e); }
 
 bool batBegin() { return true; }
 void pmuEnablePanel() {}
-int batPercent() { return 77; }
-bool batCharging() { return false; }
+// TAMA_BAT=pc[,c] no ambiente: a bateria que o simulador mostra (leva 85,
+// para olhar o numero ao lado do icone com pouca carga ou carregando)
+static int batEnv(bool carga) {
+  const char *e = getenv("TAMA_BAT");
+  if (!e || !*e) return carga ? 0 : 77;
+  return carga ? (strchr(e, 'c') != nullptr) : atoi(e);
+}
+int batPercent() { return batEnv(false); }
+bool batCharging() { return batEnv(true) != 0; }
 int batMillivolts() { return 3920; }
 bool usbPresent() { return true; }
 void pwrSetup() {}
@@ -189,6 +196,10 @@ bool mockNvsLoad(const char *path) {
   fclose(f);
   return true;
 }
+static std::string *g_serialCap = nullptr;
+void mockSerialCaptura(std::string *dst) { g_serialCap = dst; }
+std::string *mockSerialCapturaPtr() { return g_serialCap; }
+
 bool Preferences::begin(const char *name, bool readOnly) {
   ns_ = name ? name : "";
   ro_ = readOnly;

@@ -477,6 +477,18 @@ this English README otherwise). Any tap closes the QR and returns to Settings.
 <img src="img/en_desligar.png" width="250" alt="Turn off">
 </p>
 
+**Wi-Fi (sets the clock by itself):** the fan button, left of **OK**, opens the
+Wi-Fi screen. Tap **Find networks**, pick yours and type the password on the
+keyboard (**ABC** gives one capital letter; **123** and **#+=** bring numbers and
+symbols). Or, over the USB cable, run `python tools/wifi_usb.py` on the PC. From
+then on it turns Wi-Fi on for a few seconds a day, sets the time and turns it
+off. The time zone is learned from the time you set by hand (fix it with
+**−/+**); if your time zone or daylight saving changes, set the time by hand
+once. Only the **time of day** changes, never the board's **day**, so the
+streak and age stay right. The password stays on the board only.
+
+The number next to the battery, at the edge of the screen, is the charge in %.
+
 **The power button:**
 
 - **Short press**: turns the screen off or on.

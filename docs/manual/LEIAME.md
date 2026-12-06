@@ -482,6 +482,18 @@ em inglês). Qualquer toque fecha o QR e volta aos ajustes.
 <img src="img/pt_desligar.png" width="250" alt="Desligar">
 </p>
 
+**Wi-Fi (acertar a hora sozinho):** o botão do leque, à esquerda do **OK**, abre
+a tela de Wi-Fi. Toque **Procurar redes**, escolha a sua e digite a senha no
+teclado (**ABC** vale uma maiúscula; **123** e **#+=** trazem números e
+símbolos). Ou, pelo cabo USB, rode `python tools/wifi_usb.py` no PC. A partir
+daí ele liga o Wi-Fi uns segundos por dia, acerta a hora e desliga. O fuso é
+aprendido da hora que você pôs à mão (dá para corrigir com **−/+**); mudou de
+fuso ou de horário de verão, acerte a hora à mão uma vez. Só a **hora** muda,
+nunca o **dia** da placa, para não bagunçar a sequência e a idade. A senha fica
+só na placa.
+
+O número ao lado da bateria, no canto da tela, é a carga em %.
+
 **O botão de ligar:**
 
 - **Toque curto**: apaga ou acende a tela.

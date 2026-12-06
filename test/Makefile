@@ -99,7 +99,7 @@ DSHIM    := ../desktop/shim
 UISOURCES := main.cpp test_ui.cpp $(SKETCH) ../desktop/guion.cpp \
              $(DSHIM)/shim.cpp $(DSHIM)/fs.cpp $(DSHIM)/gfx.cpp \
              $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/battle.cpp \
-             $(SRC_DIR)/sdmon.cpp $(SRC_DIR)/troca.cpp $(SRC_DIR)/troca_radio.cpp $(SRC_DIR)/duelo.cpp $(SRC_DIR)/pvp.cpp
+             $(SRC_DIR)/sdmon.cpp $(SRC_DIR)/troca.cpp $(SRC_DIR)/troca_radio.cpp $(SRC_DIR)/rede.cpp $(SRC_DIR)/duelo.cpp $(SRC_DIR)/pvp.cpp
 
 # El .ino no es C++ valido tal cual: le faltan los prototipos que mete
 # el IDE. Los pone el mismo generador que usa el simulador.

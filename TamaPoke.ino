@@ -25,6 +25,7 @@
 #include "pet.h"
 #include "troca.h"
 #include "troca_radio.h"
+#include "rede.h"        // leva 85: Wi-Fi da casa so para acertar o relogio
 #include "duelo.h"
 #include "pvp.h"
 #include "imu.h"
@@ -46,7 +47,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.51"
+#define FW_VERSION "1.52"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -360,6 +361,8 @@ uint8_t bagPocket = 0;        // BP_*: pestana abierta en la bolsa
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
 bool manualQrOpen = false;    // o QR do manual, aberto pelo botao do topo dos ajustes
 int clockH = 12, clockM = 0;  // hora en edicion
+int clockH0 = -1, clockM0 = -1;  // como abriu: so reaprende o fuso se o dono MEXEU
+uint8_t redeTela = 0;         // leva 85: a tela de Wi-Fi dentro dos ajustes (rede_ui.ino)
 // Borrado de fabrica: 0 = nada, 1 = primera pregunta, 2 = segunda. Son DOS
 // porque no se deshace, y una sola confirmacion la despacha cualquiera sin
 // llegar a leerla.
@@ -771,6 +774,7 @@ void setup() {
                   seen > 1767225600UL ? " (desde la ultima hora guardada)" : "");
   }
   pet.syncClock(e);
+  redeInicia();   // a rede guardada e o fuso (o acerto em si e no loop)
 
   audioBegin();  // ES8311 + I2S + amplificador (suena un jingle de arranque)
   // Contra que tabela conferir o pacote de som (/snd/golpes.txt).
@@ -815,6 +819,7 @@ void loop() {
   pet.quizTick(millis());
   battleTick();  // avanza las fases del combate, si hay uno abierto
   trocaLoop();   // a troca entre placas (so faz algo com a tela aberta)
+  redeLoop(now); // o Wi-Fi: acerta o relogio uma vez por dia (rede_ui.ino)
 
   // O retrato do bicho que esta na tela, trazido AQUI e nao no
   // desenho: load() le do cartao, e uma leitura de SD dentro do
@@ -1458,6 +1463,8 @@ void handleSerial() {
     rtcSetEpoch((uint32_t)line.substring(7).toInt());
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
+  } else if (line == "WIFI" || line.startsWith("WIFI ")) {
+    redeSerial(line);   // leva 85 (rede_ui.ino); a senha nunca volta pelo serial
   } else if (line == "TIME") {
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
@@ -2260,6 +2267,7 @@ void onSwipeV(int dir) {
   if (rematchSwipeV(dir)) return;   // y la de la revancha
   if (gymOpen || galleryOpen || kbOpen || pet.ceremony) return;
   if (clockOpen && manualQrOpen) { manualQrOpen = false; return; }  // so fecha o QR
+  if (clockOpen && redeTela) { redeVolta(); return; }              // o Wi-Fi volta um passo
   if (clockOpen) { clockOpen = false; resetStep = 0; return; }
   if (cardOpen) {
     if (dir < 0) cardOpen = false;  // arriba cierra la ficha
@@ -4301,16 +4309,32 @@ void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockH = (e / 3600) % 24;
   clockM = (e / 60) % 60;
+  clockH0 = clockH;
+  clockM0 = clockM;
   manualQrOpen = false;
+  redeTela = 0;
   clockOpen = true;
 }
 
 void applyClock() {
+  // Leva 85: sem mexer na hora, o OK so fecha. Antes regravava a hora de
+  // QUANDO a tela abriu com os segundos a zero: ficar um minuto mudando o
+  // volume atrasava o relogio um minuto, e desfazia o acerto do Wi-Fi.
+  if (clockH == clockH0 && clockM == clockM0) {
+    clockOpen = false;
+    redeTela = 0;
+    resetStep = 0;
+    return;
+  }
   uint32_t base = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   uint32_t e = (base / 86400) * 86400 + (uint32_t)clockH * 3600 + (uint32_t)clockM * 60;
   rtcSetEpoch(e);
   pet.setClock(e);
+  // Mexeu na hora: o fuso que o Wi-Fi aprendeu pode ter mudado (viagem,
+  // horario de verao), entao o proximo acerto aprende de novo.
+  redeReaprendeFuso();
   clockOpen = false;
+  redeTela = 0;
   resetStep = 0;   // salir de ajustes cancela un borrado a medias
 }
 
@@ -4328,6 +4352,15 @@ void drawClockBtn(int x, int y, const char *l) {
 #define LANG_PILL_H 30
 #define LANG_PILL_X 336          // pildora de idioma (cicla LANG_COUNT al tocar)
 #define LANG_PILL_W 96
+// leva 85: o botao do Wi-Fi, a esquerda do OK (o OK nao mudou de lugar)
+// leva 85: o OK encolheu pela esquerda (o lado direito e o centro de toque
+// de sempre continuam dentro dele) para o botao do Wi-Fi caber longe da borda
+#define WIFI_BTN_X 99
+#define WIFI_BTN_Y 340
+#define WIFI_BTN_W 54
+#define WIFI_BTN_H 48
+#define CLOCK_OK_X 161
+#define CLOCK_OK_W 172
 // borrar la partida: en el hueco que queda entre sonido (34..130) e idioma
 #define RESET_PILL_X 152
 #define RESET_PILL_W 162
@@ -4376,6 +4409,7 @@ void renderManualQr() {
 
 void renderClock() {
   if (manualQrOpen) { renderManualQr(); return; }
+  if (redeTela) { renderRede(); return; }
   drawDexSkin();
   {
     const char *ml = T(S_MANUAL);
@@ -4453,11 +4487,12 @@ void renderClock() {
   setCur(LANG_PILL_X + (LANG_PILL_W - textW(lp, 2)) / 2, LANG_PILL_Y + 8);
   printT(lp);
 
-  gfx->fillRoundRect(133, 340, 200, 48, 14, UI_BAR_OK);
+  gfx->fillRoundRect(CLOCK_OK_X, 340, CLOCK_OK_W, 48, 14, UI_BAR_OK);
   gfx->setTextColor(CARD_PAPER);
   setSize(3);
-  setCur(CX - 18, 352);
+  setCur(CLOCK_OK_X + CLOCK_OK_W / 2 - 18, 352);
   printT("OK");
+  drawWifiBtn();   // leva 85: a esquerda do OK (rede_ui.ino)
 
   gfx->setTextColor(CARD_SOFT);
   setSize(2);
@@ -4518,6 +4553,7 @@ void drawResetDialog() {
 }
 
 void clockTap(int16_t x, int16_t y) {
+  if (redeTela) { redeTap(x, y); return; }
   if (resetStep) {
     if (y < RESET_BTN_Y || y > RESET_BTN_Y + RESET_BTN_H) return;
     bool dos = (resetStep == 2);
@@ -4570,7 +4606,15 @@ void clockTap(int16_t x, int16_t y) {
       return;
     }
   }
-  if (y >= 340 && y <= 388 && x >= 133 && x <= 333) { applyClock(); return; }
+  if (y >= 340 && y <= 388 && x >= CLOCK_OK_X && x <= CLOCK_OK_X + CLOCK_OK_W) {
+    applyClock();
+    return;
+  }
+  if (y >= WIFI_BTN_Y && y <= WIFI_BTN_Y + WIFI_BTN_H && x >= WIFI_BTN_X - 12 &&
+      x < CLOCK_OK_X) {
+    redeAbre();
+    return;
+  }
 }
 
 // El aviso de que hay alguien en la hierba. Es un "!" que bota, a la
@@ -7885,7 +7929,14 @@ void galleryTap(int16_t x, int16_t y) {
 void drawBattery() {
   int pc = batPercent();
   if (pc < 0) return;  // sin bateria conectada
-  int x = CX - 14, y = 12, w = 24, h = 11;
+  if (pc > 100) pc = 100;
+  // Leva 85: o NUMERO ao lado do icone, o par centrado. Tamanho 2 (14 px):
+  // no topo o circulo so da ~148 px de largura, e "100%" cabe com folga.
+  char num[6];
+  snprintf(num, sizeof(num), "%d%%", pc);
+  const int w = 24, h = 11, gap = 6;
+  int tw = textW(num, 2);
+  int x = CX - (w + 3 + gap + tw) / 2, y = 12;
   bool charging = batCharging();
   uint16_t col = charging ? UI_BAR_OK
                  : (pc >= 40) ? inkColor()
@@ -7903,6 +7954,7 @@ void drawBattery() {
     int fw = (w - 4) * pc / 100;
     if (fw > 0) gfx->fillRect(x + 2, y + 2, fw, h - 4, col);
   }
+  printOutlined(x + w + 3 + gap, y - 2, num, 2, col);
 }
 
 // Texto con contorno oscuro: cuatro pasadas desplazadas y la buena encima.

@@ -127,6 +127,7 @@ void trocaAbre() {
   troca.forma = pet.form;
   troca.aparencia = (uint8_t)((pet.shiny ? 1 : 0) | (pet.playerGirl ? 2 : 0));
   troca.nivel = (uint8_t)(pet.level() > 255 ? 255 : pet.level());
+  redeCancela();   // leva 85: um acerto de hora no meio soltaria o radio
   trocaSemRadio = !radioLiga();
   uint8_t mac[6];
   radioMac(mac);

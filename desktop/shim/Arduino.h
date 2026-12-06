@@ -110,6 +110,10 @@ public:
 // simulador le pasa lineas por stdin, asi que los comandos de depuracion valen
 // igual que con la placa enchufada.
 void mockSerialPush(const std::string &line);
+// Os testes de tela leem o que o firmware ESCREVEU (leva 85: a senha do
+// Wi-Fi nunca pode sair pelo serial). nullptr = so stdout, como sempre.
+void mockSerialCaptura(std::string *dst);
+std::string *mockSerialCapturaPtr();
 
 class SerialSim : public Print {
 public:
@@ -118,10 +122,16 @@ public:
   void flush() { fflush(stdout); }
   void setTxTimeoutMs(int) {}
   size_t write(uint8_t c) override {
+    if (std::string *cap = mockSerialCapturaPtr()) cap->push_back((char)c);
     if (!mockSerialIsSilent()) fputc(c, stdout);
     return 1;
   }
   void printf(const char *f, ...) {
+    if (std::string *cap = mockSerialCapturaPtr()) {
+      char b[512];
+      va_list a; va_start(a, f); vsnprintf(b, sizeof(b), f, a); va_end(a);
+      cap->append(b);
+    }
     if (mockSerialIsSilent()) return;
     va_list a; va_start(a, f); vprintf(f, a); va_end(a);
   }
