@@ -950,6 +950,10 @@ public:
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   void update(uint32_t nowMs);  // llamar en cada loop()
+  // Leva 86: no lugar de update() enquanto a atualizacao pelo Wi-Fi baixa.
+  // Os minutos passam sem contar (fome, descuidos...), e ao voltar NAO vem
+  // tudo de uma vez: o relogio do bicho so anda daqui para a frente.
+  void segura(uint32_t nowMs);
 
   // Acciones (botones tactiles)
   void feed();              // baya roja (compatibilidad)

@@ -200,6 +200,10 @@ void Pet::update(uint32_t nowMs) {
   }
 }
 
+void Pet::segura(uint32_t nowMs) {
+  while (nowMs - lastTick >= PET_TICK_MS) lastTick += PET_TICK_MS;   // passa sem tick()
+}
+
 // ------------------------------------------------------------ la aventura
 static uint32_t avMezcla(uint32_t seed, uint32_t a, uint32_t b) {
   uint32_t x = seed * 2654435761u + a * 40503u + b * 2166136261u;

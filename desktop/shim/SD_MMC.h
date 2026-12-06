@@ -18,6 +18,10 @@ public:
   bool rename(const char *de, const char *para);
   uint64_t cardSize() { return 8ULL * 1024 * 1024 * 1024; }
   uint64_t totalBytes() { return 8ULL * 1024 * 1024 * 1024; }
-  uint64_t usedBytes() { return 64ULL * 1024 * 1024; }
+  // os testes da atualizacao pelo Wi-Fi enchem o cartao de mentira
+  uint64_t usadoSim = 64ULL * 1024 * 1024;
+  uint64_t usedBytes() { return usadoSim; }
+  bool rmdir(const char *path);
+  bool rmdir(const String &path) { return rmdir(path.c_str()); }
 };
 extern SDMMCSim SD_MMC;

@@ -487,6 +487,18 @@ off. The time zone is learned from the time you set by hand (fix it with
 once. Only the **time of day** changes, never the board's **day**, so the
 streak and age stay right. The password stays on the board only.
 
+**Updating over Wi-Fi:** when it sets the clock, it also checks for a new
+version. If there is one, a red dot shows on the Wi-Fi button and the Wi-Fi
+screen has a **New version** button. Tap it, then **Install**. The battery must
+be above half, or the cable plugged in. It downloads everything first, including
+new files for the SD card, and checks each one; if the network drops or
+something arrives damaged, nothing is changed and you can try again. While it
+downloads, your Pokémon is paused (no hunger, no care mistakes). At the end the
+board restarts by itself on the new version. If the new version does not start
+properly, the board goes back to the old one by itself, with the old card files.
+The save is never touched. Flashing over the cable still works as always. A very
+large update asks you to use the zip on a PC.
+
 The number next to the battery, at the edge of the screen, is the charge in %.
 
 **The power button:**

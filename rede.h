@@ -31,6 +31,9 @@ enum RedeEstado : uint8_t {
   REDE_ERRO_SENHA,     // a rede existe e recusou
   REDE_ERRO_REDE,      // a rede nao apareceu
   REDE_ERRO_HORA,      // conectou mas nenhum servidor de hora respondeu
+  // leva 86 (no fim: o numero de cada estado sai no serial, ver wifi_usb.py)
+  REDE_VERSAO,         // hora acertada; perguntando ao GitHub se ha versao nova
+  REDE_INSTALANDO,     // baixando a atualizacao (atualiza.cpp)
 };
 
 void redeInicia();                    // le a NVS (chamar no setup)
@@ -40,6 +43,7 @@ void redeGuarda(const char *ssid, const char *senha);
 void redeEsquece();
 
 bool redeSincroniza();                // comeca (nao bloqueia); false = ocupado/sem rede
+bool redeInstala();                   // conecta e instala a versao nova (atualiza.h)
 void redeProcura();                   // comeca a varredura
 void redeCancela();                   // desliga tudo ja (a tela de troca precisa do radio)
 bool redeOcupada();                   // procurando/conectando/esperando hora
@@ -72,3 +76,4 @@ uint32_t redeAjusta(uint32_t placa, uint32_t utc, int16_t *fuso, bool *conhecido
 
 // So no PC (simulador e testes): o que a "rede fantasma" responde.
 void redeFantasma(uint32_t utc, RedeEstado resultado);
+void redeFantasmaEstado(RedeEstado e);   // (so no PC: a previa do meio da instalacao)

@@ -4846,6 +4846,79 @@ extern uint8_t redeTela;
 extern uint8_t senhaLen, senhaCamada;
 extern int clockH, clockM;
 void redeLimpaSenha();
+// leva 86: atualizar pelo Wi-Fi
+#include "../atualiza.h"
+#include "../sha256.h"
+#include <Preferences.h>
+#include <filesystem>
+#include <fstream>
+extern bool atuTentou, atuReiniciou;
+extern uint32_t atuReinicioEm;
+void redeAbreAtualiza();
+void redeVolta();
+int redeFraseCorte(const char *s);
+bool atuOcupada();
+void renderClock();
+
+// A release fantasma dos testes de tela: SO firmware. A "tarjeta" destes
+// testes e a tools/sdcard de verdade, e uma instalacao com arquivos de SD
+// mexeria nela (os casos com SD estao em test_atualiza.cpp, num cartao de
+// mentira).
+// A versao da release fantasma: a do firmware + 1 no ultimo numero (o
+// FW_VERSION sobe a cada leva e o teste tem de continuar achando "nova").
+static std::string versaoSeguinteT() {
+  std::string v = atuVersaoAtual();
+  size_t p = v.find_last_of('.');
+  int n = atoi(v.c_str() + (p == std::string::npos ? 0 : p + 1));
+  return (p == std::string::npos ? "" : v.substr(0, p + 1)) + std::to_string(n + 1);
+}
+
+static void releaseFantasmaT(bool fwBom) {
+  const std::string d = "build/atu86ui/rel";
+  std::filesystem::create_directories(d);
+  std::string fw(3000, '\0');
+  for (int i = 0; i < 3000; i++) fw[i] = (char)(i * 13 + 5);
+  { std::ofstream o(d + "/fw.bin", std::ios::binary); o << fw; }
+  if (!fwBom) fw[100] ^= 1;   // a lista diz um sha, o arquivo tem outro
+  Sha256 h;
+  h.inicia();
+  h.soma((const uint8_t *)fw.data(), fw.size());
+  uint8_t dg[32];
+  h.fim(dg);
+  char x[65];
+  sha256Hex(dg, x);
+  std::ofstream o(d + "/ota.txt", std::ios::binary);
+  o << "TPOTA 1\nversao " << versaoSeguinteT() << "\ntag v-teste\nfw fw.bin 3000 " << x << "\nfim\n";
+  atuFantasma(d.c_str());
+}
+
+// Esquece tudo da atualizacao: o aviso (NVS), a release e a tela.
+static void atuLimpaT() {
+  Preferences p;
+  p.begin("atu", false);
+  p.remove("nova");
+  p.remove("bytes");
+  p.end();
+  atuFantasma("");
+  atuInicia(atuVersaoAtual(), false);
+  atuTentou = false;
+  atuReiniciou = false;
+  atuReinicioEm = 0;
+#ifdef _WIN32
+  _putenv("TAMA_BAT=");
+#else
+  unsetenv("TAMA_BAT");
+#endif
+}
+
+static void bateriaT(const char *v) {
+#ifdef _WIN32
+  std::string s = std::string("TAMA_BAT=") + v;
+  _putenv(s.c_str());
+#else
+  setenv("TAMA_BAT", v, 1);
+#endif
+}
 TEST(combate_ui, en_la_bolsa_se_pasa_pagina_sin_que_se_cierre) {
   combateConObjetos(0, 0);
   uint8_t guardada[ITEM_COUNT];
@@ -4993,6 +5066,11 @@ static uint32_t huellaDelEstado() {
     int16_t fz = redeFuso();
     HV(est); HV(tem); HV(fok); HV(fz);
   }
+  // a atualizacao (leva 86): o Instalar tocado, o aviso, o trabalho
+  {
+    bool disp = atuDisponivel(), inst = atuInstalada(), trab = atuTrabalhando();
+    HV(atuTentou); HV(disp); HV(inst); HV(trab);
+  }
 #undef HV
   return h;
 }
@@ -5023,6 +5101,7 @@ static void todoCerradoT() {
   redeEsquece();                        // tambem para o que estiver no ar
   redeReaprendeFuso();
   redeFantasma(0, REDE_OK);
+  atuLimpaT();
   quizOpen = false; gymOpen = false; choiceKind = 0; confirmUntil = 0;
   feedMenuUntil = 0; apagarUntil = 0; abilShown = false; bankView = false;
   bankSoltar = -1; bagShown = 0; moveShown = 0; movesSlot = 0xFF;
@@ -5338,6 +5417,17 @@ static std::vector<PantallaT> pantallasT() {
                 }, nullptr });
   v.push_back({ "wifi_senha", false, []() {
                   clockOpen = true; redeTela = 3; redeDefineFuso(-180);
+                }, nullptr });
+  // ---- a atualizacao (leva 86): o aviso e a tela de instalar
+  v.push_back({ "wifi_versao_nova", false, []() {
+                  clockOpen = true; redeTela = 1;
+                  redeGuarda("CasaDoAsh", "pikachu1"); redeDefineFuso(-180);
+                  releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
+                }, nullptr });
+  v.push_back({ "atualizacao", false, []() {
+                  clockOpen = true; redeGuarda("CasaDoAsh", "pikachu1");
+                  releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
+                  redeTela = 4; atuTentou = false;
                 }, nullptr });
   v.push_back({ "casa", false, []() {}, nullptr });
   return v;
@@ -11194,4 +11284,246 @@ TEST(rede85, os_textos_do_wifi_cabem) {
   setLang(LANG_PT);
   applyLangFont();
   CHECK_MSG(mal.empty(), mal);
+}
+
+// ================================================================ leva 86: atualizar pelo Wi-Fi
+// O caminho de verdade pela tela: o acerto da hora acha a versao nova, a
+// bolinha aparece no botao, a tela mostra de qual para qual, a bateria
+// baixa segura, o Instalar baixa e da "Pronto!", e um erro diz que nada
+// mudou. (Os casos de cartao SD estao em test_atualiza.cpp.)
+
+TEST(atu86ui, o_acerto_acha_a_versao_e_a_tela_instala) {
+  preparaElMundoT();
+  setLang(LANG_PT);
+  applyLangFont();
+  uint32_t placa = PLACA_DIA85 + 12 * 3600 + 7 * 60;
+  mockSetEpoch(placa);
+  pet.setClock(placa);
+  redeFantasma(UTC_DIA85 + 15 * 3600, REDE_OK);
+  redeGuarda("CasaDoAsh", "pikachu1");
+  releaseFantasmaT(true);
+  openClock();
+  avanza(100);
+  onTap(126, 364);   // o leque
+  avanza(100);
+  CHECK_MSG(!atuDisponivel(), "premissa: ainda nao se sabe da versao nova");
+  onTap(140, 325);   // Acertar hora: e, ja conectado, pergunta a versao
+  avanza(2500);
+  CHECK_MSG(atuDisponivel(), "o acerto da hora tem de perguntar se ha versao nova");
+  CHECK_STREQ(atuVersaoNova(), versaoSeguinteT().c_str());
+  CHECK_MSG(redeEstado() == REDE_OK, "acabou a pergunta: o Wi-Fi desliga");
+  volcaPantalla("atu86_aviso");
+  onTap(233, 382);   // OK do Wi-Fi: os ajustes, com a bolinha no leque
+  avanza(100);
+  volcaPantalla("atu86_ajustes");
+  onTap(126, 364);
+  avanza(100);
+  onTap(233, 147);   // "Nova versao: v1.53"
+  avanza(100);
+  CHECK_MSG(redeTela == 4, "o botao de versao nova abre a tela da atualizacao");
+  volcaPantalla("atu86_tela");
+  // bateria abaixo da metade, fora do cabo: o Instalar nao vai
+  bateriaT("30");
+  avanza(100);
+  onTap(233, 323);
+  avanza(2500);
+  CHECK_MSG(!atuInstalada() && !atuFantasmaFwTrocou(), "com 30% de bateria fora do cabo nao instala");
+  volcaPantalla("atu86_bateria");
+  // no cabo, vai
+  bateriaT("30,c");
+  avanza(100);
+  onTap(233, 323);
+  avanza(200);
+  CHECK_MSG(redeEstado() == REDE_CONECTANDO, "o Instalar tem de conectar");
+  volcaPantalla("atu86_conectando");
+  avanza(2500);
+  CHECK_MSG(atuInstalada(), "a instalacao tem de terminar");
+  CHECK_MSG(atuFantasmaFwTrocou() && atuFantasmaFwBytes() == 3000, "o firmware inteiro e a troca do arranque");
+  volcaPantalla("atu86_pronta");
+  // pronta: a tela nao fecha (vai reiniciar sozinha)
+  redeVolta();
+  CHECK_MSG(redeTela == 4, "depois de instalar, deslizar nao fecha");
+  avanza(4000);
+  CHECK_MSG(atuReiniciou, "3 s depois do Pronto, reinicia");
+  todoCerradoT();
+  avanza(100);
+}
+
+TEST(atu86ui, um_erro_diz_que_nada_mudou_e_deixa_tentar_de_novo) {
+  preparaElMundoT();
+  setLang(LANG_PT);
+  applyLangFont();
+  redeFantasma(UTC_DIA85 + 15 * 3600, REDE_OK);
+  redeGuarda("CasaDoAsh", "pikachu1");
+  releaseFantasmaT(false);   // o firmware nao bate com a lista
+  CHECK(atuTrabalhoComeca(ATU_T_CHECA));
+  CHECK(atuTrabalhoAcabou(nullptr));
+  CHECK_MSG(atuDisponivel(), "premissa: a lista diz que ha 1.53");
+  openClock();
+  avanza(100);
+  onTap(126, 364);
+  avanza(100);
+  onTap(233, 147);
+  avanza(100);
+  CHECK(redeTela == 4);
+  onTap(233, 323);   // Instalar
+  avanza(3000);
+  CHECK_MSG(!atuInstalada() && !atuFantasmaFwTrocou(), "firmware estragado nao pode instalar");
+  CHECK_EQ((int)atuUltimoResultado(), (int)ATU_ERRO_ARQUIVO);
+  volcaPantalla("atu86_erro");
+  // de novo, agora com o arquivo certo
+  releaseFantasmaT(true);
+  onTap(233, 323);   // "Tentar de novo"
+  avanza(3000);
+  CHECK_MSG(atuInstalada(), "a segunda tentativa instala");
+  // e o "<" so funciona quando nao esta fazendo nada: aqui ja instalou
+  onTap(233, 382);
+  avanza(100);
+  CHECK_MSG(redeTela == 4, "instalada: o < nao sai");
+  todoCerradoT();
+  avanza(100);
+}
+
+TEST(atu86ui, cancelar_no_meio_nao_instala) {
+  preparaElMundoT();
+  setLang(LANG_PT);
+  applyLangFont();
+  redeFantasma(UTC_DIA85 + 15 * 3600, REDE_OK);
+  redeGuarda("CasaDoAsh", "pikachu1");
+  releaseFantasmaT(true);
+  atuTrabalhoComeca(ATU_T_CHECA);
+  atuTrabalhoAcabou(nullptr);
+  openClock();
+  avanza(100);
+  onTap(126, 364);
+  avanza(100);
+  onTap(233, 147);
+  avanza(100);
+  onTap(233, 323);   // Instalar
+  avanza(300);       // ainda conectando
+  CHECK_MSG(redeEstado() == REDE_CONECTANDO, "premissa: conectando");
+  onTap(233, 323);   // Cancelar
+  avanza(3000);
+  CHECK_MSG(!atuInstalada() && !atuFantasmaFwTrocou(), "cancelado nao instala");
+  CHECK_MSG(redeEstado() == REDE_PARADA, "cancelado desliga o Wi-Fi");
+  onTap(233, 382);   // agora o < sai
+  avanza(100);
+  CHECK_MSG(redeTela == 1, "parado: o < volta a tela do Wi-Fi");
+  todoCerradoT();
+  avanza(100);
+}
+
+// Pedido do dono: baixando a atualizacao, o jogo nao corre no fundo (fome,
+// descuidos). E ao acabar o tempo nao vem de uma vez.
+TEST(atu86ui, baixando_o_bicho_fica_em_pausa) {
+  preparaElMundoT();
+  avanza(1000);
+  uint32_t a0 = pet.ageMinutes;
+  avanza(2 * 60000 + 500, 1000);
+  CHECK_MSG(pet.ageMinutes >= a0 + 2, "premissa: fora da atualizacao o relogio do bicho anda");
+  pet.fullness = 12;   // perto do descuido (<= 10): se o tempo corresse, viria
+  uint32_t a = pet.ageMinutes;
+  uint8_t m = pet.careMistakes;
+  // o fantasma da rede larga o "baixando" em 1,5 s: segura a cada passo (o
+  // pet.update vem antes do redeLoop no loop())
+  for (int i = 0; i < 30 * 60; i++) {
+    redeFantasmaEstado(REDE_INSTALANDO);
+    mockAdvanceMillis(1000);
+    loop();
+  }
+  redeFantasmaEstado(REDE_PARADA);
+  CHECK_MSG(pet.ageMinutes == a, "30 min baixando: a idade nao andou");
+  CHECK_MSG(pet.fullness == 12, "30 min baixando: sem fome");
+  CHECK_MSG(pet.careMistakes == m, "30 min baixando: sem descuido");
+  avanza(1000, 1000);
+  CHECK_MSG(pet.ageMinutes == a, "acabou: os 30 min nao vem de uma vez");
+  avanza(60000, 1000);
+  CHECK_MSG(pet.ageMinutes == a + 1, "acabou: o relogio volta a andar, um minuto por vez");
+  todoCerradoT();
+  avanza(100);
+}
+
+// Os textos da atualizacao cabem onde sao desenhados (fontes latinas).
+TEST(atu86ui, os_textos_da_atualizacao_cabem) {
+  std::string mal;
+  for (int li = 0; li < LANG_COUNT; li++) {
+    if (LANG_IS_CJK((Lang)li)) continue;
+    setLang((Lang)li);
+    applyLangFont();
+    auto cabe = [&](const char *s, int largura) {
+      if ((int)textW(s, 1) > largura)
+        mal += std::to_string(li) + ":" + s + " (" + std::to_string(textW(s, 1)) + " > " +
+               std::to_string(largura) + "); ";
+    };
+    char b[64];
+    snprintf(b, sizeof(b), T(S_ATU_NOVA), "10.99");
+    cabe(b, 300 - 14);
+    cabe(T(S_ATU_INSTALAR), 200 - 14);
+    cabe(T(S_ATU_CANCELAR), 200 - 14);
+    cabe(T(S_ATU_DE_NOVO), 200 - 14);
+    snprintf(b, sizeof(b), T(S_ATU_TAMANHO), 63u, 9u);
+    cabe(b, anchoUtil(128, 8));
+    snprintf(b, sizeof(b), T(S_ATU_BAIXANDO), 200u, 200u);
+    cabe(b, anchoUtil(190, 8));
+    cabe(T(S_ATU_TITULO), anchoUtil(44, 8));
+    cabe(T(S_ATU_CHECANDO), anchoUtil(140, 8));
+    for (StrId id : { S_ATU_PRONTA, S_ATU_CONFERINDO, S_ATU_FINALIZANDO })
+      cabe(T(id), anchoUtil(190, 8));
+    // as frases de redeFrase: numa linha no tamanho 2, ou em duas, as duas
+    // no tamanho 2 (no 1 ficam ilegiveis no cristal)
+    auto frase = [&](StrId id, int y) {
+      const char *s = T(id);
+      if ((int)textW(s, 2) <= anchoUtil(y, 16)) return;
+      int c = redeFraseCorte(s);
+      std::string a = c > 0 ? std::string(s, c) : std::string(s), b = c > 0 ? std::string(s + c) : "";
+      while (!b.empty() && b[0] == ' ') b.erase(0, 1);
+      if (c < 0 || (int)textW(a.c_str(), 2) > anchoUtil(y - 12, 16) ||
+          (int)textW(b.c_str(), 2) > anchoUtil(y + 12, 16))
+        mal += std::to_string(li) + ": frase '" + s + "' nao cabe em duas linhas; ";
+    };
+    for (StrId id : { S_ATU_EM_DIA, S_ATU_ERRO_REDE, S_ATU_ERRO_ARQ, S_ATU_ERRO_ESPACO, S_ATU_ERRO_SD,
+                      S_ATU_ERRO_FW, S_ATU_GRANDE, S_WIFI_ERR_PASS, S_WIFI_ERR_NET })
+      frase(id, 184);
+    frase(S_ATU_NADA_MUDOU, 244);
+    frase(S_ATU_AVISO, 264);
+    frase(S_ATU_AVISO, 210);
+    frase(S_ATU_BATERIA, 210);
+  }
+  setLang(LANG_PT);
+  applyLangFont();
+  CHECK_MSG(mal.empty(), mal);
+}
+
+// A tela no meio da instalacao (no PC a fantasma termina na hora: aqui se
+// poe o estado a mao so para ver o desenho, em PT e EN).
+TEST(atu86ui, a_tela_baixando_mostra_o_andamento) {
+  preparaElMundoT();
+  releaseFantasmaT(true);
+  atuTrabalhoComeca(ATU_T_CHECA);
+  atuTrabalhoAcabou(nullptr);
+  const Lang langs[2] = { LANG_PT, LANG_EN };
+  const char *nomes[2] = { "atu86_baixando", "atu86_baixando_en" };
+  for (int k = 0; k < 2; k++) {
+    setLang(langs[k]);
+    applyLangFont();
+    clockOpen = true;
+    redeTela = 4;
+    atuTentou = true;
+    redeFantasmaEstado(REDE_INSTALANDO);
+    AtuProgresso *p = atuProgresso();
+    p->etapa = ATU_E_SD;
+    p->arq = 2;
+    p->narq = 4;
+    p->feitos = 2300000;
+    p->total = 5300000;
+    CHECK_MSG(atuOcupada(), "premissa: instalando");
+    renderClock();
+    volcaPantalla(nomes[k]);
+    redeFantasmaEstado(REDE_PARADA);
+    memset((void *)p, 0, sizeof(*p));
+  }
+  setLang(LANG_PT);
+  applyLangFont();
+  todoCerradoT();
+  avanza(100);
 }

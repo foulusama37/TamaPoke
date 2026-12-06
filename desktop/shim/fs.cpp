@@ -74,6 +74,11 @@ bool SDMMCSim::mkdir(const char *path) {
 #endif
 }
 
+bool SDMMCSim::rmdir(const char *path) {
+  std::error_code ec;
+  return fs::is_directory(full(path)) && fs::remove(full(path), ec) && !ec;
+}
+
 bool SDMMCSim::remove(const char *path) {
   return ::remove(full(path).c_str()) == 0;
 }

@@ -16,9 +16,10 @@ BIN      := $(BUILD)/tamapoke_tests
 # mas tiempo paso escondido (PmdMon::load con el dex en uint8_t: desde Hoenn
 # pedia otro fichero, y habia uno valido al otro lado).
 SOURCES := main.cpp shim/shim.cpp test_pet.cpp test_dex.cpp test_i18n.cpp \
-           test_battle.cpp test_quiz.cpp test_sd.cpp test_gauntlet.cpp test_gestos.cpp test_troca.cpp test_duelo.cpp test_pvp.cpp \
+           test_battle.cpp test_quiz.cpp test_sd.cpp test_gauntlet.cpp test_gestos.cpp test_troca.cpp test_duelo.cpp test_pvp.cpp test_atualiza.cpp \
            $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/battle.cpp \
            $(SRC_DIR)/sdmon.cpp $(SRC_DIR)/gestos.cpp $(SRC_DIR)/troca.cpp $(SRC_DIR)/duelo.cpp $(SRC_DIR)/pvp.cpp \
+           $(SRC_DIR)/atualiza.cpp $(SRC_DIR)/sha256.cpp \
            $(SRC_DIR)/desktop/shim/fs.cpp
 
 .PHONY: all run clean asan
@@ -99,7 +100,7 @@ DSHIM    := ../desktop/shim
 UISOURCES := main.cpp test_ui.cpp $(SKETCH) ../desktop/guion.cpp \
              $(DSHIM)/shim.cpp $(DSHIM)/fs.cpp $(DSHIM)/gfx.cpp \
              $(SRC_DIR)/pet.cpp $(SRC_DIR)/i18n.cpp $(SRC_DIR)/battle.cpp \
-             $(SRC_DIR)/sdmon.cpp $(SRC_DIR)/troca.cpp $(SRC_DIR)/troca_radio.cpp $(SRC_DIR)/rede.cpp $(SRC_DIR)/duelo.cpp $(SRC_DIR)/pvp.cpp
+             $(SRC_DIR)/sdmon.cpp $(SRC_DIR)/troca.cpp $(SRC_DIR)/troca_radio.cpp $(SRC_DIR)/rede.cpp $(SRC_DIR)/atualiza.cpp $(SRC_DIR)/sha256.cpp $(SRC_DIR)/duelo.cpp $(SRC_DIR)/pvp.cpp
 
 # El .ino no es C++ valido tal cual: le faltan los prototipos que mete
 # el IDE. Los pone el mismo generador que usa el simulador.

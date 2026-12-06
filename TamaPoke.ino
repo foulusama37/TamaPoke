@@ -26,6 +26,7 @@
 #include "troca.h"
 #include "troca_radio.h"
 #include "rede.h"        // leva 85: Wi-Fi da casa so para acertar o relogio
+#include "atualiza.h"    // leva 86: atualizar pelo Wi-Fi (firmware + cartao)
 #include "duelo.h"
 #include "pvp.h"
 #include "imu.h"
@@ -47,7 +48,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.52"
+#define FW_VERSION "1.53"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -722,6 +723,10 @@ void setup() {
   porRanurasEsperadas = POR_RANURAS;
   porVersionEsperada = POR_VERSION;
   sdBegin();
+  // Leva 86: logo depois de montar e ANTES de ler qualquer recurso do
+  // cartao: se uma atualizacao pelo Wi-Fi deixou arquivos esperando, eles
+  // vao para o lugar agora (ou voltam, se a versao nova nao pegou).
+  atuInicia(FW_VERSION, sdReady);
 
   pet.begin();
   // La intro va ANTES de elegir inicial, y solo la primera vez.
@@ -809,7 +814,10 @@ void ensureMon() {
 void loop() {
   imuTick();     // el acelerometro, antes de que nadie pregunte
   uint32_t now = millis();
-  pet.update(now);
+  // Baixando a atualizacao o bicho fica em pausa: numa rede lenta isso leva
+  // minutos, e nao e justo virar fome ou descuido (pedido do dono, leva 86).
+  if (atuPausaBicho()) pet.segura(now);
+  else pet.update(now);
   // Abandonado: el bicho llama con su grito (cada 15 min, ver pet.h).
   if (pet.tomaAvisoAbandono() && !bt.open) cryPlay((uint16_t)pet.speciesId);
   // La enfermera: decide si toca visita. Va aqui y no dentro de update()
@@ -1465,6 +1473,8 @@ void handleSerial() {
     Serial.println("DONE");
   } else if (line == "WIFI" || line.startsWith("WIFI ")) {
     redeSerial(line);   // leva 85 (rede_ui.ino); a senha nunca volta pelo serial
+  } else if (line == "ATUALIZA" || line.startsWith("ATUALIZA ")) {
+    atuSerial(line);    // leva 86 (rede_ui.ino): atualizar pelo Wi-Fi
   } else if (line == "TIME") {
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");

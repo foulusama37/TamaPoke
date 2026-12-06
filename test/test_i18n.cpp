@@ -222,6 +222,10 @@ static const ExpectedFmt EXPECTED[] = {
   { S_AV_ACHOU_FMT,    "%s" },
   // leva 85: rede_ui.ino, a hora do ultimo acerto pelo Wi-Fi
   { S_WIFI_SYNCED,     "%u,%u" },
+  // leva 86: a atualizacao pelo Wi-Fi
+  { S_ATU_NOVA,        "%s" },
+  { S_ATU_TAMANHO,     "%u,%u" },
+  { S_ATU_BAIXANDO,    "%u,%u" },
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

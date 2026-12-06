@@ -46,8 +46,26 @@ void redeAplica(uint32_t utc) {
                 (long)((int64_t)e - (int64_t)placa), (int)fz, sabia ? "" : " (aprendido agora)");
 }
 
+// Leva 86: instalou pelo Wi-Fi = reinicia na versao nova, 3 s depois de
+// mostrar o "Pronto!" (com o bicho salvo antes).
+uint32_t atuReinicioEm = 0;
+bool atuReiniciou = false;
+
 void redeLoop(uint32_t now) {
   redeTick(now);
+  atuTick(now);
+  if (atuInstalada() && !atuReiniciou && !redeOcupada()) {
+    if (!atuReinicioEm) {
+      atuReinicioEm = now + 3000;
+    } else if ((int32_t)(now - atuReinicioEm) >= 0) {
+      atuReiniciou = true;
+      Serial.println("[atu] reiniciando na versao nova");
+      pet.saveNow();
+      Serial.flush();
+      delay(100);
+      ESP.restart();
+    }
+  }
   uint32_t utc;
   if (redeHoraNova(&utc)) redeAplica(utc);
   if (!redeTemRede() || redeOcupada() || (int32_t)(now - redeProxima) < 0) return;
@@ -80,6 +98,11 @@ void drawWifiBtn() {
   gfx->fillRoundRect(WIFI_BTN_X, WIFI_BTN_Y, WIFI_BTN_W, WIFI_BTN_H, 14, fundo);
   gfx->drawRoundRect(WIFI_BTN_X, WIFI_BTN_Y, WIFI_BTN_W, WIFI_BTN_H, 14, CARD_INK);
   drawWifiLeque(WIFI_BTN_X + WIFI_BTN_W / 2, WIFI_BTN_Y + 37, 22, tem ? CARD_INK : CARD_SOFT);
+  // leva 86: a bolinha de "tem versao nova"
+  if (atuDisponivel()) {
+    gfx->fillCircle(WIFI_BTN_X + WIFI_BTN_W - 7, WIFI_BTN_Y + 8, 7, UI_BAR_BAD);
+    gfx->drawCircle(WIFI_BTN_X + WIFI_BTN_W - 7, WIFI_BTN_Y + 8, 7, CARD_INK);
+  }
 }
 
 // O nome da rede para a fonte da placa: so ASCII (um "Cafe" com acento em
@@ -122,6 +145,8 @@ void redeBotao(int x, int y, int w, int h, uint16_t fundo, uint16_t tinta, const
 #define RD_OK_Y 360
 #define RD_OK_W 120
 #define RD_OK_H 44
+#define RD_NOVA_Y 128   // leva 86: o botao "Nova versao" (entre a rede e o fuso)
+#define RD_NOVA_H 38
 
 void renderRedeInicio() {
   gfx->setTextColor(CARD_INK);
@@ -144,10 +169,20 @@ void renderRedeInicio() {
     printT(T(S_WIFI_NONE));
   }
 
+  // leva 86: ha versao nova = um botao no lugar da linha de estado
+  if (atuDisponivel() && !redeOcupada()) {
+    char nv[48];
+    snprintf(nv, sizeof(nv), T(S_ATU_NOVA), atuVersaoNova());
+    redeBotao(83, RD_NOVA_Y, 300, RD_NOVA_H, UI_BAR_OK, CARD_PAPER, nv);
+    renderRedeFuso();
+    return;
+  }
   // o estado: o que esta acontecendo, ou como terminou a ultima tentativa
   char st[64];
   uint16_t cor = CARD_SOFT;
   switch (redeEstado()) {
+    case REDE_VERSAO: snprintf(st, sizeof(st), "%s", T(S_ATU_CHECANDO)); break;
+    case REDE_INSTALANDO: snprintf(st, sizeof(st), "%s", T(S_ATU_TITULO)); break;
     case REDE_PROCURANDO: snprintf(st, sizeof(st), "%s", T(S_WIFI_SEARCHING)); break;
     case REDE_CONECTANDO:
     case REDE_HORA: snprintf(st, sizeof(st), "%s", T(S_WIFI_CONNECTING)); break;
@@ -169,7 +204,11 @@ void renderRedeInicio() {
   setSize(ts);
   setCur(centerX(st, ts), 140);
   printT(st);
+  renderRedeFuso();
+}
 
+// O resto do passo 1, debaixo da linha de estado (ou do botao de versao nova).
+void renderRedeFuso() {
   // o fuso: legenda pequena em cima, - valor +
   gfx->setTextColor(CARD_SOFT);
   setSize(1);
@@ -323,10 +362,159 @@ void renderRedeSenha() {
   }
 }
 
+// ---------------------------------------------------------------- passo 4
+// Leva 86: a atualizacao. Mostra de qual versao para qual, quanto baixa,
+// e o botao de instalar (so com bateria acima da metade ou no cabo).
+#define RA_BTN_X 133
+#define RA_BTN_Y 300
+#define RA_BTN_W 200
+#define RA_BTN_H 46
+#define RA_BAR_X 93
+#define RA_BAR_Y 232
+#define RA_BAR_W 280
+#define RA_BAR_H 18
+
+bool atuTentou = false;   // o Instalar foi tocado desde que a tela abriu
+
+bool atuBateriaOk() {
+  int pc = batPercent();
+  return pc < 0 || pc >= 50 || batCharging();
+}
+
+// conectando ou baixando para a instalacao que o dono pediu
+bool atuOcupada() {
+  RedeEstado e = redeEstado();
+  return atuTentou && (e == REDE_CONECTANDO || e == REDE_INSTALANDO);
+}
+
+// O bicho em pausa: do toque em Instalar (ou ATUALIZA INSTALA) ate a placa
+// reiniciar na versao nova. Inclui o "Pronto! Reiniciando..." -- se der
+// errado ou cancelar, o jogo volta a contar dali.
+bool atuPausaBicho() {
+  if (redeEstado() == REDE_INSTALANDO || atuInstalada()) return true;
+  return atuTrabalhando() && atuTrabalhoTipo() == ATU_T_INSTALA;
+}
+
+const char *atuTextoErro(AtuRes r) {
+  switch (r) {
+    case ATU_EM_DIA: return T(S_ATU_EM_DIA);
+    case ATU_ERRO_REDE: return T(S_ATU_ERRO_REDE);
+    case ATU_ERRO_LISTA:
+    case ATU_ERRO_ARQUIVO: return T(S_ATU_ERRO_ARQ);
+    case ATU_ERRO_ESPACO: return T(S_ATU_ERRO_ESPACO);
+    case ATU_ERRO_SD: return T(S_ATU_ERRO_SD);
+    case ATU_ERRO_FW: return T(S_ATU_ERRO_FW);
+    case ATU_GRANDE_DEMAIS: return T(S_ATU_GRANDE);
+    default: return nullptr;   // ok / cancelada
+  }
+}
+
+void redeLinha(const char *s, int y, uint8_t max, uint16_t cor) {
+  uint8_t t = tallaQueCabe(s, y, max, 0);
+  gfx->setTextColor(cor);
+  setSize(t);
+  setCur(centerX(s, t), y);
+  printT(s);
+}
+
+// Frase comprida: se no tamanho 2 nao cabe numa linha, quebra em duas (no
+// ": " ou ". ", senao no espaco do meio) em vez de encolher para o tamanho
+// 1, que no cristal fica ilegivel.
+// Onde quebrar (o teste de "os textos cabem" usa a mesma conta). -1 = nao ha.
+int redeFraseCorte(const char *s) {
+  int n = (int)strlen(s), corte = -1;
+  for (int i = 0; i + 1 < n && corte < 0; i++)
+    if ((s[i] == ':' || s[i] == '.' || s[i] == '!') && s[i + 1] == ' ') corte = i + 1;
+  if (corte < 0) {   // o espaco mais perto do meio
+    for (int d = 0; d < n / 2 && corte < 0; d++) {
+      if (s[n / 2 + d] == ' ') corte = n / 2 + d;
+      else if (s[n / 2 - d] == ' ') corte = n / 2 - d;
+    }
+  }
+  return corte;
+}
+
+void redeFrase(const char *s, int y, uint16_t cor) {
+  if (textW(s, 2) <= anchoUtil(y, 16)) {
+    redeLinha(s, y, 2, cor);
+    return;
+  }
+  char a[96], b[96];
+  int corte = redeFraseCorte(s);
+  if (corte < 0 || corte >= (int)sizeof(a)) {
+    redeLinha(s, y, 2, cor);
+    return;
+  }
+  memcpy(a, s, corte);
+  a[corte] = 0;
+  const char *r = s + corte;
+  while (*r == ' ') r++;
+  snprintf(b, sizeof(b), "%s", r);
+  redeLinha(a, y - 12, 2, cor);
+  redeLinha(b, y + 12, 2, cor);
+}
+
+void renderRedeAtualiza() {
+  redeLinha(T(S_ATU_TITULO), 44, 3, CARD_INK);
+  char l[64];
+  const char *nova = atuVersaoNova()[0] ? atuVersaoNova() : "?";
+  snprintf(l, sizeof(l), "v%s -> v%s", atuVersaoAtual(), nova);
+  redeLinha(l, 96, 2, CARD_INK);
+  // MB com uma casa, para cima: "0,0 MB" diria que nao baixa nada
+  uint32_t d = (uint32_t)(((uint64_t)atuBytesNova() * 10 + 1048575) / 1048576);
+  snprintf(l, sizeof(l), T(S_ATU_TAMANHO), (unsigned)(d / 10), (unsigned)(d % 10));
+  redeLinha(l, 128, 2, CARD_SOFT);
+
+  RedeEstado e = redeEstado();
+  AtuRes res = atuUltimoResultado();
+  bool ocupada = atuOcupada();
+  if (atuInstalada()) {
+    redeLinha(T(S_ATU_PRONTA), 190, 2, UI_BAR_OK);
+  } else if (ocupada && e == REDE_CONECTANDO) {
+    redeLinha(T(S_WIFI_CONNECTING), 190, 2, CARD_SOFT);
+  } else if (ocupada) {
+    AtuProgresso *p = atuProgresso();
+    if (p->etapa == ATU_E_SD || p->etapa == ATU_E_FW) {
+      snprintf(l, sizeof(l), T(S_ATU_BAIXANDO), (unsigned)p->arq, (unsigned)p->narq);
+    } else {
+      snprintf(l, sizeof(l), "%s", T(p->etapa == ATU_E_FIM ? S_ATU_FINALIZANDO : S_ATU_CONFERINDO));
+    }
+    redeLinha(l, 190, 2, CARD_INK);
+    gfx->fillRoundRect(RA_BAR_X, RA_BAR_Y, RA_BAR_W, RA_BAR_H, 6, CARD_PAPER);
+    uint32_t tot = p->total, fei = p->feitos;
+    int w = tot ? (int)((uint64_t)(RA_BAR_W - 4) * (fei > tot ? tot : fei) / tot) : 0;
+    if (w > 0) gfx->fillRoundRect(RA_BAR_X + 2, RA_BAR_Y + 2, w, RA_BAR_H - 4, 4, UI_BAR_OK);
+    gfx->drawRoundRect(RA_BAR_X, RA_BAR_Y, RA_BAR_W, RA_BAR_H, 6, CARD_INK);
+    redeFrase(T(S_ATU_AVISO), 264, CARD_SOFT);
+  } else if (atuTentou && atuTextoErro(res)) {
+    redeFrase(atuTextoErro(res), 184, res == ATU_EM_DIA ? UI_BAR_OK : UI_BAR_WARN);
+    if (res != ATU_EM_DIA) redeFrase(T(S_ATU_NADA_MUDOU), 244, CARD_SOFT);
+  } else if (atuTentou && (e == REDE_ERRO_SENHA || e == REDE_ERRO_REDE)) {
+    redeFrase(T(e == REDE_ERRO_SENHA ? S_WIFI_ERR_PASS : S_WIFI_ERR_NET), 184, UI_BAR_WARN);
+    redeFrase(T(S_ATU_NADA_MUDOU), 244, CARD_SOFT);
+  } else if (!atuBateriaOk()) {
+    redeFrase(T(S_ATU_BATERIA), 210, UI_BAR_WARN);
+  } else {
+    redeFrase(T(S_ATU_AVISO), 210, CARD_SOFT);
+  }
+
+  if (atuInstalada()) return;   // reinicia sozinha, sem botoes
+  if (ocupada) {
+    redeBotao(RA_BTN_X, RA_BTN_Y, RA_BTN_W, RA_BTN_H, UI_BAR_BAD, CARD_PAPER, T(S_ATU_CANCELAR));
+    return;
+  }
+  bool pode = atuBateriaOk() && atuDisponivel() && redeTemRede();
+  bool deNovo = atuTentou && res != ATU_EM_DIA && atuTextoErro(res);
+  redeBotao(RA_BTN_X, RA_BTN_Y, RA_BTN_W, RA_BTN_H, pode ? UI_BAR_OK : CARD_DIM, CARD_PAPER,
+            T(deNovo ? S_ATU_DE_NOVO : S_ATU_INSTALAR));
+  redeBotao(RD_OK_X, RD_OK_Y, RD_OK_W, RD_OK_H, UI_WHITE, UI_INK, "<");
+}
+
 void renderRede() {
   drawDexSkin();
   if (redeTela == 2) renderRedeLista();
   else if (redeTela == 3) renderRedeSenha();
+  else if (redeTela == 4) renderRedeAtualiza();
   else renderRedeInicio();
   gfx->flush();
 }
@@ -348,7 +536,11 @@ void redeLimpaSenha() {
 }
 
 void redeVolta() {
-  if (redeTela == 3) {
+  if (redeTela == 4) {
+    // baixando ou ja instalada: a tela fica (o Cancelar e o caminho)
+    if (atuOcupada() || atuInstalada()) return;
+    redeTela = 1;
+  } else if (redeTela == 3) {
     redeLimpaSenha();
     redeTela = 2;
   } else if (redeTela == 2) {
@@ -364,7 +556,18 @@ void redeVaiLista() {
   sfxPlay(SFX_TAP);
 }
 
+void redeAbreAtualiza() {
+  redeTela = 4;
+  atuTentou = false;
+  atuZeraResultado();
+  sfxPlay(SFX_TAP);
+}
+
 void redeTapInicio(int16_t x, int16_t y) {
+  if (atuDisponivel() && !redeOcupada() && redeDentro(x, y, 83, RD_NOVA_Y, 300, RD_NOVA_H)) {
+    redeAbreAtualiza();
+    return;
+  }
   if (redeDentro(x, y, 83, RD_SSID_Y, 300, 40) ||
       redeDentro(x, y, RD_PROC_X, RD_PROC_Y, RD_PROC_W, RD_BTN_H)) {
     redeVaiLista();
@@ -444,9 +647,39 @@ void redeTapSenha(int16_t x, int16_t y) {
   if (senhaCamada == 1) senhaCamada = 0;   // como no celular: o ABC vale uma letra
 }
 
+// Comeca a instalacao (o botao e o serial passam por aqui: mesmas regras).
+bool atuComeca() {
+  if (!atuBateriaOk() || !atuDisponivel() || usbMscPrestada()) return false;
+  if (!redeInstala()) return false;
+  atuTentou = true;
+  atuZeraResultado();
+  return true;
+}
+
+void redeTapAtualiza(int16_t x, int16_t y) {
+  if (atuInstalada()) return;
+  bool noBotao = redeDentro(x, y, RA_BTN_X, RA_BTN_Y, RA_BTN_W, RA_BTN_H);
+  if (atuOcupada()) {
+    if (noBotao) {
+      redeCancela();
+      sfxPlay(SFX_DENY);
+    }
+    return;
+  }
+  if (noBotao) {
+    sfxPlay(atuComeca() ? SFX_TAP : SFX_DENY);
+    return;
+  }
+  if (redeDentro(x, y, RD_OK_X, RD_OK_Y, RD_OK_W, RD_OK_H)) {
+    redeTela = 1;
+    sfxPlay(SFX_TAP);
+  }
+}
+
 void redeTap(int16_t x, int16_t y) {
   if (redeTela == 2) redeTapLista(x, y);
   else if (redeTela == 3) redeTapSenha(x, y);
+  else if (redeTela == 4) redeTapAtualiza(x, y);
   else redeTapInicio(x, y);
 }
 
@@ -535,6 +768,49 @@ void redeSerial(const String &line) {
     Serial.printf("%d redes\n", n < 0 ? 0 : n);
   } else {
     Serial.println("ERRO: WIFI [SET|FUSO|SYNC|ESQUECE|SCAN|LISTA]");
+  }
+  Serial.println("DONE");
+}
+
+// ---------------------------------------------------------------- serial (leva 86)
+// ATUALIZA            estado (versao atual, a nova se houver, o que esta fazendo)
+// ATUALIZA CHECA      acerta a hora e pergunta ao GitHub se ha versao nova
+// ATUALIZA INSTALA    instala a nova (mesmas regras do botao: bateria, rede)
+void atuSerialEstado() {
+  AtuProgresso *p = atuProgresso();
+  Serial.printf("atu atual=%s nova=%s bytes=%lu rede=%d trabalhando=%d etapa=%u arq=%u/%u "
+                "feitos=%lu/%lu resultado=%d instalada=%d\n",
+                atuVersaoAtual(), atuDisponivel() ? atuVersaoNova() : "-",
+                (unsigned long)atuBytesNova(), (int)redeEstado(), (int)atuTrabalhando(),
+                (unsigned)p->etapa, (unsigned)p->arq, (unsigned)p->narq, (unsigned long)p->feitos,
+                (unsigned long)p->total, (int)atuUltimoResultado(), (int)atuInstalada());
+}
+
+void atuSerial(const String &line) {
+  const char *r = line.c_str() + 8;
+  while (*r == ' ') r++;
+  if (!*r) {
+    atuSerialEstado();
+  } else if (strcmp(r, "CHECA") == 0) {
+    Serial.println(redeSincroniza() ? "acertando a hora e procurando versao nova"
+                                    : "ERRO: sem rede guardada ou radio ocupado");
+  } else if (strcmp(r, "INSTALA") == 0) {
+    if (atuComeca()) Serial.println("instalando: ATUALIZA para ver o andamento");
+    else Serial.println("ERRO: sem versao nova, bateria abaixo da metade, cartao no PC ou radio ocupado");
+  } else if (strncmp(r, "SERVIDOR ", 9) == 0) {
+    // so para testar sem publicar: na RAM, some ao reiniciar ("-" volta ao GitHub)
+    const char *u = r + 9;
+    while (*u == ' ') u++;
+    bool ok = strcmp(u, "-") == 0 || ((strncmp(u, "http://", 7) == 0 || strncmp(u, "https://", 8) == 0) &&
+                                       u[strlen(u) - 1] == '/' && strlen(u) < 90);
+    if (!ok) {
+      Serial.println("ERRO: ATUALIZA SERVIDOR <http://.../ | ->");
+    } else {
+      atuDefineServidor(strcmp(u, "-") == 0 ? "" : u);
+      Serial.printf("servidor: %s\n", atuServidor()[0] ? atuServidor() : "GitHub");
+    }
+  } else {
+    Serial.println("ERRO: ATUALIZA [CHECA|INSTALA|SERVIDOR]");
   }
   Serial.println("DONE");
 }

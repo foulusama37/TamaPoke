@@ -492,6 +492,18 @@ fuso ou de horário de verão, acerte a hora à mão uma vez. Só a **hora** mud
 nunca o **dia** da placa, para não bagunçar a sequência e a idade. A senha fica
 só na placa.
 
+**Atualizar pelo Wi-Fi:** quando ele acerta a hora, também confere se saiu
+versão nova. Se saiu, aparece uma bolinha vermelha no botão do Wi-Fi e, na tela
+de Wi-Fi, o botão **Nova versão**. Toque nele e em **Instalar**. Precisa de
+bateria acima da metade ou do cabo ligado. Ele baixa tudo primeiro, inclusive os
+arquivos novos do cartão, e confere cada um; se a rede cair ou algo vier com
+defeito, nada é mudado e dá para tentar de novo. Enquanto baixa, o seu Pokémon
+fica em pausa (nada de fome nem descuido). No fim a placa reinicia sozinha na
+versão nova. Se a versão nova não ligar direito, a placa volta sozinha para a
+anterior, com os arquivos do cartão de antes. O save nunca é tocado. Gravar pelo
+cabo continua funcionando como sempre. Uma atualização muito grande pede o zip
+no PC.
+
 O número ao lado da bateria, no canto da tela, é a carga em %.
 
 **O botão de ligar:**

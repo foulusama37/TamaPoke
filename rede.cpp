@@ -4,6 +4,7 @@
 #include <Preferences.h>
 #include <string.h>
 
+#include "atualiza.h"
 #include "troca_radio.h"
 
 // ================================================================ comum
@@ -17,6 +18,7 @@ static bool fusoOk = false;
 static uint32_t ultima = 0;
 
 static RedeEstado estado = REDE_PARADA;
+static bool missaoInstala = false;   // a conexao e para instalar, nao para a hora
 static bool horaPronta = false;
 static uint32_t horaUtc = 0;
 
@@ -76,7 +78,8 @@ void redeEsquece() {
 
 RedeEstado redeEstado() { return estado; }
 bool redeOcupada() {
-  return estado == REDE_PROCURANDO || estado == REDE_CONECTANDO || estado == REDE_HORA;
+  return estado == REDE_PROCURANDO || estado == REDE_CONECTANDO || estado == REDE_HORA ||
+         estado == REDE_VERSAO || estado == REDE_INSTALANDO;
 }
 
 int redeAchadas() { return nAchadas; }
@@ -145,6 +148,14 @@ static void horaChegou(uint32_t utc) {
   estado = REDE_OK;
 }
 
+// Ja conectado e com a hora: aproveita a conexao para perguntar se ha
+// versao nova (true = ficou perguntando, o Wi-Fi continua ligado).
+static bool perguntaVersao() {
+  if (!atuTrabalhoComeca(ATU_T_CHECA)) return false;
+  estado = REDE_VERSAO;
+  return true;
+}
+
 #ifdef ESP_PLATFORM
 // ================================================================ placa
 #include <WiFi.h>
@@ -170,23 +181,30 @@ static void desliga() {
 
 void redeCancela() {
   if (estado == REDE_PROCURANDO) WiFi.scanDelete();
+  // a tarefa da atualizacao para no proximo pedaco; o que ja baixou fica
+  // em /upd e nada no lugar foi tocado (atualiza.h)
+  if (estado == REDE_INSTALANDO) atuProgresso()->cancelar = true;
   if (redeOcupada()) {
     desliga();
     estado = REDE_PARADA;
   }
 }
 
-bool redeSincroniza() {
-  if (!ssid[0] || redeOcupada() || radioLigado()) return false;
+static bool conecta(bool instala) {
+  if (!ssid[0] || redeOcupada() || radioLigado() || atuTrabalhando()) return false;
   WiFi.persistent(false);   // a senha e nossa: o nucleo nao grava a copia dele
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
   WiFi.begin(ssid, senha[0] ? senha : nullptr);
+  missaoInstala = instala;
   estado = REDE_CONECTANDO;
   desde = millis();
   viuSemRede = false;
   return true;
 }
+
+bool redeSincroniza() { return conecta(false); }
+bool redeInstala() { return conecta(true); }
 
 void redeProcura() {
   if (redeOcupada() || radioLigado()) return;
@@ -246,10 +264,22 @@ static void terminaVarredura(int n) {
 void redeTick(uint32_t agora) {
   if (!redeOcupada()) return;
   if (radioLigado()) {   // a troca pegou o radio: desiste sem brigar
+    if (estado == REDE_INSTALANDO) atuProgresso()->cancelar = true;
     estado = REDE_PARADA;
     return;
   }
   uint32_t passou = agora - desde;
+  if (estado == REDE_VERSAO || estado == REDE_INSTALANDO) {
+    AtuRes r;
+    bool acabou = atuTrabalhoAcabou(&r);
+    // a checagem e um arquivinho: se em 90 s nao veio, desliga (sem Wi-Fi a
+    // tarefa termina sozinha). A instalacao leva o tempo que levar.
+    if (acabou || (estado == REDE_VERSAO && passou > 90000)) {
+      desliga();
+      estado = estado == REDE_VERSAO ? REDE_OK : REDE_PARADA;
+    }
+    return;
+  }
   if (estado == REDE_PROCURANDO) {
     int16_t n = WiFi.scanComplete();
     if (n == WIFI_SCAN_RUNNING && passou < 15000) return;
@@ -262,6 +292,16 @@ void redeTick(uint32_t agora) {
   if (estado == REDE_CONECTANDO) {
     wl_status_t st = WiFi.status();
     if (st == WL_NO_SSID_AVAIL) viuSemRede = true;
+    if (st == WL_CONNECTED && missaoInstala) {
+      desde = agora;
+      if (atuTrabalhoComeca(ATU_T_INSTALA)) {
+        estado = REDE_INSTALANDO;
+      } else {
+        desliga();
+        estado = REDE_PARADA;
+      }
+      return;
+    }
     if (st == WL_CONNECTED) {
       udpAberto = udp.begin(2390) != 0;
       envios = 0;
@@ -283,9 +323,18 @@ void redeTick(uint32_t agora) {
     uint32_t s = ((uint32_t)p[40] << 24) | ((uint32_t)p[41] << 16) |
                  ((uint32_t)p[42] << 8) | p[43];
     uint32_t utc = s - 2208988800UL;   // 1900 -> 1970
+    if (udpAberto) {
+      udp.stop();
+      udpAberto = false;
+    }
+    if (utc >= UTC_MINIMA) {
+      horaChegou(utc);
+      desde = agora;
+      if (perguntaVersao()) return;   // o Wi-Fi fica ligado mais um pouco
+    } else {
+      estado = REDE_ERRO_HORA;
+    }
     desliga();
-    if (utc >= UTC_MINIMA) horaChegou(utc);
-    else estado = REDE_ERRO_HORA;
     return;
   }
   if (agora - ultimoEnvio > 2000) {
@@ -299,6 +348,7 @@ void redeTick(uint32_t agora) {
 }
 
 void redeFantasma(uint32_t, RedeEstado) {}
+void redeFantasmaEstado(RedeEstado) {}
 
 #else
 // ================================================================ PC
@@ -315,17 +365,24 @@ void redeFantasma(uint32_t utc, RedeEstado r) {
   fUtc = utc;
   fRes = r;
 }
+// so a previa da tela de "baixando": no PC a instalacao termina na hora
+void redeFantasmaEstado(RedeEstado e) { estado = e; }
 
 void redeCancela() {
+  if (estado == REDE_INSTALANDO) atuProgresso()->cancelar = true;
   if (redeOcupada()) estado = REDE_PARADA;
 }
 
-bool redeSincroniza() {
-  if (!ssid[0] || redeOcupada() || radioLigado()) return false;
+static bool conecta(bool instala) {
+  if (!ssid[0] || redeOcupada() || radioLigado() || atuTrabalhando()) return false;
+  missaoInstala = instala;
   estado = REDE_CONECTANDO;
   fComecou = false;
   return true;
 }
+
+bool redeSincroniza() { return conecta(false); }
+bool redeInstala() { return conecta(true); }
 
 void redeProcura() {
   if (redeOcupada() || radioLigado()) return;
@@ -355,10 +412,22 @@ void redeTick(uint32_t agora) {
     estado = REDE_PARADA;
     return;
   }
+  if (estado == REDE_VERSAO || estado == REDE_INSTALANDO) {
+    // o trabalho fantasma roda inteiro no atuTrabalhoComeca: aqui so colhe
+    AtuRes r;
+    atuTrabalhoAcabou(&r);
+    estado = estado == REDE_VERSAO ? REDE_OK : REDE_PARADA;
+    return;
+  }
   if (fRes != REDE_OK) {
     estado = fRes;
     return;
   }
+  if (missaoInstala) {
+    estado = atuTrabalhoComeca(ATU_T_INSTALA) ? REDE_INSTALANDO : REDE_PARADA;
+    return;
+  }
   horaChegou(fUtc ? fUtc : (uint32_t)time(nullptr));
+  perguntaVersao();
 }
 #endif
