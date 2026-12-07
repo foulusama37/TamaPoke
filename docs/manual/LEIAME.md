@@ -444,6 +444,21 @@ desobedece. Cada escolha tem 60 segundos, e a bandeira desiste (tocando 2 vezes)
 <img src="img/pt_duelo_escolha.png" width="230" alt="Escolher o time">
 </p>
 
+**De longe, pela internet (v1.55).** Na tela de **CONECTAR**, toque **ONLINE**.
+Uma placa toca **CRIAR SALA** e mostra um código de 4 letras. A outra toca
+**ENTRAR** e digita esse código. Quando as duas estão na sala, a outra placa
+aparece na lista e tudo funciona igual: troca, batalha, as mesmas regras.
+- Usa o Wi-Fi guardado nos ajustes (veja *Wi-Fi*, nos ajustes). Sem ele, o botão avisa.
+- As duas placas precisam estar na v1.55 ou mais nova.
+- **SAIR DA SALA** volta para o rádio de perto.
+
+<p align="center">
+<img src="img/pt_online_menu.png" width="200" alt="Criar ou entrar">
+<img src="img/pt_online_teclado.png" width="200" alt="Digitar o código">
+<img src="img/pt_online_sala_esperando.png" width="200" alt="Esperando o amigo">
+<img src="img/pt_online_sala_pareada.png" width="200" alt="Na sala">
+</p>
+
 ## 12. Evolução, despedida, fuga e soltar
 
 Nenhum desses acontece sozinho: o jogo sempre pergunta, e você assiste.

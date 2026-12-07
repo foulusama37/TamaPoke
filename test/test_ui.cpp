@@ -11807,33 +11807,41 @@ TEST(online88, o_codigo_so_tem_as_32_letras_que_nao_se_confundem) {
 // So quando se pede (TAMA_FOTO_ONLINE=1): as telas da sala online para o
 // dono aprovar, em pt-BR.
 TEST(online88, fotos_para_aprovar) {
-  if (!getenv("TAMA_FOTO_ONLINE")) return;
-  setLang(LANG_PT);
+  // TAMA_FOTO_ONLINE=pt|en: tambem sao as fotos do manual (man_<l>_online_*)
+  const char *q = getenv("TAMA_FOTO_ONLINE");
+  if (!q) return;
+  bool en = !strcmp(q, "en");
+  Lang antes = gLang;
+  setLang(en ? LANG_EN : LANG_PT);
   applyLangFont();
+  std::string pre = std::string("man_") + (en ? "en" : "pt") + "_online_";
+  auto foto = [&](const char *n) { renderTroca(); volcaPantalla((pre + n).c_str()); };
   abreTrocaOnlineT(true);
   for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
-  renderTroca(); volcaPantalla("on88_1_lista_perto");
+  foto("lista_perto");
   tocaOnlineT();
-  renderTroca(); volcaPantalla("on88_2_menu");
+  foto("menu");
   onTap(233, 214 + 22);
   avanza(400);
   teclaT('K'); teclaT('7'); teclaT('P');
-  renderTroca(); volcaPantalla("on88_3_teclado");
+  foto("teclado");
   onTap(131, 344 + 22);                              // VOLTAR ao menu
   avanza(400);
   radioFantasmaOnline(RO_ESPERA);                    // ninguem entra
   onTap(233, 150 + 22);                              // CRIAR SALA
   esperaOnlineT(RO_ESPERA);
-  renderTroca(); volcaPantalla("on88_4_sala_esperando");
+  foto("sala_esperando");
   radioFantasmaOnline(RO_PAR);
   esperaOnlineT(RO_PAR);
   for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
-  renderTroca(); volcaPantalla("on88_5_sala_pareada");
+  foto("sala_pareada");
   radioFantasmaOnline(RO_SAIU);
-  renderTroca(); volcaPantalla("on88_6_amiga_saiu");
+  foto("amiga_saiu");
   todoCerradoT();
   abreTrocaOnlineT(false);
   tocaOnlineT();
-  renderTroca(); volcaPantalla("on88_7_sem_wifi");
+  foto("sem_wifi");
   todoCerradoT();
+  setLang(antes);
+  applyLangFont();
 }

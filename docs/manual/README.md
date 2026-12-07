@@ -439,6 +439,21 @@ never changes**: only the win/loss/draw record does.
 <img src="img/en_duelo_escolha.png" width="230" alt="Pick the team">
 </p>
 
+**From afar, over the internet (v1.55).** On the **CONNECT** screen, tap **ONLINE**.
+One board taps **CREATE ROOM** and shows a 4-letter code. The other taps **JOIN**
+and types that code. Once both are in the room, the other board shows up in the
+list and everything works the same: trades, battles, same rules.
+- It uses the Wi-Fi saved in the settings (see *Wi-Fi* in the settings). Without it, the button tells you.
+- Both boards need v1.55 or newer.
+- **LEAVE ROOM** goes back to the local radio.
+
+<p align="center">
+<img src="img/en_online_menu.png" width="200" alt="Create or join">
+<img src="img/en_online_teclado.png" width="200" alt="Type the code">
+<img src="img/en_online_sala_esperando.png" width="200" alt="Waiting for a friend">
+<img src="img/en_online_sala_pareada.png" width="200" alt="In the room">
+</p>
+
 ## 12. Evolution, farewell, running away and release
 
 None of these happens on its own: the game always asks, and you watch.
