@@ -351,13 +351,17 @@ def main():
         "// por idioma, na ordem do enum Lang (leva 77: o quiz perguntava em\n"
         "// espanhol e respondia FIRE)\n"
         "static_assert(LANG_ES == 0 && LANG_EN == 1 && LANG_FR == 2 && LANG_DE == 3 &&\n"
-        "              LANG_IT == 4 && LANG_PT == 5 && LANG_JA == 6 && LANG_KO == 7,\n"
+        "              LANG_IT == 4 && LANG_PT == 5 && LANG_JA == 6 && LANG_KO == 7 &&\n"
+        "              LANG_RU == 8,\n"
         "              \"TYPE_NAME_L segue a ordem do enum Lang\");\n"
         "static const char *const TYPE_NAME_L[LANG_COUNT][T_COUNT] = {\n")
     from cp437_up import literal_c
     for lg in ling:
         lit = (lambda s: '"%s"' % s) if lg in ("JA", "KO") else literal_c
         out.append("  { " + ", ".join(lit(s) for s in TYPE_NAMES[lg]) + " },  // " + lg + "\n")
+    # RU (leva 89): os nomes do Pokemon GO russo, em CP866 (tools/cp866_ru.py)
+    from cp866_ru import TYPE_NAMES_RU, literal_c as lit_ru
+    out.append("  { " + ", ".join(lit_ru(s) for s in TYPE_NAMES_RU) + " },  // RU\n")
     out.append("};\n")
     out.append(
         "static inline const char *typeName(uint8_t t) {\n"
@@ -593,6 +597,21 @@ def main():
         if fila:
             out.append("  " + ", ".join(fila) + ",\n")
         out.append("};\n\n")
+    # RU (leva 89): os oficiais russos, em CP866 (tools/dex_names_ru.py)
+    from dex_names_ru import NAMES_RU
+    from cp866_ru import literal_c as lit_ru
+    out.append("// RU: nomes oficiais russos (GO/UNITE/TCG), CP866, ate 12 letras.\n")
+    out.append("static const char *const DEX_NAME_RU[DEX_COUNT + 1] = {\n")
+    fila = []
+    for num in range(0, N_DEX + 1):
+        nm = NAMES_RU.get(num)
+        fila.append(lit_ru(nm) if nm else 'nullptr')
+        if len(fila) == 4:
+            out.append("  " + ", ".join(fila) + ",\n")
+            fila = []
+    if fila:
+        out.append("  " + ", ".join(fila) + ",\n")
+    out.append("};\n\n")
     out.append(
         "// Nombre de la especie en el idioma activo (cae al de DEX_TBL si ese\n"
         "// idioma no tiene nombre propio para ella).\n"
@@ -604,12 +623,13 @@ def main():
         "  // simbolo em vez do H/M do espanhol; JA/KO (fontes U8g2 sem eles)\n"
         "  // ficam com as tabelas deles (F/M e am/su). DEX_TBL segue com o nome\n"
         "  // de sempre: as ferramentas leem dex.h e casam por ele.\n"
-        "  if (!LANG_IS_CJK(gLang) && (dex == 29 || dex == 32))\n"
+        "  if (!LANG_IS_CJK(gLang) && gLang != LANG_RU && (dex == 29 || dex == 32))\n"
         "    return dex == 29 ? \"NIDORAN\\014\" : \"NIDORAN\\013\";\n"
         "  const char *n = (gLang == LANG_FR)   ? DEX_NAME_FR[dex]\n"
         "                  : (gLang == LANG_DE) ? DEX_NAME_DE[dex]\n"
         "                  : (gLang == LANG_JA) ? DEX_NAME_JA[dex]\n"
         "                  : (gLang == LANG_KO) ? DEX_NAME_KO[dex]\n"
+        "                  : (gLang == LANG_RU) ? DEX_NAME_RU[dex]\n"
         "                                       : nullptr;\n"
         "  return n ? n : DEX_TBL[dex].name;\n"
         "}\n\n")
@@ -625,7 +645,9 @@ def main():
     # open() por defecto es cp1252, que revienta a medio escribir y deja el
     # dex.h truncado. En Linux (que es donde corre el CI) no se notaba.
     path = os.path.join(os.path.dirname(__file__), '..', 'dex.h')
-    with open(path, 'w', encoding='utf-8') as f:
+    # newline: no Windows o modo texto grava CRLF e o git tem LF (o dex.h
+    # inteiro aparecia mudado depois de cada geracao).
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(''.join(out))
     print(f"guardado {os.path.normpath(path)} ({len(DEX)} especies)")
     if cambios:

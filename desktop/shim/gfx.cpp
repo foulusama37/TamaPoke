@@ -240,6 +240,12 @@ void Arduino_Canvas::drawChar(int16_t x, int16_t y, unsigned char ch) {
     }
   }
 }
+void Arduino_Canvas::anotaTexto(uint8_t c) {
+  _run += (char)c;
+  if (gTextoTodo.size() > (1u << 20)) gTextoTodo.erase(0, 1u << 19);
+  gTextoTodo += (char)c;
+}
+
 size_t Arduino_Canvas::write(uint8_t c) {
   if (_u8) return writeU8(c);
   if (c == '\n') {

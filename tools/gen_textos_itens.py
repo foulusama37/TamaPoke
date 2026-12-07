@@ -39,10 +39,11 @@ sys.path.insert(0, AQUI)
 import gen_items          # noqa: E402
 import gen_abilities      # noqa: E402
 import texto_pt           # noqa: E402
+import cp866_ru           # noqa: E402  (leva 89: o russo em CP866)
 
 CSV = os.path.join(AQUI, "downloads", "pokeapi_csv")
 TR = os.path.join(AQUI, "textos_itens")
-LINGUAS = ["ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO"]
+LINGUAS = ["ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "RU"]
 PKAPI = {"5": "FR", "6": "DE", "8": "IT", "1": "JA", "3": "KO"}   # ja-hrkt: kana
 COMILLA = chr(34)
 BARRA = chr(92)
@@ -74,6 +75,8 @@ def literal(lg, s, onde):
     if s is None:
         return "nullptr"
     s = re.sub(r"\s+", " ", s.replace("­", "")).strip()
+    if lg == "RU":
+        return cp866_ru.literal_c(s)
     return cjk(s) if lg in ("JA", "KO") else latino(s, onde)
 
 
@@ -118,7 +121,7 @@ def descs_tbl(h, marca):
 
 def carrega_tr():
     tr = {}
-    for lg in ("FR", "DE", "IT", "PT", "JA", "KO"):
+    for lg in ("FR", "DE", "IT", "PT", "JA", "KO", "RU"):
         p = os.path.join(TR, "tr_%s.json" % lg)
         if RASCUNHO and not os.path.exists(p):
             tr[lg] = {"itens": {}, "habil": {}}

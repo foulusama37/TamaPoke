@@ -456,7 +456,7 @@ static void drawMonCelula(const StoredMon &m, int x, int y, bool activo,
   setCur(x + (TRG_W - (int)textW(nm, 1)) / 2, y + 84);
   printT(nm);
   char lv[10], it[40] = "";
-  snprintf(lv, sizeof lv, "Lv%u", Pet::levelOf(m));
+  snprintf(lv, sizeof lv, "%s%u", sigla("Lv"), Pet::levelOf(m));
   uint8_t leva = objeto == 0xFF ? m.item : objeto;
   if (leva && leva < ITEM_COUNT) {
     // pela LARGURA e por letra inteira (em japones uma letra sao 3 bytes)
@@ -601,7 +601,7 @@ static void renderDuConvite() {
   trNomePlaca(duViz, tmp, sizeof tmp);
   trLinha(tmp, 168, CARD_INK, 2);
   if (duVizDex > 0) {
-    snprintf(tmp, sizeof tmp, "%s  Lv%u", dexName(duVizDex), duVizNv);
+    snprintf(tmp, sizeof tmp, "%s  %s%u", dexName(duVizDex), sigla("Lv"), duVizNv);
     trLinha(tmp, 194, CARD_SOFT);
   }
   trLinha(T(S_DU_OQUE), 226, CARD_INK);
@@ -905,7 +905,7 @@ void renderTroca() {
         printT(tmp);
         setSize(1);
         gfx->setTextColor(CARD_SOFT);
-        snprintf(tmp, sizeof tmp, "%s  Lv%u", dexName(v.titular), v.nivel);
+        snprintf(tmp, sizeof tmp, "%s  %s%u", dexName(v.titular), sigla("Lv"), v.nivel);
         setCur(104, y + 26);
         printT(tmp);
       }

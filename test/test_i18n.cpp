@@ -4,11 +4,12 @@
 #include "shim/Preferences.h"
 #include "../i18n.h"
 #include "../pet.h"  // MED_COUNT
+#include "../cirilico.h"  // RU: que byte tem desenho
 #include <ctype.h>
 #include <string.h>
 #include <vector>
 
-static const char *LANG_NAME[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO" };
+static const char *LANG_NAME[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "RU" };
 
 // extrae la firma de los especificadores de printf de una cadena: "%lud" -> "lu"
 static std::vector<std::string> specs(const char *s) {
@@ -261,6 +262,7 @@ TEST(i18n, los_acentos_van_en_un_solo_byte_no_en_utf8) {
   };
   for (int lang = 0; lang < LANG_COUNT; lang++) {
     if (LANG_IS_CJK(lang)) continue;  // los CJK van en UTF-8 a proposito, con fuente U8g2
+    if (LANG_IS_CP866(lang)) continue;  // RU: o_russo_so_tem_letras_com_desenho
     gLang = (Lang)lang;
     for (int id = 0; id < STR_COUNT; id++) {
       const char *s = T((StrId)id);
@@ -364,12 +366,35 @@ TEST(i18n, en_las_medallas_un_byte_es_un_glifo) {
       const char *tab[3] = { medalName(m), medalLabel(m), medalDesc(m) };
       for (int t = 0; t < 3; t++)
         for (const char *c = tab[t]; c && *c; c++)
-          CHECK_MSG((unsigned char)*c < 0xC0,
+          CHECK_MSG((unsigned char)*c < 0xC0 ||
+                        (LANG_IS_CP866(lang) && cirGlifo((uint8_t)*c)),
                     std::string("UTF-8 en una medalla (dos bytes para un "
                                 "glifo, y el largo se mide con strlen): ") +
                     tab[t]);
     }
   }
+  gLang = LANG_DEFAULT;
+}
+
+// RU (leva 89): os textos russos sao CP866, um byte por letra. Um byte alto
+// sem glifo em cirilico.h sairia como a letra CP437 da 5x7 (um "e" com
+// acento no meio de uma palavra russa) -- e o detector de UTF-8 de cima
+// nao serve para o russo (o "ра" = 0xE0 0xA0 parece UTF-8).
+TEST(i18n, o_russo_so_tem_letras_com_desenho) {
+  gLang = LANG_RU;
+  int altos = 0;
+  for (int id = 0; id < STR_COUNT; id++) {
+    const char *s = T((StrId)id);
+    for (const char *c = s; c && *c; c++) {
+      unsigned char u = (unsigned char)*c;
+      if (u < 128) continue;
+      altos++;
+      char msg[96];
+      snprintf(msg, sizeof(msg), "[RU][id %d] byte 0x%02X sem glifo cirilico", id, u);
+      CHECK_MSG(cirGlifo(u) != nullptr, msg);
+    }
+  }
+  CHECK_MSG(altos > 1000, "premissa: a interface russa tem que estar em cirilico");
   gLang = LANG_DEFAULT;
 }
 

@@ -36,6 +36,7 @@
 #include "usbdisco.h"
 #include "rtcbat.h"
 #include "i18n.h"
+#include "cirilico.h"   // leva 89: as letras do russo (tools/gen_cirilico.py)
 #include "audio.h"
 #include "intro.h"        // intro de primera partida (creditos, profesor)
 #include "bgs.h"          // que escenario de /bg va en cada sitio
@@ -3164,7 +3165,12 @@ uint8_t tallaQueCabe(const char *s, int y, uint8_t max, int extra) {
 // usakomint, que comparo las dos opciones en japones.
 // El teclado de apodos es solo alfabeto (se deja asi a proposito), de modo que
 // aqui nunca hay CJK y no hace falta engordar nada.
-void printT(char c) { gfx->print(c); }
+static void desenhaCirilico(uint8_t b, const uint8_t *g);   // o russo, mais abaixo
+void printT(char c) {
+  const uint8_t *g = LANG_IS_CP866(gLang) ? cirGlifo((uint8_t)c) : nullptr;
+  if (g) desenhaCirilico((uint8_t)c, g);
+  else gfx->print(c);
+}
 
 // Lo que de verdad cabe desde donde esta el cursor hasta el borde del
 // CRISTAL, que es redondo. Devuelve la misma cadena si cabe entera.
@@ -3260,8 +3266,79 @@ static void imprimeConTil(const char *s) {
   }
 }
 
+// ---- o RUSSO (leva 89) ----
+// Em russo a metade de cima dos bytes e a CP866 (cirilico), que a 5x7 da
+// biblioteca nao tem: essas letras se desenham aqui, com os glifos de
+// cirilico.h, no MESMO formato e tamanho (5 colunas x 8, avanco 6 x talla).
+// O resto (ASCII, numeros) continua com a 5x7 de sempre. A cor, o fundo e
+// a escala sao os que o Arduino_GFX guarda (protegidos): lidos por
+// ponteiro-para-membro, sem copia que possa ficar desatualizada.
+#ifdef ESP_PLATFORM
+struct GfxEstado : Arduino_GFX {
+  static uint16_t Arduino_GFX::*cor() { return &GfxEstado::textcolor; }
+  static uint16_t Arduino_GFX::*fundo() { return &GfxEstado::textbgcolor; }
+  static uint8_t Arduino_GFX::*escX() { return &GfxEstado::textsize_x; }
+  static uint8_t Arduino_GFX::*escY() { return &GfxEstado::textsize_y; }
+};
+#endif
+
+static void desenhaCirilico(uint8_t b, const uint8_t *g) {
+  int16_t x = gfx->getCursorX(), y = gfx->getCursorY();
+#ifdef ESP_PLATFORM
+  Arduino_GFX *G = gfx;
+  uint16_t cor = G->*GfxEstado::cor(), bg = G->*GfxEstado::fundo();
+  int tx = G->*GfxEstado::escX(), ty = G->*GfxEstado::escY();
+  (void)b;
+#else   // o simulador (desktop/shim) nao e um Arduino_GFX: tem leitores
+  uint16_t cor = gfx->corTexto(), bg = gfx->fundoTexto();
+  int tx = gfx->tallaTexto(), ty = tx;
+  gfx->anotaTexto(b);
+#endif
+  for (int i = 0; i < 5; i++) {
+    uint8_t col = g[i];
+    for (int j = 0; j < 8; j++, col >>= 1) {
+      if (col & 1) gfx->fillRect(x + i * tx, y + j * ty, tx, ty, cor);
+      else if (bg != cor) gfx->fillRect(x + i * tx, y + j * ty, tx, ty, bg);
+    }
+  }
+  if (bg != cor) gfx->fillRect(x + 5 * tx, y, tx, 8 * ty, bg);
+  gfx->setCursor(x + 6 * tx, y);
+}
+
+static void imprimeCirilico(const char *s) {
+  const char *ini = s;
+  for (const char *p = s;; p++) {
+    uint8_t c = (uint8_t)*p;
+    const uint8_t *g = c ? cirGlifo(c) : nullptr;
+    if (c && !g) continue;
+    if (p > ini) {
+      char trozo[192];
+      size_t n = (size_t)(p - ini);
+      if (n >= sizeof(trozo)) n = sizeof(trozo) - 1;
+      memcpy(trozo, ini, n);
+      trozo[n] = 0;
+      gfx->print(trozo);
+    }
+    if (!c) return;
+    desenhaCirilico(c, g);
+    ini = p + 1;
+  }
+}
+
+// print SEM recorte ao vidro, mas que sabe desenhar o cirilico: para os
+// sitios que usavam gfx->print direto (nomes do HUD, chips) e no russo
+// saiam em CP437 (leva 89).
+void printCru(const char *s) {
+  if (LANG_IS_CP866(gLang)) imprimeCirilico(s);
+  else gfx->print(s);
+}
+
 void printT(const char *s) {
   s = recortaAlPanel(s);
+  if (LANG_IS_CP866(gLang)) {
+    imprimeCirilico(s);
+    return;
+  }
   if (gCjkFont) {
     // el japones y el coreano van en UTF-8, donde 0260/0261 son bytes de
     // continuacion de cualquier kanji: el camino del til NO es para ellos
@@ -3286,7 +3363,8 @@ void printT(const char *s) {
 #define TITULO_CAP 9   // alto de una mayuscula a talla 1 (para centrar)
 
 uint16_t tituloW(const char *s, uint8_t n) {
-  if (gCjkFont) {
+  // o russo tambem: a FONT_TITULO nao tem cirilico (leva 89)
+  if (gCjkFont || LANG_IS_CP866(gLang)) {
     // textW() no CJK mede com a talla que estiver ACTIVA e ignora `n`:
     // poe-se a talla pedida para medir e volta-se a que estava.
     uint8_t antes = gTextSize;
@@ -3312,7 +3390,7 @@ uint8_t tituloTalla(const char *s, uint8_t n, int ancho) {
 // `y` es el BORDE DE ARRIBA de las mayusculas, como en setCur().
 void printTitulo(const char *s, int x, int y, uint8_t n, uint16_t cor,
                  uint16_t sombra) {
-  if (gCjkFont) {
+  if (gCjkFont || LANG_IS_CP866(gLang)) {
     setSize(n);
     gfx->setTextColor(sombra);
     setCur(x + 1, y + 1);
@@ -4374,7 +4452,7 @@ void drawClockBtn(int x, int y, const char *l) {
 // borrar la partida: en el hueco que queda entre sonido (34..130) e idioma
 #define RESET_PILL_X 152
 #define RESET_PILL_W 162
-static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO" };
+static const char *const LANG_CODES[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "RU" };
 
 // O botao do manual, no topo dos ajustes. Desenhado pequeno (o circulo
 // ali e estreito), mas o toque vale ate a hora: em cima nao ha mais nada.
@@ -5596,7 +5674,7 @@ void renderCardStats() {
     uint32_t pct = tope ? (uint32_t)pet.hpLeft * 100 / tope : 0;
     uint16_t col = pct >= 50 ? UI_BAR_OK
                  : (pct >= BATTLE_HP_FLOOR_PCT ? UI_BAR_WARN : UI_BAR_BAD);
-    drawCardStat(78, "HP", pet.hpLeft, tope ? tope : 1, col);
+    drawCardStat(78, sigla("HP"), pet.hpLeft, tope ? tope : 1, col);
   }
   // La habilidad: no es una barra, es una etiqueta. Va arriba con los PS
   // porque es lo otro que define como pelea este bicho en concreto.
@@ -5737,7 +5815,7 @@ static void gymDrawTrainers(const GymEntry &g) {
     } else if (toca) {
       // Y a que nivel pelea, que es lo que hay que saber antes de entrar.
       char lv[12];
-      snprintf(lv, sizeof(lv), "Lv.%u", (unsigned)gymTrainerLevel(g, i));
+      snprintf(lv, sizeof(lv), "%s.%u", sigla("Lv"), (unsigned)gymTrainerLevel(g, i));
       gfx->setTextColor(CARD_INK);
       setSize(1);
       setCur(cx - textW(lv, 1) / 2, tira + 5);
@@ -5845,10 +5923,10 @@ void renderCardGym() {
   // El AS y cuantos saca: antes de entrar hay que saber que no es uno solo.
   uint8_t nEq = gymTeamSize(g);
   if (nEq > 1)
-    snprintf(nv, sizeof(nv), "%s Lv.%u  x%u", dexName(gymTeamAt(g, nEq - 1)),
+    snprintf(nv, sizeof(nv), "%s %s.%u  x%u", dexName(gymTeamAt(g, nEq - 1)), sigla("Lv"),
              g.level, nEq);
   else
-    snprintf(nv, sizeof(nv), "%s Lv.%u", dexName(gymTeamAt(g, 0)), g.level);
+    snprintf(nv, sizeof(nv), "%s %s.%u", dexName(gymTeamAt(g, 0)), sigla("Lv"), g.level);
   gfx->setTextColor(CARD_INK);
   setCur(GYM_COL_X, 256);
   printT(nv);
@@ -6408,6 +6486,7 @@ static const char *dexDesc(int16_t dex) {
     case LANG_IT: s = DEX_TEXT_IT[dex]; break;
     case LANG_JA: s = DEX_TEXT_JA[dex]; break;
     case LANG_KO: s = DEX_TEXT_KO[dex]; break;
+    case LANG_RU: s = DEX_TEXT_RU[dex]; break;   // leva 89: Pokemon GO oficial
     default: break;
   }
   return s && *s ? s : DEX_TEXT[dex];
@@ -6435,6 +6514,7 @@ static const char *moveDesc(uint16_t mv) {
     case LANG_IT: s = MOVE_DESC_IT[mv]; break;
     case LANG_JA: s = MOVE_DESC_JA[mv]; break;
     case LANG_KO: s = MOVE_DESC_KO[mv]; break;
+    case LANG_RU: s = MOVE_DESC_RU[mv]; break;
     default: break;
   }
   return s && *s ? s : MOVE_DESC[mv];
@@ -6573,7 +6653,7 @@ void renderCardMoves() {
   // lista del equipo no hay forma de saber a cual estas mirando.
   if (v.owner) {
     char de[20];
-    snprintf(de, sizeof(de), "%s  Lv%u", v.owner, v.level);
+    snprintf(de, sizeof(de), "%s  %s%u", v.owner, sigla("Lv"), v.level);
     gfx->setTextColor(CARD_SOFT);
     setSize(1);
     setCur(centerX(de, 1), 58);
@@ -6678,11 +6758,11 @@ void drawMoveInfo() {
   // ACC 0 es "nunca falla", no "no acierta nunca". Escrito tal cual seria
   // lo contrario de lo que pasa, asi que esos llevan la raya.
   if (m.acc == 0)
-    snprintf(tec, sizeof(tec), "%s  %s  ACC --", typeName(m.type),
-             m.power ? (m.phys ? "PHYS" : "SPEC") : "SUPPORT");
+    snprintf(tec, sizeof(tec), "%s  %s  %s --", typeName(m.type),
+             sigla(m.power ? (m.phys ? "PHYS" : "SPEC") : "SUPPORT"), sigla("ACC"));
   else
-    snprintf(tec, sizeof(tec), "%s  %s  ACC %u", typeName(m.type),
-             m.power ? (m.phys ? "PHYS" : "SPEC") : "SUPPORT", m.acc);
+    snprintf(tec, sizeof(tec), "%s  %s  %s %u", typeName(m.type),
+             sigla(m.power ? (m.phys ? "PHYS" : "SPEC") : "SUPPORT"), sigla("ACC"), m.acc);
   setCur(centerX(tec, 1), 326);
   printT(tec);
   // Al cambiar de golpe se vuelve al principio del texto.
@@ -6849,7 +6929,7 @@ static void drawMonRow(const StoredMon &m, int y, bool activo,
   setCur(mx, y + 4);
   printT(dexName(m.species));
   char lv[10];
-  snprintf(lv, sizeof(lv), "Lv%u", Pet::levelOf(m));
+  snprintf(lv, sizeof(lv), "%s%u", sigla("Lv"), Pet::levelOf(m));
   setSize(1);
   setCur(346 - (int)strlen(lv) * LATIN_ADV, y + 6);
   printT(lv);
@@ -7024,7 +7104,7 @@ void renderCardTeam() {
     setCur(centerX(q, 2), 196);
     printT(q);
     char lv[16];
-    snprintf(lv, sizeof(lv), "Lv%u", (unsigned)Pet::levelOf(m));
+    snprintf(lv, sizeof(lv), "%s%u", sigla("Lv"), (unsigned)Pet::levelOf(m));
     gfx->setTextColor(UI_TRACK);
     setSize(1);
     setCur(centerX(lv, 1), 222);
@@ -9325,7 +9405,7 @@ void drawBars() {
   int y = y0 + (ferido ? 4 : 9);
   const int passo = ferido ? 13 : 18;
   if (ferido) {
-    chapaBarra(x0 + 22, y, CHAPA_W - 44, "HP", rotW,
+    chapaBarra(x0 + 22, y, CHAPA_W - 44, sigla("HP"), rotW,
                (uint8_t)((uint32_t)pet.hpLeft * 100 / tope), true);
     y += passo;
   }

@@ -849,7 +849,7 @@ TEST(guiones, los_86_del_simulador_pasan_con_los_invariantes_puestos) {
 // cuadro-por-frase; lo que si se hace es que cada sitio donde el texto
 // puede crecer mida con textW() y encoja o parta (drawWrapped).
 static const char *const IDIOMA[LANG_COUNT] = {
-  "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO",
+  "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "RU",
 };
 
 TEST(idiomas, ninguna_frase_se_sale_del_panel_redondo) {
@@ -8861,7 +8861,7 @@ TEST(manual, as_fotos_do_manual) {
   const char *qual = getenv("TAMA_MANUAL");
   if (!qual) return;
   manLingua = qual;
-  Lang lang = manLingua == "en" ? LANG_EN : LANG_PT;
+  Lang lang = manLingua == "en" ? LANG_EN : manLingua == "ru" ? LANG_RU : LANG_PT;
   Pet guarda = pet;
   Lang langAntes = gLang;
 
@@ -9124,7 +9124,7 @@ static std::string ingles73(StrId id) {
   return s;
 }
 static Lang lang73 = LANG_PT;
-static const char *const NOME73[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO" };
+static const char *const NOME73[LANG_COUNT] = { "ES", "EN", "FR", "DE", "IT", "PT", "JA", "KO", "RU" };
 static void abre73() {
   preparaElMundoT();
   setLang(lang73);
@@ -9175,6 +9175,11 @@ static void corpo73_desligar_e_curar() {
 
 static void corpo73_mapa_e_revanche() {
   abre73();
+  // cada idioma termina viajando uma regiao adiante: com o 9o (RU, leva 89)
+  // a conta chegava em PALDEA, a ultima, e "IR PARA" nao tinha para onde.
+  // A premissa (ha proxima regiao) fica explicita: volta-se a Kanto.
+  if (pet.region + 1 >= REGION_COUNT) pet.setZone(0);
+  CHECK_MSG(pet.region + 1 < REGION_COUNT, "premissa: existe uma proxima regiao");
   // um teste anterior deixa maxRegion = 1 (preparaElMundoT nao o zera):
   // a "proxima, ainda fechada" tem de estar fechada de verdade
   const uint8_t maxAntes = pet.maxRegion;
@@ -9863,7 +9868,12 @@ TEST(nidoran, femea_e_macho_com_o_simbolo) {
         CHECK_MSG(!controle, "[" + nome + "] nome do Nidoran com byte de controle: a fonte U8g2 nao tem");
         continue;
       }
-      CHECK_EQ(std::string(n), std::string(d == 29 ? "NIDORAN\014" : "NIDORAN\013"));
+      // RU: o nome oficial russo (CP866) com o mesmo simbolo na 8a casa
+      if (LANG_IS_CP866((Lang)li))
+        CHECK_EQ(std::string(n), std::string(d == 29 ? "\215\210\204\216\220\200\215\014"
+                                                     : "\215\210\204\216\220\200\215\013"));
+      else
+        CHECK_EQ(std::string(n), std::string(d == 29 ? "NIDORAN\014" : "NIDORAN\013"));
       gfx->fillScreen(0);
       gfx->setTextColor(0xFFFF);
       setSize(2);
@@ -10407,9 +10417,9 @@ TEST(textos78, japones_e_coreano_nao_partem_letra) {
 // O esperado sai das TABELAS (nao de itemName/itemDesc: comparar a tela com a
 // propria funcao era tautologia -- a sabotagem que a fazia ignorar o idioma passava).
 static const char *const *const NOME_ITEM78[LANG_COUNT] = {
-  ITEM_NAME_ES, nullptr, ITEM_NAME_FR, ITEM_NAME_DE, ITEM_NAME_IT, ITEM_NAME_PT, ITEM_NAME_JA, ITEM_NAME_KO };
+  ITEM_NAME_ES, nullptr, ITEM_NAME_FR, ITEM_NAME_DE, ITEM_NAME_IT, ITEM_NAME_PT, ITEM_NAME_JA, ITEM_NAME_KO, ITEM_NAME_RU };
 static const char *const *const DESC_ITEM78[LANG_COUNT] = {
-  ITEM_DESC_ES, nullptr, ITEM_DESC_FR, ITEM_DESC_DE, ITEM_DESC_IT, ITEM_DESC_PT, ITEM_DESC_JA, ITEM_DESC_KO };
+  ITEM_DESC_ES, nullptr, ITEM_DESC_FR, ITEM_DESC_DE, ITEM_DESC_IT, ITEM_DESC_PT, ITEM_DESC_JA, ITEM_DESC_KO, ITEM_DESC_RU };
 TEST(textos78, a_ficha_do_objeto_esta_no_idioma) {
   preparaElMundoT();
   uint8_t restos = itemPorNomeT("Leftovers");
@@ -10575,10 +10585,10 @@ extern const char *dexTxtPtr;
 extern const char *moveDescFin;
 
 static const char *const *const MOVE_DESC_L79[LANG_COUNT] = {
-  MOVE_DESC_ES, MOVE_DESC, MOVE_DESC_FR, MOVE_DESC_DE, MOVE_DESC_IT, MOVE_DESC_PT, MOVE_DESC_JA, MOVE_DESC_KO };
+  MOVE_DESC_ES, MOVE_DESC, MOVE_DESC_FR, MOVE_DESC_DE, MOVE_DESC_IT, MOVE_DESC_PT, MOVE_DESC_JA, MOVE_DESC_KO, MOVE_DESC_RU };
 static const char *const *const DEX_TEXT_L79[LANG_COUNT] = {
-  DEX_TEXT_ES, DEX_TEXT, DEX_TEXT_FR, DEX_TEXT_DE, DEX_TEXT_IT, DEX_TEXT_PT, DEX_TEXT_JA, DEX_TEXT_KO };
-static const Lang NOVAS79[] = { LANG_FR, LANG_DE, LANG_IT, LANG_JA, LANG_KO };
+  DEX_TEXT_ES, DEX_TEXT, DEX_TEXT_FR, DEX_TEXT_DE, DEX_TEXT_IT, DEX_TEXT_PT, DEX_TEXT_JA, DEX_TEXT_KO, DEX_TEXT_RU };
+static const Lang NOVAS79[] = { LANG_FR, LANG_DE, LANG_IT, LANG_JA, LANG_KO, LANG_RU };
 
 static_assert(sizeof(DEX_TEXT_FR) / sizeof(DEX_TEXT_FR[0]) == DEX_COUNT + 1, "dex_text_l.h fora do DEX_COUNT");
 static_assert(sizeof(DEX_TEXT_KO) / sizeof(DEX_TEXT_KO[0]) == DEX_COUNT + 1, "dex_text_l.h fora do DEX_COUNT");

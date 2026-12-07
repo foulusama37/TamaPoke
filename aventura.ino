@@ -410,7 +410,7 @@ static void renderResumo() {
       printT(dexName(p.dex));
       char e[40];
       if (p.subiu) snprintf(e, sizeof(e), T(S_AV_SUBIU_FMT), (unsigned long)p.exp);
-      else snprintf(e, sizeof(e), "+%lu EXP", (unsigned long)p.exp);
+      else snprintf(e, sizeof(e), "+%lu %s", (unsigned long)p.exp, sigla("EXP"));
       gfx->setTextColor(p.subiu ? UI_BAR_OK : CARD_SOFT);
       setSize(1);
       setCur(70, y + 26);

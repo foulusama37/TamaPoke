@@ -29,6 +29,8 @@ import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cp437_up import maiuscula, literal_c
+import cp866_ru
+from move_names_ru import MOVE_NAMES_RU   # leva 89: GO oficial / PokeRogue / proprios
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(RAIZ, "tools", "downloads", "pokeapi_moves")
@@ -136,6 +138,10 @@ def main():
                 tab[lg].append(n.get("ko", n["en"]))
             else:
                 tab[lg].append(latino(n.get(API[lg], n["en"])))
+    falta_ru = [g for g in ids if g not in MOVE_NAMES_RU]
+    if falta_ru:
+        raise SystemExit("golpes sem nome RU (tools/move_names_ru.py): " + " ".join(falta_ru))
+    tab["RU"] = [MOVE_NAMES_RU[g] for g in ids]
     if sem:
         raise SystemExit("golpes sem nome (ponha em APELIDO ou PROPRIOS): " + " ".join(sem))
 
@@ -149,12 +155,12 @@ def main():
            "static const char *const MOVE_NAME_ID[MOVE_COUNT] = {"]
     out += ["  %s," % c_str(g) for g in ids]
     out.append("};")
-    for lg in LINGUAS:
+    for lg in LINGUAS + ["RU"]:
         if lg == "PT":
             continue          # PT usa o EN (a PokeAPI nao tem portugues)
         out.append("")
         out.append("static const char *const MOVE_NAME_%s[MOVE_COUNT] = {" % lg)
-        lit = c_str if lg in ("JA", "KO") else literal_c
+        lit = c_str if lg in ("JA", "KO") else (cp866_ru.literal_c if lg == "RU" else literal_c)
         out += ["  %s," % lit(s) for s in tab[lg]]
         out.append("};")
     out += ["",
@@ -167,6 +173,7 @@ def main():
             "    case LANG_IT: return MOVE_NAME_IT[mv];",
             "    case LANG_JA: return MOVE_NAME_JA[mv];",
             "    case LANG_KO: return MOVE_NAME_KO[mv];",
+            "    case LANG_RU: return MOVE_NAME_RU[mv];",
             "    default:      return MOVE_NAME_EN[mv];   // EN e PT",
             "  }",
             "}",

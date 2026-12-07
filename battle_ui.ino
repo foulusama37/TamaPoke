@@ -2347,15 +2347,15 @@ static void btStatusChip(int x, int y, const Combatant &c) {
   // hoja en si no sirve (el texto esta en espanol: DOR, QUE, ENV), pero la
   // paleta y la forma de la pastilla si, y es lo que hace que se reconozca.
   switch (c.status) {
-    case ST_BURN:      etiq[n] = "BRN"; col[n++] = C565(0xe0, 0x58, 0x48); break;
-    case ST_POISON:    etiq[n] = "PSN"; col[n++] = C565(0xc0, 0x40, 0xc8); break;
-    case ST_BADPOISON: etiq[n] = "TOX"; col[n++] = C565(0xa0, 0x48, 0xc8); break;
-    case ST_PARALYSIS: etiq[n] = "PAR"; col[n++] = C565(0xe8, 0xa8, 0x00); break;
-    case ST_SLEEP:     etiq[n] = "SLP"; col[n++] = C565(0x68, 0x70, 0x60); break;
-    case ST_FREEZE:    etiq[n] = "FRZ"; col[n++] = C565(0x30, 0xc8, 0xc8); break;
+    case ST_BURN:      etiq[n] = sigla("BRN"); col[n++] = C565(0xe0, 0x58, 0x48); break;
+    case ST_POISON:    etiq[n] = sigla("PSN"); col[n++] = C565(0xc0, 0x40, 0xc8); break;
+    case ST_BADPOISON: etiq[n] = sigla("TOX"); col[n++] = C565(0xa0, 0x48, 0xc8); break;
+    case ST_PARALYSIS: etiq[n] = sigla("PAR"); col[n++] = C565(0xe8, 0xa8, 0x00); break;
+    case ST_SLEEP:     etiq[n] = sigla("SLP"); col[n++] = C565(0x68, 0x70, 0x60); break;
+    case ST_FREEZE:    etiq[n] = sigla("FRZ"); col[n++] = C565(0x30, 0xc8, 0xc8); break;
     default: break;
   }
-  if (c.confuseTurns) { etiq[n] = "CNF"; col[n++] = C565(0x00, 0x98, 0x98); }
+  if (c.confuseTurns) { etiq[n] = sigla("CNF"); col[n++] = C565(0x00, 0x98, 0x98); }
 
   // Uno por cada SG_*, y el static_assert lo vigila: esta tabla tenia el
   // mismo agujero que la de los mensajes y con la evasion tocada habria
@@ -2367,7 +2367,7 @@ static void btStatusChip(int x, int y, const Combatant &c) {
   char buf[SG_COUNT][6];
   for (uint8_t i = 0; i < SG_COUNT && n < 8; i++) {
     if (!c.stage[i]) continue;
-    snprintf(buf[i], sizeof(buf[i]), "%s%c", NOM[i], c.stage[i] > 0 ? '+' : '-');
+    snprintf(buf[i], sizeof(buf[i]), "%s%c", sigla(NOM[i]), c.stage[i] > 0 ? '+' : '-');
     etiq[n] = buf[i];
     col[n++] = c.stage[i] > 0 ? UI_BAR_OK : UI_BAR_BAD;
   }
@@ -2382,7 +2382,7 @@ static void btStatusChip(int x, int y, const Combatant &c) {
   gfx->setTextSize(1);
   gfx->setTextColor(UI_WHITE);
   gfx->setCursor(x + 5, y + 3);
-  gfx->print(etiq[i]);
+  printCru(etiq[i]);
   gfx->setTextColor(INK_K);
 }
 
@@ -2451,12 +2451,12 @@ static void btHpBar(int y, const Combatant &c, int lado, bool conExp = false,
   // especie. Decia siempre el de la especie, asi que un Charizard X se
   // anunciaba como "CHARIZARD" y un Vulpix de Alola como "VULPIX" — el
   // sprite y los tipos cambiaban y la chapa no se enteraba.
-  gfx->print(c.isMega() ? MEGA_TBL[c.megaIdx].name
+  printCru(c.isMega() ? MEGA_TBL[c.megaIdx].name
                         : dexNameForm(c.pareceDex(), c.pareceForm()));
   char lv[10];
-  snprintf(lv, sizeof(lv), "Lv%u", (unsigned)c.level);
+  snprintf(lv, sizeof(lv), "%s%u", sigla("Lv"), (unsigned)c.level);
   gfx->setCursor(x + w - 8 - (int)strlen(lv) * LATIN_ADV, y + 5);
-  gfx->print(lv);
+  printCru(lv);
 
   gfx->fillRect(x + 8, y + 18, w - 16, 8, UI_TRACK);
   // Los PS que se ENSENAN: al que esta recibiendo el golpe se le suma lo
@@ -2743,11 +2743,11 @@ static void btMoveCard() {
   char izq[16], der[16];
   // Un golpe de apoyo no tiene potencia que enseÃ±ar, y "POW 0" se lee como
   // "este golpe esta roto" en vez de "este golpe hace otra cosa".
-  if (m.power == 0) snprintf(izq, sizeof(izq), "SUPPORT");
-  else              snprintf(izq, sizeof(izq), "POW %u", (unsigned)m.power);
+  if (m.power == 0) snprintf(izq, sizeof(izq), "%s", sigla("SUPPORT"));
+  else              snprintf(izq, sizeof(izq), "%s %u", sigla("POW"), (unsigned)m.power);
   gfx->setTextColor(UI_INK);
   gfx->setCursor(233 - 62, BT_CARD_Y0 + 60);
-  gfx->print(izq);
+  printCru(izq);
 
   // PP con los numeros de siempre, y en rojo cuando queda poco: ahora que el
   // PP atraviesa los combates hay que poder ver de un vistazo si se entra a
@@ -3197,7 +3197,7 @@ static void btFieldChip(int x, int y, const char *s, uint8_t turnos, uint16_t co
   gfx->setTextSize(1);
   gfx->setTextColor(UI_WHITE);
   gfx->setCursor(x + 6, y + 4);
-  gfx->print(s);
+  printCru(s);
   char n[4];
   snprintf(n, sizeof(n), "%u", (unsigned)turnos);
   gfx->setCursor(x + w - 12, y + 4);
@@ -3318,7 +3318,7 @@ static void btPartyRow(uint8_t slot, int y) {
   setCur(BPTY_X + 46, y + 5);
   printT(dexName(esp));
   char lv[10];
-  snprintf(lv, sizeof(lv), "Lv%u", (unsigned)nv);
+  snprintf(lv, sizeof(lv), "%s%u", sigla("Lv"), (unsigned)nv);
   setSize(1);
   setCur(BPTY_X + BPTY_W - 12 - (int)strlen(lv) * LATIN_ADV, y + 7);
   printT(lv);
@@ -3450,7 +3450,7 @@ void btRenderWin() {
 
   char l[40];
   // la experiencia, que es el premio de todos los combates
-  snprintf(l, sizeof(l), "+%lu EXP", (unsigned long)bt.expWon);
+  snprintf(l, sizeof(l), "+%lu %s", (unsigned long)bt.expWon, sigla("EXP"));
   gfx->setTextColor(C565(0x3c, 0xa8, 0xe0));
   setSize(2);
   setCur(124, 166);
@@ -3468,7 +3468,7 @@ void btRenderWin() {
     // x=366 —— exatamente onde cabia a cara comemorando, e uma tapava
     // o outro. Dentro da barra ele nao disputa espaco com nada, e a
     // barra engrossa de 10 para 22 para ele caber com folga.
-    snprintf(l, sizeof(l), "Lv.%u", (unsigned)lv);
+    snprintf(l, sizeof(l), "%s.%u", sigla("Lv"), (unsigned)lv);
     int bx = 86, bw = 300, by = 182, bh = 22;
     gfx->fillRoundRect(bx, by, bw, bh, 7, UI_TRACK);
     int fw = (int)((bw - 2) * btExpProgress());
@@ -3511,8 +3511,8 @@ void btRenderWin() {
 
   if (bt.lvlWon) {
     uint16_t ahora = (uint16_t)(bt.lvlAntes + bt.lvlWon);
-    snprintf(l, sizeof(l), "Lv.%u -> Lv.%u", (unsigned)bt.lvlAntes,
-             (unsigned)ahora);
+    snprintf(l, sizeof(l), "%s.%u -> %s.%u", sigla("Lv"), (unsigned)bt.lvlAntes,
+             sigla("Lv"), (unsigned)ahora);
     gfx->setTextColor(UI_BAR_OK);
     setSize(2);
     setCur(centerX(l, 2), y + 4);
@@ -3530,7 +3530,7 @@ void btRenderWin() {
     for (uint8_t i = 0; i < 6; i++) {
       int cx = 100 + (i % 3) * 112;
       int cy = y + (i / 3) * 20;
-      snprintf(l, sizeof(l), "%s %u", ET[i], (unsigned)vs[i]);
+      snprintf(l, sizeof(l), "%s %u", sigla(ET[i]), (unsigned)vs[i]);
       setCur(cx, cy);
       printT(l);
     }

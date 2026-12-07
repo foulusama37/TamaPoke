@@ -92,6 +92,14 @@ public:
   void setFont(const uint8_t *u8g2);   // fonte U8g2 (japones/coreano), como Arduino_GFX
   void setUTF8Print(bool b) { _utf8 = b; _u8Estado = 0; }
   void setTextSize(uint8_t s) { _size = s ? s : 1; }
+  // leva 89 (o russo desenha o cirilico a mao): na placa esses tres saem
+  // dos campos protegidos do Arduino_GFX; aqui, destes leitores.
+  uint16_t corTexto() const { return _fg; }
+  uint16_t fundoTexto() const { return _bg; }
+  uint8_t tallaTexto() const { return _size; }
+  // a letra desenhada a mao entra no registro de texto como se fosse print
+  // (os testes conferem a tela por ele)
+  void anotaTexto(uint8_t c);
   void setTextColor(uint16_t c) { _fg = c; _bg = c; _opaqueBg = false; }
   void setTextColor(uint16_t c, uint16_t bg) { _fg = c; _bg = bg; _opaqueBg = true; }
   // Deja de ser inline: cada setCursor CIERRA el run de texto anterior,

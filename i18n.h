@@ -21,7 +21,15 @@
 #define CH_ATILM '\262'   // A~
 #define CH_OTILM '\263'   // O~
 enum Lang : uint8_t { LANG_ES = 0, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_PT,
-                     LANG_JA, LANG_KO, LANG_COUNT };
+                     LANG_JA, LANG_KO, LANG_RU, LANG_COUNT };
+// RU (leva 89): a 5x7 classica, um byte por letra, mas a metade de cima e
+// a CP866 (cirilico) e nao a CP437: printT desenha esses bytes com os
+// glifos de cirilico.h (tools/gen_cirilico.py). Nao e CJK: mede e quebra
+// linha igual as latinas.
+#define LANG_IS_CP866(l) ((l) == LANG_RU)
+// Siglas fixas da tela (Lv, POW, ATK, BRN...): iguais em todo idioma
+// latino; no russo (leva 89) viram cirilico. Devolve `en` se nao souber.
+const char *sigla(const char *en);
 // idiomas que necesitan una fuente U8g2 y texto UTF-8 en vez de la tabla CP437
 #define LANG_IS_CJK(l) ((l) == LANG_JA || (l) == LANG_KO)
 #define LANG_DEFAULT LANG_EN  // idioma por defecto: ingles

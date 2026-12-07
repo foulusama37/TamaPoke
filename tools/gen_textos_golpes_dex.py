@@ -30,9 +30,10 @@ RAIZ = os.path.dirname(AQUI)
 sys.path.insert(0, AQUI)
 import texto_pt      # noqa: E402
 import glifos_cjk    # noqa: E402
+import cp866_ru      # noqa: E402
 from gen_textos_itens import latino, cjk, COMILLA  # noqa: E402
 
-LINGUAS = ["FR", "DE", "IT", "JA", "KO"]
+LINGUAS = ["FR", "DE", "IT", "JA", "KO", "RU"]   # RU: leva 89 (CP866)
 RASCUNHO = "--rascunho" in sys.argv
 SEXO = {"♀": "\x0c", "♂": "\x0b"}   # ♀ ♂ = codigos 12 e 11 da fonte classica
 
@@ -46,6 +47,8 @@ def ids_dos_golpes():
 def literal(lg, s, onde):
     if s is None:
         return "nullptr"
+    if lg == "RU":
+        return cp866_ru.literal_c(s)
     if lg in ("JA", "KO"):
         falta = glifos_cjk.faltam(s, glifos_cjk.JA if lg == "JA" else glifos_cjk.KO)
         if falta:
@@ -96,6 +99,8 @@ def golpes(ids):
 
 def dex():
     d = json.load(open(os.path.join(AQUI, "textos_dex", "dex_oficial.json"), encoding="utf-8"))
+    # RU: Pokemon GO (o unico jogo com Pokedex oficial em russo) + 1009-1025 traduzidas do EN
+    d["RU"] = json.load(open(os.path.join(AQUI, "textos_dex", "dex_ru.json"), encoding="utf-8"))
     L = []
     L.append("// GERADO por tools/gen_textos_golpes_dex.py - nao editar a mao.")
     L.append("// Fichas de Pokedex oficiais em FR/DE/IT/JA/KO, da mesma versao de jogo")
