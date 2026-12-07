@@ -5016,6 +5016,10 @@ extern Duelo duelo;
 extern uint8_t duPasso, duFormato, duItens, duNEsc;
 extern uint8_t duOrdem[DUELO_MAX];
 extern uint8_t duViz[6];
+// a sala online (leva 88)
+extern uint8_t trOnl, trCodN;
+extern char trCod[5];
+bool trOnlTelaSala();
 // o combate pela rede (leva 59)
 extern uint8_t pvpPonto, pvpPrecisa, pvpTem, pvpEu;
 extern uint16_t pvpPontos;
@@ -5053,6 +5057,7 @@ static uint32_t huellaDelEstado() {
   // e o mapa nao via o botao TROCAR —— errar por um fio fechava a ficha.
   HV(trocaOpen); HV(troca.estado); HV(troca.tenhoMeu); HV(troca.slotMeu);
   HV(trocaEscolhe); HV(trocaBanco); HV(trocaRola); HV(darItemId);
+  HV(trOnl); HV(trCodN);   // leva 88: a sala online (menu, teclado)
   // a batalha: trocar ou batalhar?, as regras, quem foi escolhido
   HV(duPasso); HV(duFormato); HV(duItens); HV(duNEsc); HV(duOrdem);
   HV(duelo.estado); HV(duelo.tenhoMeu); HV(duelo.motivo);
@@ -5078,6 +5083,8 @@ static uint32_t huellaDelEstado() {
 extern bool avOpen;
 static void todoCerradoT() {
   if (trocaOpen) trocaFecha();
+  trOnl = 0; trCodN = 0;                // leva 88: a sala online
+  radioFantasmaOnline(RO_PAR);
   // As sessoes saem do random(), que os testes semeiam igual: sem isto a
   // troca de um teste repete o numero da anterior, e o `feitas` dela
   // (que na placa responde a pacotes atrasados) recusa a sessao "ja feita".
@@ -11643,4 +11650,190 @@ TEST(caido87, reviver_no_banco_conta_e_perder_o_da_pista_nao_acaba) {
   (void)hueco;
   cierraElCombate();
   pet.sleeping = false;
+}
+
+// ------------------------------------------- leva 88: a sala online
+// No PC o servidor e fantasma (troca_radio.cpp): segue os passos Wi-Fi ->
+// servidor -> sala -> par, e a amiga do outro lado e a mesma placa
+// fantasma de sempre, que so existe com as duas na sala.
+
+// A tela de troca aberta pelo botao TROCAR, com Wi-Fi guardado ou nao.
+static void abreTrocaOnlineT(bool comWifi) {
+  preparaElMundoT();
+  if (comWifi) redeGuarda("CasaDoAsh", "pikachu1");
+  cardOpen = true;
+  cardPage = 4;
+  onTap(233, 364);                                   // TROCAR
+  CHECK(trocaOpen);
+  avanza(400);                                       // a trava de toque
+}
+static void tocaOnlineT() {
+  onTap(233, 256 + 22);                              // ONLINE
+  avanza(400);
+}
+static void teclaT(char c) {
+  int k = (int)(strchr(RADIO_CODIGO_ALFA, c) - RADIO_CODIGO_ALFA);
+  onTap(CX - 4 * 46 + 2 + (k % 8) * 46 + 20, 152 + (k / 8) * 46 + 20);
+}
+static bool esperaOnlineT(RadioOnline o, int ms = 5000) {
+  for (int t = 0; t < ms && radioOnline() != o; t += 50) avanza(50);
+  return radioOnline() == o;
+}
+
+TEST(online88, criar_sala_espera_o_amigo_e_pareia_pela_internet) {
+  abreTrocaOnlineT(true);
+  CHECK_MSG(radioLigado() && !radioEhOnline(), "premissa: abre no radio de perto");
+  tocaOnlineT();
+  CHECK_EQ((int)trOnl, 1);
+  onTap(233, 150 + 22);                              // CRIAR SALA
+  CHECK_EQ((int)trOnl, 3);
+  CHECK_MSG(radioEhOnline(), "nao passou para o radio online");
+  CHECK_MSG(radioCodigoOk(radioSala()), std::string("codigo ruim: ") + radioSala());
+  CHECK_MSG(trOnlTelaSala(), "a tela da sala (codigo + espera) tem de aparecer");
+  renderTroca();
+  CHECK_MSG(esperaOnlineT(RO_ESPERA), "nao chegou a esperar na sala");
+  CHECK_MSG(troca.nViz == 0, "sozinha na sala: ninguem pode aparecer na lista");
+  CHECK_MSG(esperaOnlineT(RO_PAR), "a amiga nao entrou");
+  for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
+  CHECK_MSG(troca.nViz == 1, "com as duas na sala, a amiga aparece na lista");
+  CHECK_MSG(!trOnlTelaSala(), "pareadas: volta a lista de sempre");
+  renderTroca();
+  avanza(400);
+  onTap(200, 112 + 20);                              // a amiga
+  avanza(400);
+  onTap(162, 282);                                   // TROCAR
+  for (int i = 0; i < 100 && troca.estado != TE_ESCOLHA; i++) avanza(50);
+  CHECK_MSG(troca.estado == TE_ESCOLHA, "o convite nao passou pela sala");
+  trocaFecha();
+  CHECK_MSG(!radioLigado() && !radioEhOnline(), "fechar a tela solta o Wi-Fi da sala");
+  todoCerradoT();
+}
+
+TEST(online88, entrar_com_o_codigo_do_teclado) {
+  abreTrocaOnlineT(true);
+  tocaOnlineT();
+  onTap(233, 214 + 22);                              // ENTRAR
+  avanza(400);
+  CHECK_EQ((int)trOnl, 2);
+  renderTroca();
+  teclaT('K'); teclaT('7'); teclaT('P'); teclaT('2');
+  teclaT('A');                                       // o quinto nao cabe
+  CHECK_EQ((int)trCodN, 4);
+  CHECK_MSG(!strcmp(trCod, "K7P2"), std::string("digitou ") + trCod);
+  onTap(233, 344 + 22);                              // APAGAR
+  CHECK_EQ((int)trCodN, 3);
+  teclaT('2');
+  onTap(CX + 54 + 48, 344 + 22);                     // ENTRAR
+  CHECK_EQ((int)trOnl, 3);
+  CHECK_MSG(!strcmp(radioSala(), "K7P2"), std::string("sala ") + radioSala());
+  CHECK_MSG(esperaOnlineT(RO_PAR), "a convidada nao chegou a sala");
+  for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
+  CHECK_MSG(troca.nViz == 1, "a anfitria aparece na lista da convidada");
+  todoCerradoT();
+}
+
+TEST(online88, sala_que_nao_existe_avisa_e_sair_volta_ao_radio_de_perto) {
+  abreTrocaOnlineT(true);
+  radioFantasmaOnline(RO_ERRO_NAO_EXISTE);
+  tocaOnlineT();
+  onTap(233, 214 + 22);                              // ENTRAR
+  avanza(400);
+  teclaT('Z'); teclaT('Z'); teclaT('Z'); teclaT('Z');
+  onTap(CX + 54 + 48, 344 + 22);
+  CHECK_MSG(esperaOnlineT(RO_ERRO_NAO_EXISTE), "o erro nao chegou a tela");
+  CHECK_MSG(trOnlTelaSala(), "o erro tem de ficar a vista");
+  CHECK_MSG(troca.nViz == 0, "sem sala, ninguem na lista");
+  renderTroca();
+  avanza(400);
+  onTap(233, 316 + 24 + 22);                         // SAIR DA SALA
+  CHECK_EQ((int)trOnl, 0);
+  CHECK_MSG(radioLigado() && !radioEhOnline(), "sair volta ao radio de perto");
+  for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
+  CHECK_MSG(troca.nViz > 0, "de volta ao radio, a placa de perto aparece");
+  todoCerradoT();
+}
+
+TEST(online88, codigo_ja_usado_sorteia_outro_ate_tres_vezes) {
+  abreTrocaOnlineT(true);
+  radioFantasmaOnline(RO_ERRO_OCUPADA);
+  tocaOnlineT();
+  onTap(233, 150 + 22);                              // CRIAR SALA
+  std::string primeiro = radioSala();
+  avanza(8000);
+  CHECK_MSG(radioOnline() == RO_ERRO_OCUPADA, "depois de 3 tentativas, mostra o erro");
+  CHECK_MSG(primeiro != radioSala(), "nao sorteou codigo novo");
+  todoCerradoT();
+}
+
+TEST(online88, sem_wifi_guardado_o_menu_avisa_e_nao_entra) {
+  abreTrocaOnlineT(false);
+  tocaOnlineT();
+  CHECK_EQ((int)trOnl, 1);
+  renderTroca();
+  onTap(233, 150 + 22);                              // onde seria o CRIAR SALA
+  CHECK_EQ((int)trOnl, 1);
+  CHECK_MSG(!radioEhOnline(), "sem Wi-Fi nao ha sala");
+  onTap(233, 316 + 22);                              // VOLTAR
+  CHECK_EQ((int)trOnl, 0);
+  todoCerradoT();
+}
+
+TEST(online88, a_amiga_sai_a_tela_da_sala_volta) {
+  abreTrocaOnlineT(true);
+  tocaOnlineT();
+  onTap(233, 150 + 22);                              // CRIAR SALA
+  CHECK(esperaOnlineT(RO_PAR));
+  radioFantasmaOnline(RO_SAIU);
+  CHECK_MSG(radioOnline() == RO_SAIU, "premissa");
+  CHECK_MSG(trOnlTelaSala(), "a amiga saiu: a tela diz isso");
+  renderTroca();
+  todoCerradoT();
+}
+
+TEST(online88, o_codigo_so_tem_as_32_letras_que_nao_se_confundem) {
+  CHECK(strlen(RADIO_CODIGO_ALFA) == 32);
+  CHECK(!strpbrk(RADIO_CODIGO_ALFA, "IO01"));
+  CHECK(radioCodigoOk("K7P2"));
+  CHECK(!radioCodigoOk("K7P"));
+  CHECK(!radioCodigoOk("KOP2"));
+  CHECK(!radioCodigoOk("k7p2"));
+  for (uint32_t s = 0; s < 500; s++) {
+    char c[5];
+    radioCodigoNovo(c, s);
+    if (!radioCodigoOk(c)) { CHECK_MSG(false, std::string("sorteou ") + c); break; }
+  }
+}
+
+// So quando se pede (TAMA_FOTO_ONLINE=1): as telas da sala online para o
+// dono aprovar, em pt-BR.
+TEST(online88, fotos_para_aprovar) {
+  if (!getenv("TAMA_FOTO_ONLINE")) return;
+  setLang(LANG_PT);
+  applyLangFont();
+  abreTrocaOnlineT(true);
+  for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
+  renderTroca(); volcaPantalla("on88_1_lista_perto");
+  tocaOnlineT();
+  renderTroca(); volcaPantalla("on88_2_menu");
+  onTap(233, 214 + 22);
+  avanza(400);
+  teclaT('K'); teclaT('7'); teclaT('P');
+  renderTroca(); volcaPantalla("on88_3_teclado");
+  onTap(131, 344 + 22);                              // VOLTAR ao menu
+  avanza(400);
+  radioFantasmaOnline(RO_ESPERA);                    // ninguem entra
+  onTap(233, 150 + 22);                              // CRIAR SALA
+  esperaOnlineT(RO_ESPERA);
+  renderTroca(); volcaPantalla("on88_4_sala_esperando");
+  radioFantasmaOnline(RO_PAR);
+  esperaOnlineT(RO_PAR);
+  for (int i = 0; i < 100 && troca.nViz == 0; i++) avanza(50);
+  renderTroca(); volcaPantalla("on88_5_sala_pareada");
+  radioFantasmaOnline(RO_SAIU);
+  renderTroca(); volcaPantalla("on88_6_amiga_saiu");
+  todoCerradoT();
+  abreTrocaOnlineT(false);
+  tocaOnlineT();
+  renderTroca(); volcaPantalla("on88_7_sem_wifi");
+  todoCerradoT();
 }

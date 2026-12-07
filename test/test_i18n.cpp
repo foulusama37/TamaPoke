@@ -226,6 +226,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_ATU_NOVA,        "%s" },
   { S_ATU_TAMANHO,     "%u,%u" },
   { S_ATU_BAIXANDO,    "%u,%u" },
+  { S_ON_SALA,         "%s" },      // leva 88: o codigo da sala online
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

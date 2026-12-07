@@ -47,6 +47,12 @@ bool redeInstala();                   // conecta e instala a versao nova (atuali
 void redeProcura();                   // comeca a varredura
 void redeCancela();                   // desliga tudo ja (a tela de troca precisa do radio)
 bool redeOcupada();                   // procurando/conectando/esperando hora
+// Leva 88: a SALA ONLINE (troca_radio.cpp) pega o Wi-Fi da casa e fica com
+// ele ate soltar. Nao passa pelo `estado` acima: enquanto a sala esta ligada,
+// radioLigado() e verdade e o acerto da hora nem comeca.
+bool redeLigaSta();                   // false = nao ha rede guardada
+int8_t redeStaEstado();               // 0 conectando, 1 conectado, -1 recusou, -2 nao apareceu/tempo
+void redeDesligaSta();
 RedeEstado redeEstado();
 void redeTick(uint32_t agoraMs);      // no loop()
 

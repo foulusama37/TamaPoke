@@ -7,6 +7,13 @@
 // aberta.
 uint8_t trocaSlot = 0xFF;    // o meu em oferta (Pet::trocaMeu), 0xFF = nenhum
 bool trocaSemRadio = false;  // o Wi-Fi nao ligou: so mostra o aviso
+// leva 88: a sala online (as telas e o resto la embaixo, depois de trRecomeca)
+uint8_t trOnl = 0;           // 0 radio de perto, 1 menu online, 2 teclado, 3 na sala
+char trCod[5] = "";
+uint8_t trCodN = 0;
+bool trOnlAnf = false;       // fui eu que criei a sala?
+static uint8_t trOnlTentou = 0;   // codigos ja sorteados (anfitria, sala ocupada)
+static void trOnlEntra(bool anf);
 // A lista para escolher quem sai: aberta?, no banco?, e quanto rolou.
 bool trocaEscolhe = false;
 bool trocaBanco = false;
@@ -146,6 +153,8 @@ void trocaAbre() {
   duPasso = 0;
   duNEsc = 0;
   duelo = Duelo();
+  trOnl = 0;
+  trCodN = 0;
   trocaOpen = true;
   sfxPlay(SFX_TAP);
 }
@@ -190,7 +199,8 @@ void trocaFecha() {
   if (duelo.estado == DU_TIME || duelo.estado == DU_BATALHA) duelo.sair();
   duPasso = 0;
   troca.para();   // antes de preparar avisa o outro; preparado, segue pendente
-  radioDesliga();
+  radioDesliga();   // online tambem: solta o Wi-Fi da casa
+  trOnl = 0;
   trocaOpen = false;
   trocaEscolhe = false;
 }
@@ -218,6 +228,10 @@ void trocaLoop() {
     if (n <= 0) break;
     troca.recebe(buf, n, agora);
     duelo.recebe(buf, n, agora);   // cada um so aceita os seus (magia)
+  }
+  if (trOnl == 3 && trOnlAnf && radioOnline() == RO_ERRO_OCUPADA && trOnlTentou < 3) {
+    trOnlTentou++;
+    trOnlEntra(true);
   }
   troca.tick(agora);
   if (troca.podeDuelar()) duComeca();
@@ -291,6 +305,49 @@ static void trRecomeca() {
   memcpy(mac, troca.eu, 6);
   troca.estado = TE_PROCURA;   // cancelar() deixou CANCELADO
   troca.comeca(mac);
+}
+
+// ---- leva 88: a SALA ONLINE. O radio troca de caminho (troca_radio.h) e
+// o resto da tela segue igual: na sala, a amiga aparece na lista como uma
+// placa de perto, e dali sai troca OU batalha.
+
+static void trOnlEntra(bool anf) {
+  trOnlAnf = anf;
+  if (anf) radioCodigoNovo(trCod, (uint32_t)random(0x7FFFFFFF) ^ millis());
+  trCod[4] = 0;
+  if (!radioLigaOnline(trCod, anf)) {
+    // sem Wi-Fi guardado (o menu ja avisa); o radio de perto volta
+    trocaSemRadio = !radioLiga();
+    trOnl = 1;
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  trocaSemRadio = false;
+  trOnl = 3;
+  duPasso = 0;
+  trRecomeca();
+  trocaTravaAte = millis() + TR_TRAVA_MS;
+  sfxPlay(SFX_TAP);
+}
+
+// sai da sala: de volta ao radio de perto, procurando
+static void trOnlSai() {
+  radioDesliga();
+  trocaSemRadio = !radioLiga();
+  trOnl = 0;
+  trCodN = 0;
+  trCod[0] = 0;
+  duPasso = 0;
+  trRecomeca();
+  trocaTravaAte = millis() + TR_TRAVA_MS;
+  sfxPlay(SFX_TAP);
+}
+
+// a tela da sala (codigo + o que esta acontecendo) toma o lugar da lista
+// so enquanto procura: no meio de uma troca quem cuida da queda e o
+// protocolo (ele ja sabe esperar, retomar e cancelar)
+bool trOnlTelaSala() {
+  return trOnl == 3 && radioOnline() != RO_PAR && troca.estado == TE_PROCURA && !duPasso;
 }
 
 // ---- desenho
@@ -655,8 +712,142 @@ static void renderDuelo() {
   }
 }
 
+// ---- leva 88: as telas da sala online
+#define ON_BT_W 200
+#define ON_CRIAR_Y 150
+#define ON_ENTRAR_Y 214
+#define TK_D 46                       // tecla do codigo (8 x 4 = as 32 letras)
+#define TK_X0 (CX - 4 * TK_D + 2)
+#define TK_Y0 152
+#define TK_BT_Y (TK_Y0 + 4 * TK_D + 8)
+#define TK_BT_W 96
+#define ON_SALA_BT_W 160
+#define ON_BOTAO_Y 256                // o ONLINE na lista, acima do FECHAR
+
+// na sala o botao diz SAIR DA SALA: o de 128 nao cabe em tamanho 2
+static int trOnlBtW() { return trOnl == 3 ? ON_SALA_BT_W : 128; }
+
+static void renderOnMenu() {
+  trLinha(T(S_ON_ONLINE), 34, CARD_INK, 3);
+  if (!redeTemRede()) {
+    trLinha(T(S_ON_SEM_WIFI), 200, UI_BAR_WARN);
+    trBotao(CX - 64, TR_BT_Y, 128, T(S_TR_VOLTAR), true);
+    return;
+  }
+  trBotao(CX - ON_BT_W / 2, ON_CRIAR_Y, ON_BT_W, T(S_ON_CRIAR), true);
+  trBotao(CX - ON_BT_W / 2, ON_ENTRAR_Y, ON_BT_W, T(S_ON_ENTRAR), true);
+  trBotao(CX - 64, TR_BT_Y, 128, T(S_TR_VOLTAR), true);
+}
+
+static void renderOnTeclado() {
+  trLinha(T(S_ON_ONLINE), 34, CARD_INK, 3);
+  trLinha(T(S_ON_DIGITE), 72, CARD_SOFT);
+  for (uint8_t i = 0; i < 4; i++) {
+    int x = CX - 100 + i * 52;
+    gfx->drawRoundRect(x, 88, 44, 52, 8, i == trCodN ? UI_INK : CARD_SOFT);
+    if (i < trCodN) {
+      char c[2] = { trCod[i], 0 };
+      gfx->setTextColor(CARD_INK);
+      setSize(3);
+      setCur(x + (44 - textW(c, 3)) / 2, 88 + 14);
+      printT(c);
+    }
+  }
+  for (uint8_t k = 0; k < 32; k++) {
+    int x = TK_X0 + (k % 8) * TK_D, y = TK_Y0 + (k / 8) * TK_D;
+    gfx->fillRoundRect(x, y, TK_D - 4, TK_D - 4, 6, trCodN < 4 ? CARD_DIM : CARD_PAPER);
+    gfx->drawRoundRect(x, y, TK_D - 4, TK_D - 4, 6, CARD_SOFT);
+    char c[2] = { RADIO_CODIGO_ALFA[k], 0 };
+    gfx->setTextColor(trCodN < 4 ? CARD_INK : CARD_SOFT);
+    setSize(2);
+    setCur(x + (TK_D - 4 - textW(c, 2)) / 2, y + (TK_D - 4 - 16) / 2);
+    printT(c);
+  }
+  trBotao(CX - 150, TK_BT_Y, TK_BT_W, T(S_TR_VOLTAR), true);
+  trBotao(CX - 48, TK_BT_Y, TK_BT_W, T(S_ON_APAGAR), trCodN > 0);
+  trBotao(CX + 54, TK_BT_Y, TK_BT_W, T(S_ON_ENTRAR), trCodN == 4);
+}
+
+static void renderOnSala() {
+  trLinha(T(S_ON_ONLINE), 34, CARD_INK, 3);
+  trLinha(radioSala(), 104, CARD_INK, 5);
+  RadioOnline o = radioOnline();
+  StrId s = S_ON_SERVIDOR;
+  uint16_t cor = CARD_SOFT;
+  bool anda = false;
+  switch (o) {
+    case RO_WIFI: s = S_ON_WIFI; anda = true; break;
+    case RO_SERVIDOR: s = S_ON_SERVIDOR; anda = true; break;
+    case RO_ESPERA: s = S_ON_ESPERA; anda = true; break;
+    case RO_SAIU: s = S_ON_SAIU; cor = UI_BAR_WARN; break;
+    case RO_ERRO_WIFI: s = S_ON_ERRO_WIFI; cor = UI_BAR_BAD; break;
+    case RO_ERRO_SERVIDOR: s = S_ON_ERRO_SERVIDOR; cor = UI_BAR_BAD; break;
+    case RO_ERRO_OCUPADA: s = S_ON_OCUPADA; cor = UI_BAR_BAD; break;
+    case RO_ERRO_NAO_EXISTE: s = S_ON_NAO_EXISTE; cor = UI_BAR_BAD; break;
+    case RO_CAIU: s = S_ON_CAIU; cor = UI_BAR_BAD; break;
+    default: anda = true; break;
+  }
+  trLinha(T(s), 180, cor);
+  if (anda) {
+    char tmp[4];
+    int n = (int)((millis() / 400) % 4);
+    snprintf(tmp, sizeof tmp, "%.*s", n, "...");
+    trLinha(tmp, 210, CARD_INK, 3);
+  }
+  trBotao(CX - ON_SALA_BT_W / 2, TR_BT_Y + 24, ON_SALA_BT_W, T(S_ON_SAIR), true);
+}
+
+static void onMenuTap(int x, int y) {
+  if (trDentro(x, y, CX - 64, TR_BT_Y, 128)) {
+    trOnl = 0;
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (!redeTemRede()) return;
+  if (trDentro(x, y, CX - ON_BT_W / 2, ON_CRIAR_Y, ON_BT_W)) {
+    trOnlTentou = 0;
+    trOnlEntra(true);
+  } else if (trDentro(x, y, CX - ON_BT_W / 2, ON_ENTRAR_Y, ON_BT_W)) {
+    trOnl = 2;
+    trCodN = 0;
+    trocaTravaAte = millis() + TR_TRAVA_MS;
+    sfxPlay(SFX_TAP);
+  }
+}
+
+static void onTecladoTap(int x, int y) {
+  if (y >= TK_Y0 && y < TK_Y0 + 4 * TK_D && x >= TK_X0 && x < TK_X0 + 8 * TK_D) {
+    if (trCodN >= 4) { sfxPlay(SFX_DENY); return; }
+    uint8_t k = (uint8_t)(((y - TK_Y0) / TK_D) * 8 + (x - TK_X0) / TK_D);
+    trCod[trCodN++] = RADIO_CODIGO_ALFA[k];
+    trCod[trCodN] = 0;
+    sfxPlay(SFX_TAP);
+    return;
+  }
+  if (trDentro(x, y, CX - 150, TK_BT_Y, TK_BT_W)) {
+    trOnl = 1;
+    sfxPlay(SFX_TAP);
+  } else if (trDentro(x, y, CX - 48, TK_BT_Y, TK_BT_W)) {
+    if (trCodN) { trCod[--trCodN] = 0; sfxPlay(SFX_TAP); }
+  } else if (trDentro(x, y, CX + 54, TK_BT_Y, TK_BT_W)) {
+    if (trCodN == 4) trOnlEntra(false);
+    else sfxPlay(SFX_DENY);
+  }
+}
+
+static void onSalaTap(int x, int y) {
+  if (trDentro(x, y, CX - ON_SALA_BT_W / 2, TR_BT_Y + 24, ON_SALA_BT_W)) trOnlSai();
+}
+
 void renderTroca() {
   gfx->fillScreen(CARD_PAPER);
+  if (trOnl == 1 || trOnl == 2 || trOnlTelaSala()) {
+    if (trOnl == 1) renderOnMenu();
+    else if (trOnl == 2) renderOnTeclado();
+    else renderOnSala();
+    gfx->flush();
+    return;
+  }
   if (!trocaSemRadio && troca.estado == TE_DUELO) {
     renderDuelo();
     gfx->flush();
@@ -689,7 +880,12 @@ void renderTroca() {
   }
   switch (troca.estado) {
     case TE_PROCURA: {
-      trLinha(T(S_TR_PROCURA), 76, CARD_SOFT);
+      if (trOnl == 3) {
+        snprintf(tmp, sizeof tmp, T(S_ON_SALA), radioSala());
+        trLinha(tmp, 76, CARD_SOFT);
+      } else {
+        trLinha(T(S_TR_PROCURA), 76, CARD_SOFT);
+      }
       if (troca.nViz == 0) {
         // os pontinhos andam: e o sinal de que a tela nao travou
         int n = (int)((millis() / 400) % 4);
@@ -713,8 +909,12 @@ void renderTroca() {
         setCur(104, y + 26);
         printT(tmp);
       }
+      // leva 88: ONLINE (ou SAIR DA SALA) no lugar da 4a placa: com quatro
+      // por perto nao se precisa de internet
+      if (troca.nViz <= 3)
+        trBotao(CX - trOnlBtW() / 2, ON_BOTAO_Y, trOnlBtW(), T(trOnl == 3 ? S_ON_SAIR : S_ON_ONLINE), true);
       if (!trocaAlguem())
-        trLinha(T(S_TR_NINGUEM), 296, UI_BAR_WARN);
+        trLinha(T(S_TR_NINGUEM), 306, UI_BAR_WARN);
       trBotao(CX - 64, TR_BT_Y + 24, 128, T(S_TR_FECHAR), true);
       break;
     }
@@ -1003,6 +1203,9 @@ void trocaTap(int x, int y) {
   // a tela acabou de mudar: este toque era do dedo de antes
   if ((int32_t)(millis() - trocaTravaAte) < 0) return;
   if (trocaEvoRodando()) return;
+  if (trOnl == 1) { onMenuTap(x, y); return; }
+  if (trOnl == 2) { onTecladoTap(x, y); return; }
+  if (trOnlTelaSala()) { onSalaTap(x, y); return; }
   if (!trocaSemRadio && troca.estado == TE_DUELO) {
     dueloTap(x, y);
     return;
@@ -1033,6 +1236,16 @@ void trocaTap(int x, int y) {
           sfxPlay(SFX_TAP);
           return;
         }
+      }
+      if (troca.nViz <= 3 && trDentro(x, y, CX - trOnlBtW() / 2, ON_BOTAO_Y, trOnlBtW())) {
+        if (trOnl == 3) {
+          trOnlSai();
+        } else {
+          trOnl = 1;
+          trocaTravaAte = millis() + TR_TRAVA_MS;
+          sfxPlay(SFX_TAP);
+        }
+        return;
       }
       if (trDentro(x, y, CX - 64, TR_BT_Y + 24, 128)) trocaFecha();
       break;

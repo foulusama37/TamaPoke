@@ -347,6 +347,36 @@ void redeTick(uint32_t agora) {
   }
 }
 
+// ---- leva 88: o Wi-Fi da casa para a sala online
+static uint32_t staDesde = 0;
+static bool staSemRede = false;
+
+bool redeLigaSta() {
+  if (!ssid[0]) return false;
+  redeCancela();
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(false);
+  WiFi.begin(ssid, senha[0] ? senha : nullptr);
+  staDesde = millis();
+  staSemRede = false;
+  return true;
+}
+
+int8_t redeStaEstado() {
+  wl_status_t st = WiFi.status();
+  if (st == WL_CONNECTED) return 1;
+  if (st == WL_NO_SSID_AVAIL) staSemRede = true;
+  if (st == WL_CONNECT_FAILED) return -1;
+  if (millis() - staDesde > 15000) return staSemRede ? -2 : -1;
+  return 0;
+}
+
+void redeDesligaSta() {
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+}
+
 void redeFantasma(uint32_t, RedeEstado) {}
 void redeFantasmaEstado(RedeEstado) {}
 
@@ -360,6 +390,21 @@ static uint32_t fUtc = 0;
 static RedeEstado fRes = REDE_OK;
 static uint32_t fDesde = 0, fAgora = 0;
 static bool fComecou = false;
+
+// leva 88: no PC o Wi-Fi da sala "conecta" na hora (o resultado da rede
+// fantasma vale aqui tambem: REDE_ERRO_SENHA/REDE_ERRO_REDE fazem falhar)
+static bool fSta = false;
+bool redeLigaSta() {
+  if (!ssid[0]) return false;
+  redeCancela();
+  fSta = true;
+  return true;
+}
+int8_t redeStaEstado() {
+  if (!fSta) return 0;
+  return fRes == REDE_ERRO_SENHA ? -1 : fRes == REDE_ERRO_REDE ? -2 : 1;
+}
+void redeDesligaSta() { fSta = false; }
 
 void redeFantasma(uint32_t utc, RedeEstado r) {
   fUtc = utc;
