@@ -47,7 +47,7 @@ behind a decision dialog), bred-Pokédex with gallery, battle stats (genes +
 training), retention hooks (streak / bond / medals / name), biome + real-time
 backgrounds, ball minigame, training bag, animated bath, RTC with offline
 progression, battery (AXP2101) and PWR button, anti-burn-in dimming,
-**sound (ES8311)**, **8 UI languages (English default)**, **starter choice on
+**sound (ES8311)**, **9 UI languages (English default)**, **starter choice on
 first run**, and a one-click **web installer**.
 
 Pending: wild encounters / battle (designed, not implemented), 3D case, soak
@@ -360,10 +360,10 @@ The egg rolls rarity over the ~79 base forms (47 common / 27 rare / 5 legendary)
 a farewell and punished by a runaway. Legendaries only with 25+ registered.
 **Shiny** 1/48 (better with streak/bond/farewell).
 
-**Languages:** the UI ships in 8 languages — English (default), Spanish, French,
-German, Italian, Portuguese, Japanese and Korean — switchable from the settings
+**Languages:** the UI ships in 9 languages — English (default), Spanish, French,
+German, Italian, Portuguese, Japanese, Korean and Russian — switchable from the settings
 screen (swipe down).
-**Pokémon names are localized too**: French, German, Japanese and Korean show
+**Pokémon names are localized too**: French, German, Japanese, Korean and Russian show
 the official names (Bulbizarre, Bisasam, フシギダネ, 이상해씨...). Spanish, Italian
 and Portuguese use the English ones, which is what those regions officially use
 for gen 1. Nidoran♀/♂ read ニドランF/M in Japanese and 니드런 암/수 in Korean: no

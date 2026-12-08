@@ -487,7 +487,7 @@ Nenhum desses acontece sozinho: o jogo sempre pergunta, e você assiste.
 ## 13. Ajustes e energia
 
 Deslize para **baixo** na tela inicial. Ali ficam a hora e os minutos, o volume
-(0 a 3), a **língua** (ES, EN, FR, DE, IT, PT, JA, KO) e **APAGAR TUDO** (pede
+(0 a 3), a **língua** (ES, EN, FR, DE, IT, PT, JA, KO, RU) e **APAGAR TUDO** (pede
 duas confirmações). Toque **OK** para aplicar, ou deslize para cancelar.
 
 No topo fica o botão **MANUAL**: ele mostra um QR code. Aponte a câmera do
