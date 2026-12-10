@@ -2,13 +2,14 @@
 
 > 🇧🇷 **A Precious Edition é uma versão expandida do TamaPoke** de [socquique](https://github.com/socquique/TamaPoke),
 > com batalhas, aventura, ginásios por região, troca e batalha entre placas,
-> 8 línguas e muito mais.
+> 9 línguas e muito mais.
 > 🇺🇸 **Precious Edition is an expanded edition of [socquique's TamaPoke](https://github.com/socquique/TamaPoke)**
 > with battles, adventures, regional gyms, board-to-board trading and battles,
-> 8 languages and more.
+> 9 languages and more.
 >
 > - 🔌 **Hardware:** Waveshare ESP32-S3-Touch-AMOLED-1.75 + microSD (2 GB+) + optional LiPo battery / bateria opcional ([details / detalhes](docs/manual/README.md#what-you-need))
 > - 📦 **Download / Baixar:** [latest Release](https://github.com/foulusama37/TamaPoke/releases/latest) (firmware + SD card pack, sprites included)
+> - ⚠️ **First install needs BOTH:** the firmware **and** `TamaPoke-sdcard-vX.YY.zip` extracted to the root of a **FAT32** microSD. Without the card the game runs, but with basic graphics. / **A primeira instalação precisa dos DOIS:** o firmware **e** o zip do cartão, extraído na raiz de um microSD em **FAT32**. Sem o cartão o jogo liga, mas com gráficos básicos.
 > - 📖 **Manual:** [Português](docs/manual/LEIAME.md) · [English](docs/manual/README.md)
 > - 🐞 **Bugs:** [GitHub issues](https://github.com/foulusama37/TamaPoke/issues) · Discord **Foulu Games**: <https://discord.gg/ueU3a4pSXz>
 >

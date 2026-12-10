@@ -64,9 +64,11 @@ with zipfile.ZipFile(saida, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         z.write(origem[arc], arc)
     z.writestr("LEIA-ME.txt",
                "TamaPoke v%s - cartao SD\n\n"
+               "O cartao precisa estar em FAT32 (a placa nao le exFAT).\n"
                "Extraia TUDO na RAIZ do cartao microSD (as pastas mons, snd, av...\n"
                "ficam direto no cartao, nao dentro de outra pasta).\n"
                "O seu save NAO esta aqui e nao e tocado.\n\n"
+               "The card must be FAT32 (the board cannot read exFAT).\n"
                "Extract EVERYTHING to the ROOT of the microSD card. Your save is not\n"
                "in this package and is left untouched.\n" % ver)
 

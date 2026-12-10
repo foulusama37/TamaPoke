@@ -127,6 +127,11 @@ def main():
         print("    ... e mais %d" % (len(mudou) - 20))
     print("subir na release:", "ota.txt", fw_asset, *["sd-%03d.bin" % i for i in range(len(mudou))])
     print("pasta:", saida)
+    # A release Latest tem de servir a quem instala pela PRIMEIRA vez: sem o zip
+    # o jogo liga com graficos basicos (faltou da v1.52 a v1.56).
+    for nome in ("TamaPoke-sdcard-v%s.zip" % ver, "TamaPoke-v%s-instalacao-completa.bin" % ver):
+        ha = os.path.exists(os.path.join(RAIZ, "dist", nome))
+        print("subir TAMBEM, sempre:", nome, "" if ha else "<-- FALTA em dist/ (pack_sdcard_zip.py / merged.bin)")
 
 
 if __name__ == "__main__":

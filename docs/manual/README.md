@@ -47,7 +47,7 @@ the board.
   1100 mAh, size **102540**, with an **MX1.25** plug (1.25 mm micro-JST). It
   charges through the board's USB. **Check the plug polarity** (red wire to +)
   before connecting: a reversed plug can damage the board.
-- **microSD card** of 2 GB or more.
+- **microSD card** of 2 GB or more, formatted as **FAT32** (the board cannot read exFAT).
 - **Pokéball case (optional):** 3D printed, by socquique: [MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi).
 
 ### Flashing
@@ -55,11 +55,18 @@ the board.
 Everything comes from the repository's **[Releases](https://github.com/foulusama37/TamaPoke/releases)** page: each version
 has the files ready. You need a microSD card of 2 GB or more: the game takes 1.4 GB.
 
-**1. The SD card.** Download `TamaPoke-sdcard-vX.YY.zip` and extract **everything
+> ⚠️ **A first install has two parts: the SD card (step 1) and the firmware (step 2).**
+> With the firmware alone the game runs, but with basic graphics: plain backgrounds,
+> simple sprites and none of the card's sounds and animations.
+
+**1. The SD card.** The card must be **FAT32**. Cards of 64 GB or more usually come as
+exFAT, which the board cannot read: reformat first (this erases the card).
+Download `TamaPoke-sdcard-vX.YY.zip` and extract **everything
 to the root** of the card: the `mons`, `snd`, `av`... folders sit directly on the
 card, not inside another folder. These are the sprites, sounds, backgrounds and
 animations, already in the screen's format. The package does **not** include
 the save: you can extract it over a card in use to update, and your game stays.
+Insert the card with the board off.
 
 **2. The firmware.** Plug the board into the PC over USB and open Espressif's
 flasher in Chrome or Edge: <https://espressif.github.io/esptool-js/>. Click

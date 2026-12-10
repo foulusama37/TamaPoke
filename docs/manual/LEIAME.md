@@ -47,7 +47,7 @@ placa.
   uns 1100 mAh, tamanho **102540**, com plugue **MX1.25** (micro-JST de 1,25 mm).
   Ela carrega pelo USB da placa. **Confira a polaridade do plugue** (fio
   vermelho no +) antes de ligar: plugue invertido pode danificar a placa.
-- **Cartão microSD** de 2 GB ou mais.
+- **Cartão microSD** de 2 GB ou mais, formatado em **FAT32** (a placa não lê exFAT).
 - **Carcaça de Pokébola (opcional):** impressa em 3D, do socquique:
   [MakerWorld](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi).
 
@@ -56,11 +56,17 @@ placa.
 Tudo sai da página **[Releases](https://github.com/foulusama37/TamaPoke/releases)** do repositório: cada versão tem os
 arquivos prontos. Você precisa de um cartão microSD de 2 GB ou mais: o jogo ocupa 1,4 GB.
 
-**1. O cartão SD.** Baixe `TamaPoke-sdcard-vX.YY.zip` e extraia **tudo na raiz**
+> ⚠️ **Na primeira instalação são duas partes: o cartão SD (passo 1) e o firmware
+> (passo 2).** Só com o firmware o jogo liga, mas com gráficos básicos: cenário liso,
+> sprites simples e sem os sons e animações do cartão.
+
+**1. O cartão SD.** O cartão precisa estar em **FAT32**. Os de 64 GB ou mais costumam
+vir em exFAT, que a placa não lê: reformate antes (isso apaga o que estiver nele).
+Baixe `TamaPoke-sdcard-vX.YY.zip` e extraia **tudo na raiz**
 do cartão: as pastas `mons`, `snd`, `av`... ficam direto no cartão, não dentro de
 outra pasta. São os sprites, sons, cenários e animações, já no formato da tela.
 O pacote **não** traz o save: pode extrair por cima de um cartão em uso, para
-atualizar, que o seu jogo continua.
+atualizar, que o seu jogo continua. Coloque o cartão com a placa desligada.
 
 **2. O firmware.** Ligue a placa no PC pelo USB e abra o gravador da Espressif no
 Chrome ou Edge: <https://espressif.github.io/esptool-js/>. Clique em *Connect*,
