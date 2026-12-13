@@ -491,6 +491,8 @@ None of these happens on its own: the game always asks, and you watch.
 Swipe **down** on the home screen. There you set the hour and minutes, the volume
 (0 to 3), the **language** (ES, EN, FR, DE, IT, PT, JA, KO, RU) and **ERASE ALL**
 (which asks twice). Tap **OK** to apply, or swipe to cancel.
+The **sun** to the right of OK switches the screen **brightness** (normal, high,
+low) right away, and your choice is saved.
 
 At the top is the **MANUAL** button: it shows a QR code. Point your phone camera
 at it to open this manual (the Portuguese LEIAME when the game is in Portuguese,

@@ -49,7 +49,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.56"
+#define FW_VERSION "1.57"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -624,6 +624,8 @@ uint32_t lastRender = 0;
 // proteccion del AMOLED: atenuado por inactividad
 uint32_t lastInteract = 0;
 uint8_t dimStage = 0;        // 0 despierto, 1 atenuado (90s), 2 casi apagado (5min)
+#define BRILHO_NIVEIS 3
+uint8_t gBrilho = 1;         // leva 90: 0 baixo, 1 normal (o de sempre), 2 alto; NVS "bri"
 bool swallowGesture = false; // el toque que despierta no acciona nada
 uint32_t holdStart = 0;     // pulsacion larga sobre el bicho
 uint32_t confirmUntil = 0;  // dialogo "soltar?" activo hasta este millis
@@ -738,6 +740,8 @@ void setup() {
     Preferences g;
     g.begin("tamapoke", true);
     gestosOn = g.getBool("gest", false);
+    gBrilho = g.getUChar("bri", 1);
+    if (gBrilho >= BRILHO_NIVEIS) gBrilho = 1;
     g.end();
     Serial.printf("gestos del acelerometro: %s\n", gestosOn ? "ON" : "OFF");
   }
@@ -1129,8 +1133,13 @@ void updateBrightness(uint32_t now) {
   // rapidos.
   uint32_t idle = (now > lastInteract) ? (now - lastInteract) : 0;
   dimStage = (idle > 300000) ? 2 : (idle > 90000) ? 1 : 0;
-  uint8_t target = pet.sleeping ? 25 : (usbPresent() ? 180 : 145);
-  if (dimStage == 1) target = pet.sleeping ? 10 : 60;
+  // leva 90: o brilho de base escolhido nos ajustes (o sol a direita do OK).
+  // O nivel 1 e o de sempre; o escurecer por inatividade nao muda.
+  static const uint8_t BASE_BAT[BRILHO_NIVEIS] = { 70, 145, 230 };
+  static const uint8_t BASE_USB[BRILHO_NIVEIS] = { 90, 180, 255 };
+  uint8_t nb = gBrilho < BRILHO_NIVEIS ? gBrilho : 1;
+  uint8_t target = pet.sleeping ? 25 : (usbPresent() ? BASE_USB[nb] : BASE_BAT[nb]);
+  if (dimStage == 1) target = pet.sleeping ? 10 : (target < 60 ? target : 60);
   else if (dimStage == 2) target = 8;
   if (screenOff) target = 0;
   static uint8_t current = 255;
@@ -4447,8 +4456,12 @@ void drawClockBtn(int x, int y, const char *l) {
 #define WIFI_BTN_Y 340
 #define WIFI_BTN_W 54
 #define WIFI_BTN_H 48
+// leva 90: o OK encolheu pela direita e ficou no centro; o sol do brilho e
+// o espelho do Wi-Fi do outro lado (99..153 | 161..305 | 313..367)
 #define CLOCK_OK_X 161
-#define CLOCK_OK_W 172
+#define CLOCK_OK_W 144
+#define BRILHO_BTN_X 313
+#define BRILHO_BTN_W 54
 // borrar la partida: en el hueco que queda entre sonido (34..130) e idioma
 #define RESET_PILL_X 152
 #define RESET_PILL_W 162
@@ -4581,6 +4594,7 @@ void renderClock() {
   setCur(CLOCK_OK_X + CLOCK_OK_W / 2 - 18, 352);
   printT("OK");
   drawWifiBtn();   // leva 85: a esquerda do OK (rede_ui.ino)
+  drawBrilhoBtn(); // leva 90: a direita do OK
 
   gfx->setTextColor(CARD_SOFT);
   setSize(2);
@@ -4703,6 +4717,45 @@ void clockTap(int16_t x, int16_t y) {
     redeAbre();
     return;
   }
+  if (y >= WIFI_BTN_Y && y <= WIFI_BTN_Y + WIFI_BTN_H && x > CLOCK_OK_X + CLOCK_OK_W &&
+      x <= BRILHO_BTN_X + BRILHO_BTN_W + 12) {
+    brilhoAvanca();
+    return;
+  }
+}
+
+// leva 90: o brilho. Muda na hora (o dedo ve o efeito) e fica guardado.
+void brilhoAvanca() {
+  gBrilho = (uint8_t)((gBrilho + 1) % BRILHO_NIVEIS);
+  Preferences g;
+  g.begin("tamapoke", false);
+  g.putUChar("bri", gBrilho);
+  g.end();
+  lastInteract = millis();
+  updateBrightness(millis());
+  sfxPlay(SFX_TAP);
+}
+
+// Um sol: o miolo e os raios crescem com o nivel, e tres pontinhos embaixo
+// dizem qual e (como as barrinhas do volume: nada para traduzir).
+void drawBrilhoBtn() {
+  const int x = BRILHO_BTN_X, y = WIFI_BTN_Y, w = BRILHO_BTN_W, h = WIFI_BTN_H;
+  gfx->fillRoundRect(x, y, w, h, 14, CARD_PAPER);
+  gfx->drawRoundRect(x, y, w, h, 14, CARD_INK);
+  const uint16_t sol = C565(0xf2, 0xa9, 0x1c);
+  const int cx = x + w / 2, cy = y + 19;
+  const int r = 5 + gBrilho, raio = 11 + 2 * gBrilho;
+  static const int8_t DIR[8][2] = { {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1} };
+  for (int i = 0; i < 8; i++) {
+    int dx = DIR[i][0], dy = DIR[i][1];
+    int ini = (dx && dy) ? (r + 3) * 7 / 10 : r + 3;
+    int fim = (dx && dy) ? raio * 7 / 10 : raio;
+    for (int t = ini; t <= fim; t++) gfx->fillRect(cx + dx * t - 1, cy + dy * t - 1, 3, 3, sol);
+  }
+  gfx->fillCircle(cx, cy, r, sol);
+  gfx->drawCircle(cx, cy, r, CARD_INK);
+  for (int i = 0; i < BRILHO_NIVEIS; i++)
+    gfx->fillCircle(cx - 10 + i * 10, y + h - 7, 3, i <= gBrilho ? CARD_INK : CARD_DIM);
 }
 
 // El aviso de que hay alguien en la hierba. Es un "!" que bota, a la

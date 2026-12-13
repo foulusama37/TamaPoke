@@ -102,6 +102,7 @@ extern int16_t galleryDetail;
 extern uint32_t lastInteract;
 extern uint8_t dimStage;
 extern bool screenOff;
+extern uint8_t gBrilho;
 void updateBrightness(uint32_t now);
 
 // Del shim: el tactil y la "SD".
@@ -5104,6 +5105,7 @@ static void todoCerradoT() {
   cardOpen = false; kbOpen = false; galleryOpen = false; galleryDetail = 0;
   galleryVer = 0; mapOpen = false; rematchOpen = false; clockOpen = false;
   manualQrOpen = false;
+  gBrilho = 1;                          // leva 90: o brilho volta ao de sempre
   redeTela = 0; redeLimpaSenha(); senhaCamada = 0;
   redeEsquece();                        // tambem para o que estiver no ar
   redeReaprendeFuso();
@@ -11855,3 +11857,40 @@ TEST(online88, fotos_para_aprovar) {
   setLang(antes);
   applyLangFont();
 }
+
+// leva 90 (pedido no Discord): o sol a direita do OK escolhe o brilho.
+// Mede o brilho que CHEGA AO PAINEL, nao a variavel.
+TEST(interfaz, o_sol_dos_ajustes_muda_o_brilho_do_painel) {
+  preparaElMundoT();
+  screenOff = false;
+  pet.sleeping = false;
+  openClock();
+  avanza(100);
+  CHECK_MSG(clockOpen && gBrilho == 1, "premissa: ajustes abertos no brilho de sempre");
+  int normal = panel->brightness();
+  onTap(340, 364);                               // o sol
+  avanza(100);
+  int alto = panel->brightness();
+  CHECK_MSG(clockOpen, "tocar o sol fechou os ajustes");
+  CHECK_MSG(alto > normal, "o sol nao clareou: " + std::to_string(normal) + " -> " +
+                               std::to_string(alto));
+  onTap(340, 364);
+  avanza(100);
+  int baixo = panel->brightness();
+  CHECK_MSG(baixo < normal, "o segundo toque nao escureceu: " + std::to_string(baixo));
+  CHECK_MSG(baixo >= 60, "o mais baixo ficou escuro demais para ler: " + std::to_string(baixo));
+  {
+    Preferences p;
+    p.begin("tamapoke", true);
+    CHECK_EQ((int)p.getUChar("bri", 9), 0);       // guardado: volta assim depois de desligar
+    p.end();
+  }
+  onTap(340, 364);
+  avanza(100);
+  CHECK_EQ(panel->brightness(), normal);         // tres toques: o de sempre de novo
+  onTap(300, 364);                               // o OK continua onde o dedo espera
+  avanza(100);
+  CHECK_MSG(!clockOpen, "o OK (lado direito) deixou de fechar os ajustes");
+  todoCerradoT();
+}
+
