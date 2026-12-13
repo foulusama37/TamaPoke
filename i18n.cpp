@@ -436,6 +436,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Se cort\242 la conexi\242n",
     "Sala %s",
     "BORRAR",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "Tu versi\242n: v%s",
+    "Buscar versi\242n nueva",
   },
   // ---------------- EN ----------------
   {
@@ -865,6 +868,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "The connection dropped",
     "Room %s",
     "DELETE",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "Your version: v%s",
+    "Check for updates",
   },
   // ---------------- FR ----------------
   {
@@ -1294,6 +1300,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "La connexion a \202t\202 coup\202e",
     "Salle %s",
     "EFFACER",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "Ta version : v%s",
+    "Nouvelle version ?",
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1728,6 +1737,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Die Verbindung ist abgebrochen",
     "Raum %s",
     "L\231SCHEN",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "Deine Version: v%s",
+    "Nach Updates suchen",
   },
   // ---------------- IT ----------------
   {
@@ -2157,6 +2169,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "La connessione \212 caduta",
     "Stanza %s",
     "CANCELLA",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "La tua versione: v%s",
+    "Cerca aggiornamenti",
   },
   // ---------------- PT ----------------
   {
@@ -2583,6 +2598,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "A conex\260o caiu",
     "Sala %s",
     "APAGAR",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "Sua vers\260o: v%s",
+    "Procurar vers\260o nova",
   },
   // ---------------- JA ----------------
   {
@@ -3035,6 +3053,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "せつぞくが きれました",
     "へや %s",
     "けす",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "いまの バージョン: v%s",
+    "アップデートを さがす",
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3469,6 +3490,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "연결이 끊겼어요",
     "방 %s",
     "지우기",
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "현재 버전: v%s",
+    "업데이트 확인",
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -3991,6 +4015,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "\221\242\357\247\354 \256\241\256\340\242\240\253\240\341\354",  // S_ON_CAIU
     "\212\256\254\255\240\342\240 %s",  // S_ON_SALA
     "\221\222\205\220\205\222\234",  // S_ON_APAGAR
+    // leva 91: a faixa de versao da tela de Wi-Fi
+    "\202\240\350\240 \242\245\340\341\250\357: v%s",  // S_ATU_SUA
+    "\217\340\256\242\245\340\250\342\354 \256\241\255\256\242\253\245\255\250\357",  // S_ATU_PROCURAR
   },
 };
 

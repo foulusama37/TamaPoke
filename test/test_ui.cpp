@@ -5439,6 +5439,10 @@ static std::vector<PantallaT> pantallasT() {
                   redeTela = 4; atuTentou = false;
                 }, nullptr });
   v.push_back({ "casa", false, []() {}, nullptr });
+  // leva 91: o selo de versao nova na tela inicial
+  v.push_back({ "casa_versao_nova", false, []() {
+                  releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
+                }, nullptr });
   return v;
 }
 
@@ -11143,7 +11147,7 @@ TEST(rede85, o_botao_dos_ajustes_acerta_a_hora_pela_rede) {
   avanza(100);
   CHECK_MSG(redeTela == 1, "o botao do Wi-Fi nao abriu a tela de Wi-Fi");
   volcaPantalla("wifi85_inicio");
-  onTap(140, 325);   // Acertar hora
+  onTap(140, 287);   // Acertar hora
   avanza(2500);
   CHECK_MSG(redeFusoConhecido() && redeFuso() == -180,
             "o fuso nao foi aprendido: " + std::to_string(redeFuso()));
@@ -11155,7 +11159,7 @@ TEST(rede85, o_botao_dos_ajustes_acerta_a_hora_pela_rede) {
   CHECK_EQ(clockH, 12);
   CHECK_EQ(clockM, 0);
   volcaPantalla("wifi85_acertada");
-  onTap(233, 382);   // OK do Wi-Fi: volta aos ajustes
+  onTap(233, 414);   // OK do Wi-Fi: volta aos ajustes
   avanza(100);
   CHECK_MSG(clockOpen && redeTela == 0, "o OK do Wi-Fi tem de voltar aos ajustes");
   onTap(300, 364);   // OK dos ajustes (a parte da direita, que nao mudou)
@@ -11186,7 +11190,7 @@ TEST(rede85, a_lista_e_o_teclado_guardam_a_senha_com_simbolos) {
   avanza(100);
   onTap(126, 364);
   avanza(100);
-  onTap(233, 269);   // Procurar redes
+  onTap(233, 239);   // Procurar redes
   CHECK_MSG(redeTela == 2, "Procurar redes nao abriu a lista");
   avanza(2000);
   CHECK_EQ(redeAchadas(), 4);
@@ -11219,7 +11223,7 @@ TEST(rede85, a_lista_e_o_teclado_guardam_a_senha_com_simbolos) {
   CHECK_STREQ(b, esperada);
   CHECK_EQ((int)senhaLen, 0);   // o buffer da tela nao guarda a senha
   // a rede aberta nao pede senha nenhuma
-  onTap(233, 269);
+  onTap(233, 239);
   avanza(2000);
   onTap(233, 98 + 2 * 48);   // "Cafe livre"
   avanza(100);
@@ -11326,18 +11330,18 @@ TEST(atu86ui, o_acerto_acha_a_versao_e_a_tela_instala) {
   onTap(126, 364);   // o leque
   avanza(100);
   CHECK_MSG(!atuDisponivel(), "premissa: ainda nao se sabe da versao nova");
-  onTap(140, 325);   // Acertar hora: e, ja conectado, pergunta a versao
+  onTap(140, 287);   // Acertar hora: e, ja conectado, pergunta a versao
   avanza(2500);
   CHECK_MSG(atuDisponivel(), "o acerto da hora tem de perguntar se ha versao nova");
   CHECK_STREQ(atuVersaoNova(), versaoSeguinteT().c_str());
   CHECK_MSG(redeEstado() == REDE_OK, "acabou a pergunta: o Wi-Fi desliga");
   volcaPantalla("atu86_aviso");
-  onTap(233, 382);   // OK do Wi-Fi: os ajustes, com a bolinha no leque
+  onTap(233, 414);   // OK do Wi-Fi: os ajustes, com a bolinha no leque
   avanza(100);
   volcaPantalla("atu86_ajustes");
   onTap(126, 364);
   avanza(100);
-  onTap(233, 147);   // "Nova versao: v1.53"
+  onTap(233, 363);   // "Nova versao: v1.53"
   avanza(100);
   CHECK_MSG(redeTela == 4, "o botao de versao nova abre a tela da atualizacao");
   volcaPantalla("atu86_tela");
@@ -11382,7 +11386,7 @@ TEST(atu86ui, um_erro_diz_que_nada_mudou_e_deixa_tentar_de_novo) {
   avanza(100);
   onTap(126, 364);
   avanza(100);
-  onTap(233, 147);
+  onTap(233, 363);
   avanza(100);
   CHECK(redeTela == 4);
   onTap(233, 323);   // Instalar
@@ -11396,7 +11400,7 @@ TEST(atu86ui, um_erro_diz_que_nada_mudou_e_deixa_tentar_de_novo) {
   avanza(3000);
   CHECK_MSG(atuInstalada(), "a segunda tentativa instala");
   // e o "<" so funciona quando nao esta fazendo nada: aqui ja instalou
-  onTap(233, 382);
+  onTap(233, 414);
   avanza(100);
   CHECK_MSG(redeTela == 4, "instalada: o < nao sai");
   todoCerradoT();
@@ -11416,7 +11420,7 @@ TEST(atu86ui, cancelar_no_meio_nao_instala) {
   avanza(100);
   onTap(126, 364);
   avanza(100);
-  onTap(233, 147);
+  onTap(233, 363);
   avanza(100);
   onTap(233, 323);   // Instalar
   avanza(300);       // ainda conectando
@@ -11425,7 +11429,7 @@ TEST(atu86ui, cancelar_no_meio_nao_instala) {
   avanza(3000);
   CHECK_MSG(!atuInstalada() && !atuFantasmaFwTrocou(), "cancelado nao instala");
   CHECK_MSG(redeEstado() == REDE_PARADA, "cancelado desliga o Wi-Fi");
-  onTap(233, 382);   // agora o < sai
+  onTap(233, 414);   // agora o < sai
   avanza(100);
   CHECK_MSG(redeTela == 1, "parado: o < volta a tela do Wi-Fi");
   todoCerradoT();
@@ -11565,7 +11569,7 @@ TEST(manual, as_fotos_da_atualizacao) {
   avanza(100);
   onTap(126, 364);   // o leque
   avanza(100);
-  onTap(233, 147);   // "Nova versao"
+  onTap(233, 363);   // "Nova versao" (leva 91: a faixa de baixo)
   avanza(100);
   CHECK_MSG(redeTela == 4, "premissa: a tela da atualizacao");
   fotoMan("atualizacao");
@@ -11894,3 +11898,86 @@ TEST(interfaz, o_sol_dos_ajustes_muda_o_brilho_do_painel) {
   todoCerradoT();
 }
 
+// ------------------------------------------------- leva 91: achar a atualizacao
+// O dono: "da uma sensacao que e so pra ajustar a hora e ele fala que tem
+// update". Agora (1) a tela inicial mostra um selo quando ha versao nova, e um
+// toque nele cai direto na tela de instalar; (2) a tela de Wi-Fi tem uma faixa
+// fixa embaixo: sem versao nova ela procura, com versao nova ela abre.
+bool atuSeloVisivel();   // rede_ui.ino
+
+TEST(interfaz, o_selo_da_casa_abre_a_atualizacao) {
+  preparaElMundoT();
+  redeGuarda("CasaDoAsh", "pikachu1");
+  pet.wildClear();   // a marca do selvagem mora no mesmo canto (ver abaixo)
+  // durante a evolucao o selo nao se pinta (o telao cobre a casa): espera
+  // a que outro teste tenha deixado a meio, como o de 8473
+  for (int i = 0; i < 400 && pet.evolving(); i++) avanza(50);
+  CHECK_MSG(!pet.evolving(), "premissa: ficou uma evolucao a meio");
+  // sem versao nova: o toque no canto do selo NAO abre os ajustes
+  avanza(100);
+  onTap(388, 155);
+  avanza(100);
+  CHECK_MSG(!clockOpen, "sem versao nova o canto do selo abriu os ajustes");
+  releaseFantasmaT(true);
+  atuTrabalhoComeca(ATU_T_CHECA);
+  atuTrabalhoAcabou(nullptr);
+  CHECK_MSG(atuDisponivel(), "premissa: ha versao nova");
+  // dormindo o selo nao aparece (o Zz mora ali) e o toque nao abre nada
+  pet.sleeping = true;
+  avanza(100);
+  onTap(388, 155);
+  avanza(100);
+  CHECK_MSG(!clockOpen, "dormindo o selo abriu os ajustes");
+  pet.sleeping = false;
+  // com um selvagem esperando o canto e dele: o selo some e o toque vai ao combate
+  pet.wildDex = 16;
+  pet.wildTtl = 60;
+  CHECK_MSG(pet.wildWaiting(), "premissa: um selvagem esperando");
+  CHECK_MSG(!atuSeloVisivel(), "o selo se pintou em cima da marca do selvagem");
+  pet.wildClear();
+  avanza(100);
+  onTap(388, 155);
+  avanza(100);
+  {
+    char m[200];
+    snprintf(m, sizeof(m), "o selo nao abriu a instalacao: visivel=%d clock=%d tela=%d ovo=%d evo=%d dorme=%d selv=%d card=%d choice=%d feed=%d",
+             atuSeloVisivel(), clockOpen, redeTela, pet.isEgg(), pet.evolving(), pet.sleeping,
+             pet.wildWaiting(), cardOpen, choiceKind, feedMenuUntil != 0);
+    CHECK_MSG(clockOpen && redeTela == 4, m);
+  }
+  // o < da tela de instalar volta para o Wi-Fi, e o OK sai
+  onTap(233, 414);
+  avanza(100);
+  CHECK_MSG(clockOpen && redeTela == 1, "o < da atualizacao nao voltou ao Wi-Fi");
+  onTap(233, 414);
+  avanza(100);
+  CHECK_MSG(redeTela == 0, "o OK do Wi-Fi nao voltou aos ajustes");
+  redeEsquece();
+  todoCerradoT();
+}
+
+TEST(interfaz, a_faixa_da_versao_procura_e_abre) {
+  preparaElMundoT();
+  redeGuarda("CasaDoAsh", "pikachu1");
+  openClock();
+  avanza(100);
+  onTap(126, 364);   // o leque
+  avanza(100);
+  CHECK_MSG(redeTela == 1, "premissa: a tela do Wi-Fi");
+  CHECK_MSG(!redeOcupada() && !atuDisponivel(), "premissa: parada e sem versao nova");
+  onTap(233, 363);   // "Procurar versao nova"
+  avanza(50);
+  CHECK_MSG(redeOcupada(), "Procurar versao nova nao ligou o Wi-Fi");
+  CHECK_MSG(redeTela == 1, "Procurar versao nova saiu da tela");
+  redeCancela();
+  avanza(100);
+  releaseFantasmaT(true);
+  atuTrabalhoComeca(ATU_T_CHECA);
+  atuTrabalhoAcabou(nullptr);
+  CHECK_MSG(atuDisponivel(), "premissa: ha versao nova");
+  onTap(233, 363);   // agora e "Nova versao: v..."
+  avanza(100);
+  CHECK_MSG(redeTela == 4, "a faixa com versao nova nao abriu a tela de instalar");
+  redeEsquece();
+  todoCerradoT();
+}

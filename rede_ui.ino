@@ -128,25 +128,33 @@ void redeBotao(int x, int y, int w, int h, uint16_t fundo, uint16_t tinta, const
 
 // Passo 1: a rede, o estado, o fuso e os botoes.
 #define RD_SSID_Y 84
-#define RD_FUSO_Y 186
+#define RD_FUSO_Y 170
 #define RD_FUSO_MENOS_X 92
 #define RD_FUSO_MAIS_X 322
 #define RD_FUSO_W 52
-#define RD_FUSO_H 44
+#define RD_FUSO_H 40
 #define RD_PROC_X 93
-#define RD_PROC_Y 246
+#define RD_PROC_Y 218
 #define RD_PROC_W 280
-#define RD_BTN_H 46
+#define RD_BTN_H 42
 #define RD_SYNC_X 53
 #define RD_ESQ_X 239
-#define RD_LIN_Y 302
+#define RD_LIN_Y 266
 #define RD_LIN_W 174
 #define RD_OK_X 173
-#define RD_OK_Y 360
+#define RD_OK_Y 394
 #define RD_OK_W 120
-#define RD_OK_H 44
-#define RD_NOVA_Y 128   // leva 86: o botao "Nova versao" (entre a rede e o fuso)
-#define RD_NOVA_H 38
+#define RD_OK_H 40
+// leva 91: a atualizacao ganhou um lugar FIXO, embaixo, com a versao da
+// placa sempre a vista. Antes era um botao que so aparecia (no lugar da
+// linha de estado) quando havia versao nova: a tela parecia so da hora.
+#define RD_NOVA_X 83
+#define RD_NOVA_Y 342
+#define RD_NOVA_W 300
+#define RD_NOVA_H 42
+#define RD_NOVA_LEG_Y 320
+
+void renderRedeVersao();
 
 void renderRedeInicio() {
   gfx->setTextColor(CARD_INK);
@@ -169,14 +177,6 @@ void renderRedeInicio() {
     printT(T(S_WIFI_NONE));
   }
 
-  // leva 86: ha versao nova = um botao no lugar da linha de estado
-  if (atuDisponivel() && !redeOcupada()) {
-    char nv[48];
-    snprintf(nv, sizeof(nv), T(S_ATU_NOVA), atuVersaoNova());
-    redeBotao(83, RD_NOVA_Y, 300, RD_NOVA_H, UI_BAR_OK, CARD_PAPER, nv);
-    renderRedeFuso();
-    return;
-  }
   // o estado: o que esta acontecendo, ou como terminou a ultima tentativa
   char st[64];
   uint16_t cor = CARD_SOFT;
@@ -202,7 +202,7 @@ void renderRedeInicio() {
   uint8_t ts = tallaQueCabe(st, 140, 2, 0);
   gfx->setTextColor(cor);
   setSize(ts);
-  setCur(centerX(st, ts), 140);
+  setCur(centerX(st, ts), 132);
   printT(st);
   renderRedeFuso();
 }
@@ -234,7 +234,30 @@ void renderRedeFuso() {
             T(S_WIFI_SYNC));
   redeBotao(RD_ESQ_X, RD_LIN_Y, RD_LIN_W, RD_BTN_H, redeTemRede() ? UI_BAR_BAD : CARD_DIM,
             CARD_PAPER, T(S_WIFI_FORGET));
+  renderRedeVersao();
   redeBotao(RD_OK_X, RD_OK_Y, RD_OK_W, RD_OK_H, UI_BAR_OK, CARD_PAPER, "OK");
+}
+
+// leva 91: a faixa da atualizacao. Legenda com a versao da placa e, embaixo,
+// o botao: verde "Nova versao: vX" quando ha, senao "Procurar versao nova"
+// (que e o mesmo acerto da hora: ele pergunta a versao na mesma conexao).
+void renderRedeVersao() {
+  char leg[48];
+  snprintf(leg, sizeof(leg), T(S_ATU_SUA), atuVersaoAtual());
+  uint8_t tl = tallaQueCabe(leg, RD_NOVA_LEG_Y, 2, 0);
+  gfx->setTextColor(CARD_SOFT);
+  setSize(tl);
+  setCur(centerX(leg, tl), RD_NOVA_LEG_Y);
+  printT(leg);
+  if (atuDisponivel() && !redeOcupada()) {
+    char nv[48];
+    snprintf(nv, sizeof(nv), T(S_ATU_NOVA), atuVersaoNova());
+    redeBotao(RD_NOVA_X, RD_NOVA_Y, RD_NOVA_W, RD_NOVA_H, UI_BAR_OK, CARD_PAPER, nv);
+    return;
+  }
+  bool pode = redeTemRede() && !redeOcupada();
+  redeBotao(RD_NOVA_X, RD_NOVA_Y, RD_NOVA_W, RD_NOVA_H, CARD_PAPER, pode ? CARD_INK : CARD_SOFT,
+            redeEstado() == REDE_VERSAO ? T(S_ATU_CHECANDO) : T(S_ATU_PROCURAR));
 }
 
 // Passo 2: a lista.
@@ -519,6 +542,54 @@ void renderRede() {
   gfx->flush();
 }
 
+// ---------------------------------------------------------------- o selo da casa
+// leva 91: ha versao nova = um selo na tela inicial, espelho do da evolucao
+// (que fica a esquerda, mesmo y e mesmo tamanho). Um toque abre direto a
+// tela de instalar, sem passar pelos ajustes. Dormindo nao aparece (o "Zz"
+// mora ali), nem com um selvagem esperando: a marca dele (380,168) cai em
+// cima, e ela passa logo; o selo volta sozinho.
+#define ATU_SELO_X 330
+#define ATU_SELO_Y 132
+#define ATU_SELO_W 116
+#define ATU_SELO_H 46
+
+void redeAbreAtualiza();
+
+bool atuSeloVisivel() {
+  return atuDisponivel() && !pet.isEgg() && !pet.evolving() && !pet.sleeping &&
+         !pet.wildWaiting();
+}
+
+void drawAtuSelo() {
+  if (!atuSeloVisivel()) return;
+  int p = (int)(2 * sinf(millis() * 0.005f));
+  int x = ATU_SELO_X - p, y = ATU_SELO_Y - p, w = ATU_SELO_W + 2 * p, h = ATU_SELO_H + 2 * p;
+  gfx->fillRoundRect(x, y, w, h, 12, UI_BAR_OK);
+  gfx->drawRoundRect(x, y, w, h, 12, CARD_PAPER);
+  gfx->drawRoundRect(x + 1, y + 1, w - 2, h - 2, 11, CARD_INK);
+  // a seta para baixo, numa bandeja: "baixar"
+  int ax = x + 24, ay = y + h / 2;
+  gfx->fillRect(ax - 3, ay - 13, 7, 12, CARD_PAPER);
+  gfx->fillTriangle(ax - 10, ay - 2, ax + 10, ay - 2, ax, ay + 9, CARD_PAPER);
+  gfx->fillRect(ax - 12, ay + 12, 25, 3, CARD_PAPER);
+  char v[12];
+  snprintf(v, sizeof(v), "v%s", atuVersaoNova());
+  gfx->setTextColor(CARD_PAPER);
+  setSize(2);
+  setCur(x + 44 + (w - 50 - textW(v, 2)) / 2, y + (h - 16) / 2);
+  printT(v);
+}
+
+// true = o toque era do selo (e ja abriu a tela de instalar)
+bool atuSeloToque(int16_t x, int16_t y) {
+  if (!atuSeloVisivel()) return false;
+  if (x < ATU_SELO_X || x > ATU_SELO_X + ATU_SELO_W || y < ATU_SELO_Y || y > ATU_SELO_Y + ATU_SELO_H)
+    return false;
+  openClock();
+  redeAbreAtualiza();
+  return true;
+}
+
 // ---------------------------------------------------------------- toques
 
 bool redeDentro(int16_t x, int16_t y, int bx, int by, int bw, int bh) {
@@ -564,8 +635,10 @@ void redeAbreAtualiza() {
 }
 
 void redeTapInicio(int16_t x, int16_t y) {
-  if (atuDisponivel() && !redeOcupada() && redeDentro(x, y, 83, RD_NOVA_Y, 300, RD_NOVA_H)) {
-    redeAbreAtualiza();
+  if (redeDentro(x, y, RD_NOVA_X, RD_NOVA_Y, RD_NOVA_W, RD_NOVA_H)) {
+    if (atuDisponivel() && !redeOcupada()) redeAbreAtualiza();
+    else if (redeSincroniza()) sfxPlay(SFX_TAP);
+    else sfxPlay(SFX_DENY);
     return;
   }
   if (redeDentro(x, y, 83, RD_SSID_Y, 300, 40) ||

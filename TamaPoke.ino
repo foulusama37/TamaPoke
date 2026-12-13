@@ -407,6 +407,8 @@ uint16_t abilDescDe = 0;
 uint8_t abilDescLang = 0xFF;
 // El comando serie SETTINGS la abre desde muy arriba del fichero, antes de
 // que el preprocesador de Arduino haya generado su prototipo.
+void drawAtuSelo();                       // leva 91 (rede_ui.ino)
+bool atuSeloToque(int16_t x, int16_t y);
 void openClock();
 
 // escena de bano: espuma sobre el bicho y limpieza al reventar
@@ -2596,6 +2598,7 @@ void onTap(int16_t x, int16_t y) {
       return;
     }
   }
+  if (atuSeloToque(x, y)) return;   // leva 91: o selo de versao nova (rede_ui.ino)
   // La chapa de evolucion. Es UNA, y la comparten el principal y el
   // suplente en el mismo orden en que se pintan: si el principal tiene la
   // suya, es la suya; si no, la del banquillo.
@@ -3655,6 +3658,7 @@ void render() {
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
     else drawTeamEvolveButton();                           // CTA verde: uno del equipo
+    drawAtuSelo();                                         // leva 91: versao nova (rede_ui.ino)
   }
 
   if (pet.sleeping) {

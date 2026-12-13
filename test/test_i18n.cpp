@@ -225,6 +225,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_WIFI_SYNCED,     "%u,%u" },
   // leva 86: a atualizacao pelo Wi-Fi
   { S_ATU_NOVA,        "%s" },
+  { S_ATU_SUA,         "%s" },   // leva 91
   { S_ATU_TAMANHO,     "%u,%u" },
   { S_ATU_BAIXANDO,    "%u,%u" },
   { S_ON_SALA,         "%s" },      // leva 88: o codigo da sala online
