@@ -525,8 +525,10 @@ só na placa.
 </p>
 
 **Atualizar pelo Wi-Fi:** quando ele acerta a hora, também confere se saiu
-versão nova. Se saiu, aparece uma bolinha vermelha no botão do Wi-Fi e, na tela
-de Wi-Fi, o botão **Nova versão**. Toque nele e em **Instalar**. Precisa de
+versão nova. Se saiu, aparece um **selo verde com uma seta** na tela inicial
+(v1.58): toque nele e em **Instalar**. Também dá pelos ajustes: a tela de Wi-Fi
+mostra embaixo a sua versão e o botão **Nova versão** (ou **Procurar versão
+nova**, para conferir na hora). Precisa de
 bateria acima da metade ou do cabo ligado. Ele baixa tudo primeiro, inclusive os
 arquivos novos do cartão, e confere cada um; se a rede cair ou algo vier com
 defeito, nada é mudado e dá para tentar de novo. Enquanto baixa, o seu Pokémon

@@ -521,8 +521,10 @@ streak and age stay right. The password stays on the board only.
 </p>
 
 **Updating over Wi-Fi:** when it sets the clock, it also checks for a new
-version. If there is one, a red dot shows on the Wi-Fi button and the Wi-Fi
-screen has a **New version** button. Tap it, then **Install**. The battery must
+version. If there is one, a **green badge with an arrow** shows on the home
+screen (v1.58): tap it, then **Install**. You can also go through the settings:
+the bottom of the Wi-Fi screen shows your version and a **New version** button
+(or **Check for updates**, to check right away). The battery must
 be above half, or the cable plugged in. It downloads everything first, including
 new files for the SD card, and checks each one; if the network drops or
 something arrives damaged, nothing is changed and you can try again. While it
