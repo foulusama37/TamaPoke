@@ -169,8 +169,9 @@
 // LEVA 92: de cada 100 avisos, quantos sao DUAS pessoas (trainerDuo); e de cada
 // 100 buscas no matinho que PODEM ser dupla (ver Pet::hunt), quantas o sao.
 // O Anil usa 30% na sua erva de dupla, mas la ela e so um tipo de terreno.
-#define DUPLA_TREINADOR_PCT 10
-#define DUPLA_MATO_PCT 10
+// 25 era demais e 10 de menos (o dono jogou mais de uma hora sem ver nenhuma).
+#define DUPLA_TREINADOR_PCT 15
+#define DUPLA_MATO_PCT 15
 #define WILD_TTL_MIN 8       // lo que espera el bicho antes de irse
 // RECOGIDA: 1 entre tantos por minuto DESPIERTO. Con 240 sale algo
 // cada cuatro horas de vigilia; en una vida de tres dias son un
@@ -416,6 +417,7 @@ struct AvParticipa {
   uint8_t hueco = 0;
   uint32_t exp = 0;
   uint8_t subiu = 0;
+  uint8_t teto = 0;            // ja estava no teto de nivel (este): nao ganhou por isso
 };
 struct AvResumo {
   uint32_t minutos = 0;

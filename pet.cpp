@@ -337,6 +337,10 @@ void Pet::aventuraFim(uint32_t nowEpoch, AvResumo &r) {
     r.nMons = aventuraElenco(r.mons);
     for (uint8_t i = 0; i < r.nMons; i++) {
       AvParticipa &p = r.mons[i];
+      // No teto da regiao nao entra nada: o resumo tem de dizer porque (um
+      // "+0" a seco foi lido como defeito). No nivel 100 nao ha o que vencer.
+      const uint32_t tinha = p.origen == 0 ? exp : p.origen == 1 ? team[p.hueco].exp : bank[p.hueco].exp;
+      if (tope < LEVEL_CAP && tinha >= expForLevel(tope)) p.teto = (uint8_t)tope;
       if (p.origen == 0) {
         uint32_t e = avExpDe(exp, level(), tope, ef, 100);
         p.exp = e;
@@ -1418,15 +1422,15 @@ bool Pet::hunt(uint8_t hour, uint32_t now) {
   wildTrainer = -1;
   wildDex2 = 0;
   // DOIS no matinho (leva 92). So se captura o ultimo que ficar de pe (a
-  // bola nao mira com dois, como no Anil), entao no maximo UM e novo: com
-  // dois novos perdia-se um a forca. E nunca com um lendario ou o que se
-  // esta cacando: um Terremoto do parceiro levava-o. Um shiny SIM pode vir
+  // bola nao mira com dois, como no Anil); podem ser os dois novos, e qual
+  // fica e escolha de quem joga (o dono, 2026-12-17). Nunca um lendario ou o
+  // que se esta cacando: um Terremoto do parceiro levava-o. Um shiny SIM pode vir
   // (o dono, 2026-12-15), e cada um dos dois tira a sua sorte.
   wildShiny2 = false;
   if (d != cacaDex && DEX_TBL[d].rarity != R_LEGENDARIO &&
       teamDePe() >= 2 && random(100) < DUPLA_MATO_PCT) {
     int16_t d2 = pickWildSpecies(hour, true);   // true = sem lendario
-    if (d2 > 0 && d2 != cacaDex && (isRegistered(d) || isRegistered(d2))) {
+    if (d2 > 0 && d2 != cacaDex) {
       wildDex2 = d2;
       wildLevel2 = wildLevelFor(d2);
       wildShiny2 = (random(WILD_SHINY_ODDS) == 0);

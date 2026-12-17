@@ -461,6 +461,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "El mar de llamas ha desaparecido.",  // S_BM_SEA_GONE
      "El pantano ha desaparecido.",  // S_BM_SWAMP_GONE
      "el mar de llamas",  // S_BM_THE_SEA_OF_FIRE
+     "TOPE Nv.%u: gana el pr\242ximo gimnasio",  // S_AV_TETO_FMT
   },
   // ---------------- EN ----------------
   {
@@ -915,6 +916,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "The sea of fire disappeared.",  // S_BM_SEA_GONE
      "The swamp disappeared.",  // S_BM_SWAMP_GONE
      "the sea of fire",  // S_BM_THE_SEA_OF_FIRE
+     "CAP Lv.%u: beat the next gym",  // S_AV_TETO_FMT
   },
   // ---------------- FR ----------------
   {
@@ -1369,6 +1371,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "La mer de feu a disparu.",  // S_BM_SEA_GONE
      "Le mar\202cage a disparu.",  // S_BM_SWAMP_GONE
      "la mer de feu",  // S_BM_THE_SEA_OF_FIRE
+     "MAX Niv.%u: bats la prochaine ar\212ne",  // S_AV_TETO_FMT
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1828,6 +1831,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "Das Feuermeer ist verschwunden.",  // S_BM_SEA_GONE
      "Der Sumpf ist verschwunden.",  // S_BM_SWAMP_GONE
      "dem Feuermeer",  // S_BM_THE_SEA_OF_FIRE
+     "MAX Lv.%u: besiege die n\204chste Arena",  // S_AV_TETO_FMT
   },
   // ---------------- IT ----------------
   {
@@ -2282,6 +2286,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "Il mare di fuoco \212 svanito.",  // S_BM_SEA_GONE
      "La palude \212 svanita.",  // S_BM_SWAMP_GONE
      "dal mare di fuoco",  // S_BM_THE_SEA_OF_FIRE
+     "MAX Lv.%u: vinci la prossima palestra",  // S_AV_TETO_FMT
   },
   // ---------------- PT ----------------
   {
@@ -2733,6 +2738,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "O mar de chamas sumiu.",  // S_BM_SEA_GONE
      "O p\203ntano sumiu.",  // S_BM_SWAMP_GONE
      "o mar de chamas",  // S_BM_THE_SEA_OF_FIRE
+     "TETO Nv.%u: ven\207a o pr\242ximo gin\240sio",  // S_AV_TETO_FMT
   },
   // ---------------- JA ----------------
   {
@@ -3210,6 +3216,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "ひのうみが きえた。",  // S_BM_SEA_GONE
      "しつげんが きえた。",  // S_BM_SWAMP_GONE
      "ひのうみ",  // S_BM_THE_SEA_OF_FIRE
+     "上限 Lv.%u: つぎの ジムに かとう！",  // S_AV_TETO_FMT
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3669,6 +3676,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "불바다가 사라졌다.",  // S_BM_SEA_GONE
      "습지가 사라졌다.",  // S_BM_SWAMP_GONE
      "불바다",  // S_BM_THE_SEA_OF_FIRE
+     "상한 Lv.%u: 다음 체육관을 이기자!",  // S_AV_TETO_FMT
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -4216,6 +4224,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "\214\256\340\245 \256\243\255\357 \250\341\347\245\247\253\256.",  // S_BM_SEA_GONE
      "\201\256\253\256\342\256 \250\341\347\245\247\253\256.",  // S_BM_SWAMP_GONE
      "\254\256\340\245 \256\243\255\357",  // S_BM_THE_SEA_OF_FIRE
+     "\217\220\205\204\205\213 \223\340.%u: \257\256\241\245\244\250\342\245 \341\253\245\244\343\356\351\250\251 \341\342\240\244\250\256\255",  // S_AV_TETO_FMT
   },
 };
 

@@ -9499,6 +9499,28 @@ static void corpo73_a_aventura() {
   avanza(300);
   confere73("resumo", { S_AV_SUBIU_FMT, S_AV_PROX_FMT });
   for (int i = 0; i < 8 && avOpen; i++) onTap(233, 233);
+  // no teto de nivel: em vez de "+0 EXP", diz porque nao ganhou. Sem
+  // insignia nenhuma: outro teste pode ter deixado uma regiao completa, e ai
+  // o teto e 100 e nao ha aviso.
+  const uint8_t insAntes = pet.badges;
+  uint8_t insIn[REGION_COUNT];
+  memcpy(insIn, pet.badgesIn, sizeof(insIn));
+  pet.badges = 0;
+  memset(pet.badgesIn, 0, sizeof(pet.badgesIn));
+  pet.exp = Pet::expForLevel(pet.levelCap());
+  avanza(200);
+  onTap(270, 419);
+  avanza(600);
+  mockSetEpoch(1760000000 + 9 * 3600);
+  mockTextoTodoReset();
+  onTap(233, 410);
+  avanza(300);
+  CHECK(pet.levelCap() < LEVEL_CAP && avRes.nMons && avRes.mons[0].teto);
+  confere73("resumo no teto", { S_AV_TETO_FMT });
+  volcaPantalla((std::string("av_teto_") + std::to_string((int)gLang)).c_str());
+  pet.badges = insAntes;
+  memcpy(pet.badgesIn, insIn, sizeof(insIn));
+  for (int i = 0; i < 8 && avOpen; i++) onTap(233, 233);
   mockSetEpoch(1758700000);
   fecha73();
 }

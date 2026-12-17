@@ -228,6 +228,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_RESTAM_FMT,      "%u" },
   { S_AV_FORA_FMT,     "%s" },
   { S_AV_SUBIU_FMT,    "%lu" },
+  { S_AV_TETO_FMT,     "%u" },
   { S_AV_PROX_FMT,     "%u,%u" },
   { S_AV_SELVAGEM_FMT, "%s" },
   { S_AV_ENTROU_FMT,   "%s" },

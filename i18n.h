@@ -265,6 +265,7 @@ enum StrId : uint16_t {
   S_BM_RAINBOW, S_BM_SEA_OF_FIRE, S_BM_SWAMP,
   S_BM_RAINBOW_GONE, S_BM_SEA_GONE, S_BM_SWAMP_GONE,
   S_BM_THE_SEA_OF_FIRE,
+  S_AV_TETO_FMT,       // o resumo da aventura: quem esta no teto nao ganha
   STR_COUNT
 };
 

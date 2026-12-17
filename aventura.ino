@@ -408,10 +408,11 @@ static void renderResumo() {
       setSize(2);
       setCur(70, y + 4);
       printT(dexName(p.dex));
-      char e[40];
-      if (p.subiu) snprintf(e, sizeof(e), T(S_AV_SUBIU_FMT), (unsigned long)p.exp);
+      char e[96];              // UTF-8: o aviso do teto em coreano passa de 40
+      if (p.teto) snprintf(e, sizeof(e), T(S_AV_TETO_FMT), (unsigned)p.teto);
+      else if (p.subiu) snprintf(e, sizeof(e), T(S_AV_SUBIU_FMT), (unsigned long)p.exp);
       else snprintf(e, sizeof(e), "+%lu %s", (unsigned long)p.exp, sigla("EXP"));
-      gfx->setTextColor(p.subiu ? UI_BAR_OK : CARD_SOFT);
+      gfx->setTextColor(p.teto ? UI_BAR_WARN : p.subiu ? UI_BAR_OK : CARD_SOFT);
       setSize(1);
       setCur(70, y + 26);
       printT(e);

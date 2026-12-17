@@ -6838,6 +6838,80 @@ TEST(aventura, de_aventura_no_pasa_hambre_ni_descuidos_ni_se_escapa) {
   CHECK_EQ((long)r.ageMinutes, (long)idade);
 }
 
+// "nao me pega nada de exp" (Discord, 2026-12-17): o que o resumo diz que cada
+// um ganhou tem de estar no bicho, sobreviver a desligar e a trocar de titular.
+TEST(aventura, a_exp_do_resumo_fica_no_bicho_depois_de_desligar) {
+  for (int nivel : { 5, 20, 45 }) {
+    Pet p;
+    conEquipoParaAventura(p);
+    const uint8_t h = p.mainSlot == 1 ? 2 : 1;
+    p.exp = p.team[h].exp = p.bank[2].exp = Pet::expForLevel((uint16_t)nivel);
+    const uint32_t e0 = p.exp;
+    CHECK((int)p.levelCap() > nivel);
+    CHECK(p.aventuraComeca(AV_T0, 9));
+    AvResumo r;
+    p.aventuraFim(AV_T0 + 8 * 3600, r);
+    CHECK_EQ((int)r.nMons, 3);
+    uint32_t disse[3] = { 0, 0, 0 };
+    for (uint8_t i = 0; i < r.nMons; i++) disse[r.mons[i].origen] = r.mons[i].exp;
+    CHECK(disse[0] > 0 && disse[1] > 0 && disse[2] > 0);
+    Pet q;                                   // desligou e ligou
+    q.begin();
+    CHECK_EQ((long)q.exp, (long)(e0 + disse[0]));
+    CHECK_EQ((long)q.team[h].exp, (long)(e0 + disse[1]));
+    CHECK_EQ((long)q.bank[2].exp, (long)(e0 + disse[2]));
+    CHECK((int)q.level() > nivel);           // e vira nivel: 1,25 em oito horas
+    // trocar de titular nao perde nem um nem outro
+    const uint8_t antes = q.mainSlot;
+    CHECK(q.setMain(h));
+    CHECK_EQ((long)q.exp, (long)(e0 + disse[1]));
+    CHECK_EQ((long)q.team[antes].exp, (long)(e0 + disse[0]));
+    // a de batalha, no titular e num suplente, tambem fica gravada
+    q.gainExpOf(q.mainSlot, 300);
+    q.gainExpOf(antes, 200);
+    q.saveNow();
+    Pet z;
+    z.begin();
+    CHECK_EQ((long)z.exp, (long)(e0 + disse[1] + 300));
+    CHECK_EQ((long)z.team[antes].exp, (long)(e0 + disse[0] + 200));
+  }
+}
+
+// O caso do relato: sem insignias, com todos no teto, ninguem ganha.
+TEST(aventura, com_todos_no_teto_ninguem_ganha) {
+  Pet p;
+  conEquipoParaAventura(p);
+  p.badges = 0;
+  const uint8_t h = p.mainSlot == 1 ? 2 : 1;
+  p.exp = p.team[h].exp = p.bank[2].exp = Pet::expForLevel(p.levelCap());
+  p.aventuraComeca(AV_T0, 9);
+  AvResumo r;
+  p.aventuraFim(AV_T0 + 8 * 3600, r);
+  CHECK_EQ((int)r.nMons, 3);
+  for (uint8_t i = 0; i < r.nMons; i++) {
+    CHECK_EQ((long)r.mons[i].exp, 0L);
+    CHECK_EQ((int)r.mons[i].teto, (int)p.levelCap());       // e o resumo diz porque
+  }
+  // um abaixo do teto ganha e nao leva o aviso; os outros continuam com ele
+  for (int quem = 0; quem < 3; quem++) {
+    uint32_t *e[3] = { &p.exp, &p.team[h].exp, &p.bank[2].exp };
+    for (int k = 0; k < 3; k++) *e[k] = Pet::expForLevel((uint16_t)(p.levelCap() - (k == quem ? 3 : 0)));
+    p.aventuraComeca(AV_T0, 9);
+    p.aventuraFim(AV_T0 + 3600, r);
+    for (uint8_t i = 0; i < r.nMons; i++) {
+      CHECK((r.mons[i].exp > 0) == (r.mons[i].origen == quem));
+      CHECK((r.mons[i].teto == 0) == (r.mons[i].origen == quem));
+    }
+  }
+  // no nivel 100 nao ha ginasio que o suba: sem aviso
+  p.badges = (uint8_t)regionAt(p.region).count;
+  CHECK_EQ((int)p.levelCap(), LEVEL_CAP);
+  p.exp = Pet::expForLevel(LEVEL_CAP);
+  p.aventuraComeca(AV_T0, 9);
+  p.aventuraFim(AV_T0 + 3600, r);
+  CHECK(r.mons[0].exp == 0 && r.mons[0].teto == 0);
+}
+
 TEST(aventura, sobrevive_a_apagar_y_no_se_abre_con_un_huevo) {
   Pet p;
   conEquipoParaAventura(p);
@@ -7485,56 +7559,39 @@ TEST(dupla_sorteio, duas_pessoas_no_aviso_e_sempre_dupla_e_uma_nunca) {
     if (!com) { CHECK_EQ(duplas, 0); continue; }
     CHECK_EQ(vistas, classes);
     CHECK_MSG(doTipo * 100 >= duplas * 70, "o segundo nao e dos tipos da classe");
-    CHECK_MSG(duplas * 100 >= avisos * 7 && duplas * 100 <= avisos * 13, "longe dos 10% pedidos");
+    CHECK_MSG(duplas * 100 >= avisos * 12 && duplas * 100 <= avisos * 18, "longe dos 15% pedidos");
   }
 }
 
-TEST(dupla_sorteio, o_matinho_traz_no_maximo_um_bicho_novo) {
+// A MESMA frequencia com a Pokedex vazia, a meio e cheia (o dono, 2026-12-17:
+// exigir um ja registrado "nao faz muito sentido"), e nunca um lendario.
+TEST(dupla_sorteio, o_matinho_traz_dupla_com_qualquer_pokedex) {
   randomSeed(9291);
   Pet p;
   duplaPetT(p, true);
-  // com a Pokedex vazia: nunca dois
-  int vistos = 0, duplas = 0;
-  memset(p.dexReg, 0, sizeof(p.dexReg));
-  for (int i = 0; i < 1500; i++) {
-    p.wildClear();
-    if (!p.hunt(12, 1000)) continue;
-    vistos++;
-    if (p.wildDex2) duplas++;
+  for (int reg : { 0x00, 0x55, 0xFF }) {
+    memset(p.dexReg, reg, sizeof(p.dexReg));
+    int vistos = 0, duplas = 0, doisNovos = 0;
+    for (int i = 0; i < 4000; i++) {
+      p.wildClear();
+      if (!p.hunt(12, 1000)) continue;
+      vistos++;
+      if (!p.wildDex2) continue;
+      duplas++;
+      if (!p.isRegistered(p.wildDex) && !p.isRegistered(p.wildDex2)) doisNovos++;
+      CHECK(p.wildTrainer < 0);
+      CHECK(DEX_TBL[p.wildDex].rarity != R_LEGENDARIO && DEX_TBL[p.wildDex2].rarity != R_LEGENDARIO);
+    }
+    printf("    matinho (Pokedex %02X): %d duplas em %d, %d com dois novos%c", reg, duplas, vistos, doisNovos, 10);
+    CHECK_MSG(vistos > 1000, "premissa: a busca acha");
+    CHECK_MSG(duplas * 100 >= vistos * 12 && duplas * 100 <= vistos * 18, "longe dos 15% pedidos");
+    if (!reg) CHECK_EQ(doisNovos, duplas);
   }
-  CHECK_MSG(vistos > 1000, "premissa: a busca acha");
-  CHECK_EQ(duplas, 0);
-  // com METADE dela: um novo pode vir, ao lado de um conhecido (captura-se
-  // o ultimo que ficar de pe). Dois novos, nunca: perdia-se um a forca.
-  for (size_t i = 0; i < sizeof(p.dexReg); i++) p.dexReg[i] = 0x55;
-  int comNovo = 0, duplasMeio = 0;
-  for (int i = 0; i < 8000; i++) {
-    p.wildClear();
-    if (!p.hunt(12, 1000) || !p.wildDex2) continue;
-    duplasMeio++;
-    const bool a = p.isRegistered(p.wildDex), b = p.isRegistered(p.wildDex2);
-    CHECK_MSG(a || b, "dois novos na mesma dupla");
-    if (a != b) comNovo++;
-  }
-  printf("    meia Pokedex: %d duplas, %d com um novo%c", duplasMeio, comNovo, 10);
-  CHECK_MSG(comNovo > 50, "nunca veio um novo em dupla");
-  // com ela cheia: alguns, e nunca com um lendario ou o cacado
-  memset(p.dexReg, 0xFF, sizeof(p.dexReg));
-  vistos = duplas = 0;
-  for (int i = 0; i < 4000; i++) {
-    p.wildClear();
-    if (!p.hunt(12, 1000)) continue;
-    vistos++;
-    if (!p.wildDex2) continue;
-    duplas++;
-    CHECK(p.wildTrainer < 0);
-    CHECK(DEX_TBL[p.wildDex].rarity != R_LEGENDARIO && DEX_TBL[p.wildDex2].rarity != R_LEGENDARIO);
-  }
-  printf("    matinho: %d duplas em %d%c", duplas, vistos, 10);
-  CHECK_MSG(duplas * 100 >= vistos * 7 && duplas * 100 <= vistos * 13, "longe dos 10% pedidos");
   // o que se esta cacando vem sempre sozinho
-  p.wildClear();
-  CHECK(p.hunt(12, 1000));
+  do {                 // peso 0: lendario, ou fugido da regiao seguinte (nao se caca ali)
+    p.wildClear();
+    CHECK(p.hunt(12, 1000));
+  } while (!p.wildWeight(p.wildDex, 12));
   p.cacaDex = p.wildDex;
   int caca = 0;
   for (int i = 0; i < 4000; i++) {
