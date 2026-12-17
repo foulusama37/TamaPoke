@@ -252,6 +252,32 @@ também ganham um quarto da EXP.
 
 Os "!" automáticos são sempre treinadores, com 1 a 3 Pokémon.
 
+### Batalhas em dupla (v1.59)
+
+De vez em quando a batalha é **2 contra 2**: cerca de 15% das buscas no mato
+trazem dois selvagens, e 15% dos "!" são uma dupla de treinadores (aparecem
+duas pessoas no aviso). Precisa ter pelo menos dois Pokémon de pé no time.
+
+<p align="center">
+<img src="img/pt_dupla_golpe.png" width="250" alt="Batalha em dupla">
+<img src="img/pt_dupla_alvo.png" width="250" alt="Escolher o alvo">
+</p>
+
+- Entram os **dois primeiros** do time. A seta amarela mostra de quem é a vez
+  de escolher.
+- Escolha o golpe de um e **toque no rival** que ele vai atacar; depois o do
+  outro. Golpes que acertam os dois rivais, ou todo mundo, não pedem alvo.
+  Alguns golpes de ajuda podem ser apontados para o seu parceiro.
+- Quando um dos seus cai, você escolhe quem entra no lugar, até acabar o time.
+  O rival também manda o próximo. A dupla de treinadores traz 2 Pokémon, ou 4
+  se você tiver quatro ou mais de pé.
+- **Capturar**: só selvagens, quando sobrar **um** de pé, e antes de escolher
+  os golpes da rodada. Derrube o que você não quer.
+- **EXP**: inteira para cada Pokémon seu que enfrentou o rival derrotado, e um
+  quarto para o resto do time.
+- O Pokémon marcado para a [caçada](#8-pokédex-e-caçada) e os lendários
+  aparecem sempre sozinhos.
+
 **Não há loja.** As bolas vêm dos cuidados diários, do treino, dos prêmios de
 líder e medalha, do que cai nas batalhas e da aventura.
 
@@ -398,6 +424,9 @@ desligada:
 - vale até **8 horas**, e depois de 2 horas o tempo conta pela metade;
 - **EXP**: o titular ganha cerca de 1/4 de nível por hora, o resto do time ganha
   metade disso, e até 6 do banco ganham um quarto (sempre respeitando o teto);
+- quem já está no [teto de nível](#6-ginásios-regiões-e-revanche) não ganha EXP:
+  o resumo mostra **TETO Nv.X** em amarelo. Vença o próximo ginásio para o teto
+  subir;
 - **itens**: a cada 40 minutos há um sorteio (no máximo 8): remédios, objetos,
   bolas, pedras e, raramente, uma Mega Stone.
 

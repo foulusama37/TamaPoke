@@ -12743,6 +12743,14 @@ TEST(dupla_mapa, fotos_do_mapa) {
 // As fotos para olhar: TAMA_DUPLA=1 ./build/tamapoke_uitests fotos_da_dupla
 TEST(dupla_tela, fotos_da_dupla) {
   if (!getenv("TAMA_DUPLA")) return;
+  // com TAMA_MANUAL=pt|en saem tambem as duas do manual, nessa lingua
+  const char *man = getenv("TAMA_MANUAL");
+  const Lang langAntes = gLang;
+  if (man) {
+    manLingua = man;
+    setLang(manLingua == "en" ? LANG_EN : LANG_PT);
+    applyLangFont();
+  }
   duplaTimeT(3);
   CHECK(duplaStart(16, 12, 19, 12));
   avanza(200);
@@ -12750,9 +12758,12 @@ TEST(dupla_tela, fotos_da_dupla) {
   CHECK(duplaAteEscolherT());
   avanza(160);
   volcaPantalla("dupla_2_golpe");
+  if (man) fotoMan("dupla_golpe");
   dp.fase = DF_ALVO;
   avanza(160);
   volcaPantalla("dupla_3_alvo");
+  if (man) fotoMan("dupla_alvo");
+  if (man) { setLang(langAntes); applyLangFont(); }
   for (uint8_t v = 0; v < 2; v++) {          // e com um golpe que serve no parceiro
     dp.vez = v;
     dp.d.em(0, v)->moves[0] = golpePorNomeT("AFTERYOU");

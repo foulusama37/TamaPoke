@@ -250,6 +250,32 @@ gets a quarter of the EXP too.
 
 The automatic "!" is always a trainer, with 1 to 3 Pokémon.
 
+### Double battles (v1.59)
+
+Now and then a battle is **2 against 2**: about 15% of the searches in the
+grass bring two wild Pokémon, and 15% of the "!" are a pair of trainers (the
+alert shows two people). You need at least two Pokémon standing in your team.
+
+<p align="center">
+<img src="img/en_dupla_golpe.png" width="250" alt="Double battle">
+<img src="img/en_dupla_alvo.png" width="250" alt="Picking the target">
+</p>
+
+- Your **first two** Pokémon go in. The yellow arrow shows whose turn it is to
+  choose.
+- Pick one's move and **tap the foe** it should hit; then do the same for the
+  other. Moves that hit both foes, or everyone, don't ask for a target. Some
+  support moves can be aimed at your partner.
+- When one of yours faints, you choose who comes in, until the team runs out.
+  The foe sends its next one too. A trainer pair brings 2 Pokémon, or 4 if you
+  have four or more standing.
+- **Catching**: wild Pokémon only, when just **one** is left standing, and
+  before you choose that round's moves. Knock out the one you don't want.
+- **EXP**: full for each of your Pokémon that faced the defeated foe, and a
+  quarter for the rest of the team.
+- The Pokémon marked for the [hunt](#8-pokédex-and-hunting) and legendaries always
+  show up alone.
+
 **There is no shop.** Balls come from daily care, training, leader and medal
 prizes, battle loot and the adventure.
 
@@ -395,6 +421,8 @@ off:
 - it counts up to **8 hours**, and after 2 hours time counts half;
 - **EXP**: the main Pokémon gains about 1/4 of a level per hour, the rest of the
   team half of that, and up to 6 from the bank a quarter (always within the cap);
+- a Pokémon already at the [level cap](#6-gyms-regions-and-rematch) gets no EXP:
+  the summary shows **CAP Lv.X** in yellow. Beat the next gym to raise the cap;
 - **items**: one roll every 40 minutes (at most 8): medicine, held items, balls,
   stones and, rarely, a Mega Stone.
 
