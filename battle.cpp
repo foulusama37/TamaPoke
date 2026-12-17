@@ -46,6 +46,8 @@ uint32_t btHash(const Battle &b) {
                 ((uint32_t)b.tspikes[l] << 16) | ((uint32_t)b.web[l] << 24));
     hMix(h, (uint32_t)b.tailwind[l] | ((uint32_t)b.futureTurns[l] << 8) |
                 ((uint32_t)b.wishTurns[l] << 16));
+    hMix(h, (uint32_t)b.arcoIris[l] | ((uint32_t)b.marFogo[l] << 8) |
+                ((uint32_t)b.pantano[l] << 16));
   }
   hMix(h, (uint32_t)b.weather | ((uint32_t)b.weatherTurns << 8) |
               ((uint32_t)b.terrain << 16) | ((uint32_t)b.terrainTurns << 24));
@@ -298,7 +300,7 @@ static bool atraviesaMuneco(uint16_t mv, const Combatant &att) {
   switch (MOVE_TBL[mv].fx) {
     case FX_ENCORE: case FX_TAUNT: case FX_DISABLE: case FX_TORMENT:
     case FX_ATTRACT: case FX_FORESIGHT: case FX_MIRACLE_EYE: case FX_ROAR:
-    case FX_SPITE: case FX_SKETCH:
+    case FX_SPITE: case FX_SKETCH: case FX_INSTRUCT:
       return true;
     default:
       return strcmp(MOVE_TBL[mv].name, "PLAYNICE") == 0;
@@ -695,6 +697,19 @@ static bool sxEsPropio(uint8_t sx) {
 // bicho sino al lado; y FX_PSYCHUP, FX_SKETCH, FX_COPYCAT y FX_SELF_KO
 // estan mal por su cuenta —— FX_SELF_KO mete ocho golpes distintos en un
 // solo case —— y se arreglan por separado.
+// Um golpe de apoio que APONTA a outro (o Target do PBS). Danza Espada,
+// Reflejo ou as Puas nao apontam a ninguem: nao ha o que lhes negar.
+static bool apoyoApuntado(uint16_t mv) {
+  if (mv >= MOVE_COUNT || MOVE_TBL[mv].power > 0) return false;
+  switch (MOVE_TBL[mv].alvo) {
+    case MA_UM: case MA_UM_LONGE: case MA_RIVAL: case MA_RIVAL_SORTE:
+    case MA_RIVAIS: case MA_TODOS:
+      return true;
+    default:
+      return false;
+  }
+}
+
 static bool tocaAlRival(uint16_t mv) {
   if (mv >= MOVE_COUNT) return true;
   const MoveEntry &m = MOVE_TBL[mv];
@@ -705,7 +720,7 @@ static bool tocaAlRival(uint16_t mv) {
     case FX_MINDREADER: case FX_PAINSPLIT: case FX_ROAR: case FX_SOAK:
     case FX_SPITE: case FX_TAUNT: case FX_TORMENT: case FX_TRANSFORM:
     case FX_TRAP: case FX_TRICK: case FX_WORRY_SEED:
-    case FX_EMBARGO: case FX_HEALBLOCK:
+    case FX_EMBARGO: case FX_HEALBLOCK: case FX_QUASH: case FX_INSTRUCT:
       return true;
     default:
       break;
@@ -723,7 +738,7 @@ static bool tocaAlRival(uint16_t mv) {
 // unlosableItem? del Anil (163_Battle_Battler.rb:497): la piedra mega de
 // ESE bicho no se pierde, ni megaevolucionado ni antes. Transformado si:
 // la piedra era del original.
-static bool objetoIntocable(const Combatant &c, uint8_t item) {
+bool objetoIntocable(const Combatant &c, uint8_t item) {
   if (item == IT_NONE || !c.valid() || c.transformed) return false;
   const ItemEntry &it = itemAt(item);
   if (it.fx != IT_MEGA) return false;
@@ -744,6 +759,12 @@ static bool fuerzaBruta(const Combatant &att, uint16_t mv) {
   return att.abil() == AB_SHEER_FORCE && mv < MOVE_COUNT && moveHas(mv, MV_ADDL);
 }
 
+// Ligado por Battle::tipoDoGolpe: computeHit decide o tipo e volta, sem
+// tirar um dado. O tipo vai em r.effect.
+static bool gSoTipo = false;
+// O Voto combinado que esta a sair (Battle::votoCombo): tipo, ou 0.
+static uint8_t gVoto = 0;
+
 HitResult computeHit(const Combatant &att, const Combatant &def, uint16_t mv,
                      uint8_t weather, uint8_t terrain, bool ultimo,
                      uint8_t sport, uint8_t fusionPrev, bool plasma) {
@@ -760,6 +781,9 @@ HitResult computeHit(const Combatant &att, const Combatant &def, uint16_t mv,
     else if (!donNatural(att, t, p)) { t = T_NORMAL; p = 1; }
     m.type = t;
     m.power = p;
+  } else if (m.fx == FX_PLEDGE && gVoto) {
+    m.type = gVoto;                  // dois Votos juntos: o dobro, e o tipo do par
+    m.power = (uint8_t)(m.power * 2);
   } else if (m.fx == FX_BEATUP) {
     m.power = gPalizaPot ? gPalizaPot
                          : (uint8_t)(5 + DEX_TBL[att.asDex].bAtk / 10);
@@ -840,6 +864,8 @@ HitResult computeHit(const Combatant &att, const Combatant &def, uint16_t mv,
   // tipo dejan de llevar STAB. El tipo del BICHO lo apaga type1()/type2()
   // mirando `tipoPerdido`; aqui no hay nada que hacer —— el comentario
   // esta para que nadie lo busque dos veces.
+
+  if (gSoTipo) { r.effect = m.type; return r; }
 
   // GEISER FOTON y TERA ESTALLIDO: pegan por donde MAS duela. Se decide
   // aqui, antes de elegir los stats, para que el resto de la funcion no
@@ -1665,6 +1691,8 @@ HitResult computeHit(const Combatant &att, const Combatant &def, uint16_t mv,
   // AURA: ese tipo pega un tercio mas, lo lance QUIEN SEA. Por eso se
   // mira en los dos lados: un Aura Oscura del rival tambien refuerza
   // tus golpes siniestros, y eso es lo que la hace rara.
+  // ALMA ACERADA: o aco dele, +50% (o do parceiro, em ajudaDosAmigos).
+  if (att.abil() == AB_STEELY && m.type == T_STEEL) base = base * 3 / 2;
   if ((att.abil() == AB_AURA && m.type == att.abilArg()) ||
       (defAb == AB_AURA && m.type == def.abilArg()))
     base = base * 4 / 3;
@@ -1794,6 +1822,81 @@ void Battle::syncTipo(uint8_t quien) {
   }
 }
 
+uint8_t Battle::tipoDoGolpe(uint8_t from, uint16_t mv) {
+  if (mv >= MOVE_COUNT) return T_NORMAL;
+  gSoTipo = true;
+  const uint8_t antes = gVoto;
+  gVoto = votoCombo;
+  HitResult r = computeHit(side[from], side[from ^ 1], mv, weather, terrain,
+                           false, sportMask(), lastFusion, normalEsElec);
+  gSoTipo = false;
+  gVoto = antes;
+  return (uint8_t)r.effect;
+}
+
+// O que a habilidade de entrada faz AO RIVAL. Saiu de habilidadDeEntrada
+// para a dupla poder repeti-lo contra o segundo rival: no Anil as duas
+// correm allOtherSideBattlers (233_Battle_AbilityEffects.rb:3545 e 3587).
+// O que os OUTROS DOIS em pista mudam num golpe (dupla): as habilidades que
+// ajudam o parceiro (DamageCalcFromAlly / FromTargetAlly, 009_Battle_Ability
+// Effects.rb:1799 e 1958), as auras e os Tesouros Funestos, que valem venham
+// de quem vierem. Os do proprio atacante e do alvo ja estao em computeHit.
+void Battle::ajudaDosAmigos(uint8_t from, uint16_t mv, HitResult &h) {
+  if (!h.damage || mv >= MOVE_COUNT) return;
+  const Combatant &att = side[from], &def = side[from ^ 1];
+  const MoveEntry &m = MOVE_TBL[mv];
+  const bool contraFisica = m.phys || m.fx == FX_VS_DEF;
+  const uint8_t tipo = tipoDoGolpe(from, mv);
+  uint32_t d = h.damage;
+  if (const Combatant *p = amigo[0]) {
+    const uint8_t a = p->abil();
+    if (a == AB_RELAY_BOOST && (p->abilArg() == 2 || !m.phys)) d = d * 13 / 10;
+    if (a == AB_STEELY && tipo == T_STEEL) d = d * 3 / 2;
+    if (a == AB_SUN_BOOST && weather == WE_SUN && m.phys) d = d * 3 / 2;
+    if (a == AB_PLUS_MINUS && att.abil() == AB_PLUS_MINUS && !m.phys) d = d * 3 / 2;
+  }
+  if (const Combatant *p = amigo[1])
+    if (p != &att && p->abil() == AB_SUN_BOOST && weather == WE_SUN && !contraFisica)
+      d = d * 2 / 3;
+  bool aura = (att.abil() == AB_AURA && att.abilArg() == tipo) ||
+              (def.abil() == AB_AURA && def.abilArg() == tipo);
+  const uint8_t meu = m.phys ? SG_ATK : SG_SPA, dele = contraFisica ? SG_DEF : SG_SPD;
+  // Quem tem o Tesouro nao sofre o seu; dois iguais nao se somam.
+  bool semA = (att.abil() == AB_RUIN && att.abilArg() == meu) ||
+              (def.abil() == AB_RUIN && def.abilArg() == meu);
+  bool semD = (def.abil() == AB_RUIN && def.abilArg() == dele) ||
+              (att.abil() == AB_RUIN && att.abilArg() == dele);
+  for (uint8_t i = 0; i < 2; i++) {
+    const Combatant *p = amigo[i];
+    if (!p) continue;
+    if (p->abil() == AB_AURA && p->abilArg() == tipo && !aura) { d = d * 4 / 3; aura = true; }
+    if (p->abil() != AB_RUIN) continue;
+    if (p->abilArg() == meu && !semA) { d = d * 3 / 4; semA = true; }
+    if (p->abilArg() == dele && !semD) { d = d * 4 / 3; semD = true; }
+  }
+  h.damage = (uint16_t)(d > 65535 ? 65535 : d ? d : 1);
+}
+
+void Battle::entradaContraOutro(uint8_t quien) {
+  Combatant &yo = side[quien];
+  Combatant &otro = side[quien ^ 1];
+  if (!yo.valid() || !otro.valid() || otro.fainted()) return;
+  if (yo.abil() == AB_ILLUMINATE && otro.applyStage(SG_ACC, -1, true))
+    startAbil[quien] = yo.ability;   // el Illuminate del Anil
+  if (yo.abil() == AB_INTIMIDATE) {
+    // INTIMIDACION, y lo que la contesta: a un PERRO GUARDIAN no le baja
+    // el ataque, se lo SUBE. Esta mitad solo estaba en el arranque del
+    // combate; relevando se perdia.
+    if (otro.abil() == AB_GUARD_DOG) {
+      if (otro.applyStage(SG_ATK, +1)) startAbil[quien ^ 1] = otro.ability;
+    } else if (otro.applyStage(SG_ATK, -1, true)) {
+      // `true` = viene de FUERA: la baja el rival, asi que la paran la
+      // Niebla y Cuerpo Puro.
+      startAbil[quien] = yo.ability;
+    }
+  }
+}
+
 void Battle::habilidadDeEntrada(uint8_t quien) {
   Combatant &yo = side[quien];
   Combatant &otro = side[quien ^ 1];
@@ -1803,8 +1906,7 @@ void Battle::habilidadDeEntrada(uint8_t quien) {
     terrainTurns = TERRAIN_TURNS;
     startAbil[quien] = yo.ability;
   }
-  if (yo.abil() == AB_ILLUMINATE && otro.applyStage(SG_ACC, -1, true))
-    startAbil[quien] = yo.ability;   // el Illuminate del Anil
+  entradaContraOutro(quien);
   if (yo.abil() == AB_STEAM_VEIL) {
     // VELO VAPOR saca el sol al entrar, como un Drought, pero por seis
     // turnos y con el tipo que absorbe en el arg (agua), asi que no
@@ -1816,17 +1918,6 @@ void Battle::habilidadDeEntrada(uint8_t quien) {
     weather = yo.abilArg();
     weatherTurns = WEATHER_TURNS;
     startAbil[quien] = yo.ability;
-  } else if (yo.abil() == AB_INTIMIDATE) {
-    // INTIMIDACION, y lo que la contesta: a un PERRO GUARDIAN no le baja
-    // el ataque, se lo SUBE. Esta mitad solo estaba en el arranque del
-    // combate; relevando se perdia.
-    if (otro.abil() == AB_GUARD_DOG) {
-      if (otro.applyStage(SG_ATK, +1)) startAbil[quien ^ 1] = otro.ability;
-    } else if (otro.applyStage(SG_ATK, -1, true)) {
-      // `true` = viene de FUERA: la baja el rival, asi que la paran la
-      // Niebla y Cuerpo Puro.
-      startAbil[quien] = yo.ability;
-    }
   }
 }
 
@@ -2422,18 +2513,26 @@ bool Battle::movesFirst(uint8_t a, uint8_t slotA, uint8_t slotB) const {
   bool lentoA = micelio(a, slotA), lentoB = micelio(b, slotB);
   if (lentoA != lentoB) return lentoB;
 
-  uint32_t sa = side[a].speStat(), sb = side[b].speStat();
+  uint32_t sa = velocidade(a), sb = velocidade(b);
+  // ESPACIO RARO da la vuelta SOLO a la velocidad: la prioridad, la Garra
+  // Rapida y Micofuerza ya se decidieron arriba, como en los juegos.
+  if (sa != sb) return trickRoom ? sa < sb : sa > sb;
+  return (btRand(2) == 0);  // empate: moneda al aire, como en el juego
+}
+
+// A velocidade de quem esta em side[a], com o que o CAMPO lhe soma (clima,
+// Viento Afin, Liviano...). Saiu do movesFirst na leva 92 para a dupla poder
+// ordenar quatro sem duplicar a lista.
+uint32_t Battle::velocidade(uint8_t a) const {
+  uint32_t sa = side[a].speStat();
   // Swift Swim, Chlorophyll y compania: en su clima, el doble. Va aqui y no
   // en speStat() porque el cielo lo sabe el combate, no el combatiente.
   // PODER GELIDO, del Anil: con nieve corre un 50% mas. La otra
   // mitad (el hielo que pega mas) va en la potencia.
   if (side[a].abil() == AB_GLACIAL && weather == WE_HAIL) sa = sa * 3 / 2;
-  if (side[b].abil() == AB_GLACIAL && weather == WE_HAIL) sb = sb * 3 / 2;
   if (side[a].abil() == AB_SPEED_WEATHER && weather == side[a].abilArg()) sa *= 2;
-  if (side[b].abil() == AB_SPEED_WEATHER && weather == side[b].abilArg()) sb *= 2;
   // Acometida (del Anil): el primer turno que sale, un 50% mas rapido.
   if (side[a].abil() == AB_BLITZ && side[a].turnsOut == 0) sa = sa * 3 / 2;
-  if (side[b].abil() == AB_BLITZ && side[b].turnsOut == 0) sb = sb * 3 / 2;
   // LIVIANO: el doble, pero solo si LARGO algo. Aqui ponia "con las
   // manos vacias" y un comentario diciendo que no habia forma de
   // distinguirlo: si la hay, y el Anil la usa —— el efecto Unburden se
@@ -2442,16 +2541,11 @@ bool Battle::movesFirst(uint8_t a, uint8_t slotA, uint8_t slotB) const {
   // corria el doble desde el primer turno y para siempre.
   if (side[a].abil() == AB_UNBURDEN && side[a].soltoAlgo &&
       side[a].item == IT_NONE) sa *= 2;
-  if (side[b].abil() == AB_UNBURDEN && side[b].soltoAlgo &&
-      side[b].item == IT_NONE) sb *= 2;
   // VIENTO AFIN: es del BANDO, asi que sobrevive al relevo. Por eso vale
   // la pena gastar un turno en el: no se lo lleva el que lo puso.
   if (tailwind[a]) sa *= 2;
-  if (tailwind[b]) sb *= 2;
-  // ESPACIO RARO da la vuelta SOLO a la velocidad: la prioridad, la Garra
-  // Rapida y Micofuerza ya se decidieron arriba, como en los juegos.
-  if (sa != sb) return trickRoom ? sa < sb : sa > sb;
-  return (btRand(2) == 0);  // empate: moneda al aire, como en el juego
+  if (pantano[a]) sa /= 2;
+  return sa;
 }
 
 uint8_t captureChance(const Combatant &foe, uint16_t myLevel,
@@ -2564,7 +2658,9 @@ static bool naoSaiEmpurrado(const Combatant &att, const Combatant &def) {
 // (pbCheckFormOnWeatherChange). useMoveDentro tiene 37 salidas; aqui
 // hay una.
 HitResult Battle::useMove(uint8_t from, uint8_t slot, uint16_t forzado) {
+  gVoto = votoCombo;
   HitResult r = useMoveDentro(from, slot, forzado);
+  gVoto = 0;
   syncForma(BT_PLAYER, 2);
   syncForma(BT_FOE, 2);
   return r;
@@ -2591,8 +2687,11 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // confundido se pierde el turno (y si es confusion, se pega a si mismo).
   // Si la pantalla ya lo pregunto para poder decirlo antes de anunciar el
   // golpe, esta es la misma respuesta; si nadie lo pregunto, se tira aqui.
-  r.blocked = att.peekBlock();
-  att.blockCache = 0xFF;          // consumida: el turno que viene, dado nuevo
+  // DUPLA (leva 92): no SEGUNDO alvo do mesmo golpe o dado ja foi tirado
+  // no primeiro. Tirar de novo deixaria o paralisado travar no meio do
+  // Terremoto, depois de ja ter acertado um.
+  r.blocked = outroAlvo ? (uint8_t)BLK_NONE : att.peekBlock();
+  if (!outroAlvo) att.blockCache = 0xFF;   // consumida: el turno que viene, dado nuevo
   if (r.blocked != BLK_NONE) {
     r.hits = 0;
     if (r.blocked == BLK_CONFUSED) {
@@ -2731,7 +2830,10 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // prioridad son Golpe Bajo, los de apoyo con Prankster y los que su
   // terreno adelanta; el PP se gasta igual, que es lo que dice la
   // ficha ("haciendoles consumir PP como si el mov. hubiera salido").
-  if ((def.abil() == AB_QUEENLY || quickGuard[from ^ 1]) &&
+  // Na dupla, a do parceiro do alvo cobre os dois (MoveBlocking corre o bando
+  // inteiro); o golpe no proprio parceiro nao e do rival e passa.
+  const bool majAmigo = amigo[1] && amigo[1]->abil() == AB_QUEENLY;
+  if (!alvoAliado && (def.abil() == AB_QUEENLY || majAmigo || quickGuard[from ^ 1]) &&
       att.moves[slot] < MOVE_COUNT) {
     // Majestad (habilidad) y Anticipo (golpe) hacen LO MISMO: cortar los
     // golpes de prioridad del otro. Comparten el sitio a proposito; si
@@ -2900,7 +3002,10 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // TwoTurnAttack pula o menu e o pbReducePP). Sem o `!soltando`, quem
   // subia com o ultimo PP descia como Forcejeo, o codigo que o traz de volta
   // nao rodava e ele ficava fora da tela o resto do combate (2026-11-13).
-  if (forzado == 0xFFFF && !soltando &&
+  // DUPLA: o segundo alvo nao paga PP (nem cai em Forcejeo por ter
+  // gastado o ultimo no primeiro alvo).
+  if (outroAlvo) {
+  } else if (forzado == 0xFFFF && !soltando &&
       (slot >= att.nMoves || att.usesLeft[slot] == 0)) {
     mv = MOVE_STRUGGLE;
   } else if (mv != MOVE_STRUGGLE && att.lockTurns == 0 && !soltando &&
@@ -3174,8 +3279,10 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // lanzo. Se resuelve lanzandolo del otro lado con el golpe forzado,
   // la misma pieza que usa Bailarin, y con el mismo guardia para que
   // dos Espejos no se lo devuelvan el uno al otro sin parar.
-  if (!dancing && def.abil() == AB_MAGIC_BOUNCE && mv < MOVE_COUNT &&
-      MOVE_TBL[mv].power == 0 && !def.fainted()) {
+  // So os que o Anil marca com `canMagicCoat?` (MV_MAGIC). Miraba solo que
+  // fuese de apoyo: la Danza Espada del que atacaba se la quedaba el rival.
+  if (!dancing && def.abil() == AB_MAGIC_BOUNCE && moveHas(mv, MV_MAGIC) &&
+      !alvoAliado && !def.fainted()) {
     r.failed = true;
     r.hits = 0;
     r.abilFired = def.ability;
@@ -3188,10 +3295,22 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
     return r;
   }
 
+  // TELEPATIA, na dupla: os golpes de DANO do parceiro nao lhe chegam
+  // (MoveImmunity:1126). No 1x1 faz outra coisa, ao entrar (ver sendOut).
+  if (alvoAliado && def.abil() == AB_TELEPATHY && mv < MOVE_COUNT &&
+      MOVE_TBL[mv].power > 0) {
+    r.failed = true;
+    r.hits = 0;
+    r.abilFired = def.ability;
+    r.abilOfDef = true;
+    turn++;
+    return r;
+  }
+
   // CUERPO AUREO: los golpes de ESTADO del rival no le hacen nada.
   // Se mira junto al Protect porque es lo mismo: el golpe no llega.
-  if (def.abil() == AB_GOOD_AS_GOLD && mv < MOVE_COUNT &&
-      MOVE_TBL[mv].power == 0 && from != (uint8_t)(from ^ 1)) {
+  // Solo los que le APUNTAN: subirse el ataque delante de el si vale.
+  if (def.abil() == AB_GOOD_AS_GOLD && (apoyoApuntado(mv) || apoiaParceiro(mv))) {
     r.failed = true;
     r.hits = 0;
     r.abilFired = def.ability;
@@ -3210,10 +3329,26 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // rival": dejaba pasar Onda Trueno, Toxico, Rayo Confuso, Espora,
   // Drenadoras, Mofa, Encore, Trapicheo y todas las bajadas de stats.
   // Lo decide tocaAlRival(), abajo.
-  if (def.protecting && mv < MOVE_COUNT && tocaAlRival(mv) &&
+  // VASTAGUARDIA: no bando do ALVO, para os golpes de mais de um alvo
+  // (171_Battler_UseMoveSuccessChecks.rb:342). Vale tambem para o
+  // Terremoto do proprio parceiro: ai o bando do alvo e o meu.
+  const bool vasta = mv < MOVE_COUNT && vastaGuarda[alvoAliado ? from : (from ^ 1)] &&
+                     (MOVE_TBL[mv].alvo == MA_RIVAIS || MOVE_TBL[mv].alvo == MA_TODOS);
+  // TRUCO DEFENSA: nenhum golpe de apoio apontado a alguem desse bando, nem
+  // os do proprio parceiro (UseMoveSuccessChecks:330). ESCUDO TATAMI: nenhum de
+  // dano, salvo o Puno Invisible (:434).
+  const uint8_t bandoDef = alvoAliado ? from : (uint8_t)(from ^ 1);
+  uint8_t escudo = 0;
+  if (trucoGuarda[bandoDef] && (apoyoApuntado(mv) || apoiaParceiro(mv))) escudo = 1;
+  else if (tatame[bandoDef] && mv < MOVE_COUNT && MOVE_TBL[mv].power > 0 &&
+           MOVE_TBL[mv].fx != FX_FEINT &&
+           !(att.abil() == AB_UNSEEN_FIST && moveHas(mv, MV_CONTACT))) escudo = 2;
+  if (escudo || vasta || (def.protecting && mv < MOVE_COUNT && tocaAlRival(mv) &&
       MOVE_TBL[mv].fx != FX_FEINT &&
-      !(att.abil() == AB_UNSEEN_FIST && moveHas(mv, MV_CONTACT))) {
+      !(att.abil() == AB_UNSEEN_FIST && moveHas(mv, MV_CONTACT)))) {
     r.blockedByProtect = true;
+    r.vasta = vasta && !escudo;
+    r.escudo = escudo;
     r.hits = 0;
     // Que se lo paren NO es fallar: el Anil lo salta al decidirlo
     // (169_Battler_UseMove.rb, `next if t.damageState.protected`). Pero
@@ -3228,10 +3363,38 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // SUSTITUTO: un golpe de APOYO contra el rival le da al muneco y no
   // hace nada. Los de sonido lo atraviesan, e Infiltracion tambien.
   if (def.subHp && mv < MOVE_COUNT && MOVE_TBL[mv].power == 0 &&
-      tocaAlRival(mv) && !atraviesaMuneco(mv, att)) {
+      (tocaAlRival(mv) || MOVE_TBL[mv].sx == SX_OTHER2_ATKSPA) && !atraviesaMuneco(mv, att)) {
     r.failed = true;
     r.hits = 0;
     att.lastFailed = true;
+    att.lastMove = mv;
+    att.lastSlot = slot;
+    turn++;
+    return r;
+  }
+  // O VOTO que espera pelo do parceiro: nao pega em ninguem, e para a Pataleta
+  // conta como falhado (PledgeMove, 005_Move_BaseEffects.rb:604).
+  if (votoEspera && mv < MOVE_COUNT && MOVE_TBL[mv].fx == FX_PLEDGE) {
+    r.espera = r.noDamage = true;
+    r.hits = 0;
+    r.sideFx = FX_PLEDGE;
+    att.lastFailed = true;
+    att.lastMove = mv;
+    att.lastSlot = slot;
+    turn++;
+    return r;
+  }
+  // BOLA DE POLEN num aliado: cura-lhe metade (HealAllyOrDamageFoe).
+  if (alvoAliado && mv < MOVE_COUNT && !strcmp(MOVE_TBL[mv].name, "POLLENPUFF")) {
+    const uint16_t falta = (uint16_t)(def.hpMax - def.hp);
+    r.noDamage = true;
+    r.hits = 0;
+    if (!falta || def.healBlockTurns) r.failed = true;
+    else {
+      r.healed = (uint16_t)(def.hpMax / 2 > falta ? falta : def.hpMax / 2);
+      def.hp = (uint16_t)(def.hp + r.healed);
+    }
+    att.lastFailed = r.failed;
     att.lastMove = mv;
     att.lastSlot = slot;
     turn++;
@@ -3330,6 +3493,17 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
     HitResult h = computeHit(att, def, mv, weather, terrain,
                              movedThisTurn[from ^ 1], sportMask(), lastFusion,
                              normalEsElec);
+    // DUPLA (leva 92): o golpe que pega em mais de um sai a 3/4, como o
+    // spread do Essentials. Quem liga e o controle da dupla; no 1x1 e false.
+    if (espalhado && h.damage) h.damage = (uint16_t)(h.damage * 3 / 4 ? h.damage * 3 / 4 : 1);
+    // REFUERZO: o parceiro o ajudou nesta ronda, x1,5 (177_Move_Usage
+    // Calculations.rb:393). COMPIESCOLTA: o parceiro do ALVO tira 1/4.
+    if (att.refuerzo && h.damage) {
+      uint32_t d = (uint32_t)h.damage * 3 / 2;
+      h.damage = (uint16_t)(d > 65535 ? 65535 : d);
+    }
+    if (amigoGuarda && h.damage) h.damage = (uint16_t)(h.damage * 3 / 4 ? h.damage * 3 / 4 : 1);
+    if (amigo[0] || amigo[1]) ajudaDosAmigos(from, mv, h);
     if (i == 0) r = h;                 // efectividad y critico del primero
     // El segundo zarpazo del Vinculo Familiar vale un cuarto.
     if (i > 0 && att.abil() == AB_PARENTAL) h.damage = (uint16_t)(h.damage / 4);
@@ -3490,7 +3664,7 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
       !def.fainted() && att.abil() != AB_SHEER_FORCE &&
       def.abil() != AB_NO_SECONDARY) {
     uint16_t prob = MOVE_TBL[mv].chance;
-    if (att.abil() == AB_SERENE_GRACE) prob = (uint16_t)(prob * 2);
+    if (att.abil() == AB_SERENE_GRACE || arcoIris[from]) prob = (uint16_t)(prob * 2);
     if ((uint32_t)btRand(100) < prob && !movedThisTurn[from ^ 1] &&
         def.abil() != AB_NO_FLINCH) {
       def.flinched = true;
@@ -3507,7 +3681,7 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
       MOVE_TBL[mv].fx == FX_SECRETPOWER && !def.fainted() &&
       att.abil() != AB_SHEER_FORCE && def.abil() != AB_NO_SECONDARY) {
     uint16_t prob = MOVE_TBL[mv].chance;
-    if (att.abil() == AB_SERENE_GRACE) prob = (uint16_t)(prob * 2);
+    if (att.abil() == AB_SERENE_GRACE || arcoIris[from]) prob = (uint16_t)(prob * 2);
     if ((uint32_t)btRand(100) < prob) {
       uint8_t e = terrain == TR_ELEC  ? EN_NONE
                 : terrain == TR_GRASS ? EN_GRASS
@@ -3618,14 +3792,14 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   if (r.damage && !over && mv < MOVE_COUNT &&
       MOVE_TBL[mv].fx == FX_DRAGONTAIL && !def.fainted() && !r.subHit) {
     const uint8_t alvo = (uint8_t)(from ^ 1);
-    if (!isTrainer) {
-      if (from == BT_PLAYER && def.level <= att.level) {
+    if (!arrastaOAlvo(from)) {
+      if (from == BT_PLAYER && def.level <= att.level && (!emDupla || alvoSozinho)) {
         over = true;
         fled = true;
         winner = 0xFF;
         r.sideFx = FX_DRAGONTAIL;
       }
-    } else if (from <= 1 && temReservas(alvo) && !att.fainted() &&
+    } else if (from <= 1 && temQuemEntre(alvo) && !att.fainted() &&
                !naoSaiEmpurrado(att, def)) {
       arrastado[alvo] = true;
       r.sideFx = FX_DRAGONTAIL;
@@ -3662,13 +3836,13 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
 
   // Ida y Vuelta: pega y se cambia. El motor no saca a nadie — eso es
   // cosa de quien maneja el banquillo —, asi que solo lo avisa.
-  if (r.damage && !over && mv < MOVE_COUNT &&
-      MOVE_TBL[mv].fx == FX_UTURN) {
-    if (from == BT_PLAYER) wantsSwitch = true;
-    // Com banco, de qualquer lado. Sem ninguem para entrar o Anil fica
-    // so com o dano (pbEndOfMoveUsageEffect nao acha substituto).
-    if (from <= 1 && temReservas(from)) querTrocar[from] = true;
-  }
+  // Com banco, de qualquer lado. Sem ninguem para entrar o Anil fica so com
+  // o dano (pbEndOfMoveUsageEffect nao acha substituto). Se tombou o bicho
+  // de um TREINADOR tambem sai: `over` ai so quer dizer que a tela ainda
+  // nao mandou o seguinte.
+  if (r.damage && (!over || (isTrainer && from == BT_PLAYER)) &&
+      mv < MOVE_COUNT && MOVE_TBL[mv].fx == FX_UTURN && !att.fainted())
+    pedeRelevo(from);
 
   // La RACHA de repetir el mismo golpe: la miran Corte Furia y Rodar,
   // que crecen mientras no cambies ni falles. Se lleva la cuenta aqui
@@ -3889,7 +4063,7 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
   // Y, como el flinch del propio golpe, solo si al rival le queda turno:
   // pegando el segundo no se amedrenta a nadie.
   if (r.damage && !over && att.abil() == AB_STENCH && !movedThisTurn[from ^ 1] &&
-      !def.fainted() && !def.flinched && btRand(100) < 10) {
+      !def.fainted() && !def.flinched && btRand(100) < (arcoIris[from] ? 20 : 10)) {
     def.flinched = true;
     r.abilFired = att.ability;
   }
@@ -4195,6 +4369,8 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
         weather = nuevo;
         weatherTurns = WEATHER_TURNS;
         r.weatherSet = nuevo;
+        // FRIA ACOGIDA: faz nevar E sai. Se o granizo falha, fica.
+        if (m.sx == SX_SWITCH_OUT) pedeRelevo(from);
         break;
       }
       case FX_T_ELEC:
@@ -4213,6 +4389,15 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
         // Con la vida llena FALLA, como en los juegos —— y como ya hace
         // FX_HEAL_QUARTER aqui mismo. Antes se gastaba el turno en
         // silencio: ni curaba ni decia nada.
+        // PULSO CURA, na dupla, e do ALVO (no 1x1 cura quem o usa).
+        if (emDupla && m.alvo == MA_UM_LONGE) {
+          const uint16_t falta = (uint16_t)(def.hpMax - def.hp);
+          if (!falta || def.healBlockTurns) { r.failed = true; break; }
+          r.healed = (uint16_t)((def.hpMax + 1) / 2);
+          if (r.healed > falta) r.healed = falta;
+          def.hp = (uint16_t)(def.hp + r.healed);
+          break;
+        }
         if (!hueco) { r.failed = true; break; }
         r.healed = (uint16_t)((att.hpMax + 1) / 2);
         if (r.healed > hueco) r.healed = hueco;
@@ -4674,6 +4859,86 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
         att.levitating = 5;
         r.sideFx = m.fx;
         break;
+      case FX_HELPING_HAND:
+        // REFUERZO: so no parceiro, e so se ele ainda nao se moveu nem
+        // ja foi ajudado (186_MoveEffects_ChangeMoveEffect.rb:431). No
+        // 1x1 nao ha parceiro: falha.
+        if (!alvoAliado || def.fainted() || def.refuerzo || movedThisTurn[from ^ 1]) {
+          r.failed = true;
+          break;
+        }
+        def.refuerzo = true;
+        r.sideFx = m.fx;
+        break;
+      case FX_FOLLOW_ME:
+        // SENUELO / POLVO IRA: o resto da ronda, os golpes de um so alvo
+        // dos rivais vem para ele. Com dois, manda o PRIMEIRO que usou.
+        att.senuelo = ++senueloN;
+        att.polvoIra = moveHas(att.moves[slot], MV_POWDER);
+        r.sideFx = m.fx;
+        break;
+      case FX_WIDE_GUARD:
+        if (vastaGuarda[from]) { r.failed = true; break; }
+        vastaGuarda[from] = true;
+        r.sideFx = m.fx;
+        break;
+      // ---- leva 92: os que faltavam de dupla -------------------------
+      case FX_CRAFTY_SHIELD:
+        if (trucoGuarda[from] || ultimoDaRonda(from)) { r.failed = true; break; }
+        trucoGuarda[from] = true;
+        r.sideFx = m.fx;
+        break;
+      case FX_MAT_BLOCK:
+        if (att.turnsOut > 0 || ultimoDaRonda(from)) { r.failed = true; break; }
+        tatame[from] = true;
+        r.sideFx = m.fx;
+        break;
+      case FX_COACHING:
+        // a subida da-a o sx, e so ao parceiro (ver apoiaParceiro)
+        if (!alvoAliado || (def.stage[SG_ATK] >= 6 && def.stage[SG_DEF] >= 6)) {
+          r.failed = true;
+          r.effect = 0;
+        }
+        break;
+      case FX_DRAGON_CHEER:
+        if (!alvoAliado || def.critStage > 0) { r.failed = true; break; }
+        def.critStage = def.type1() == T_DRAGON || def.type2() == T_DRAGON ? 2 : 1;
+        r.sideFx = m.fx;
+        break;
+      case FX_PLUSMINUS: {
+        const Combatant &q = apoiaParceiro(mv) ? def : att;
+        const uint8_t um = m.sx == SX_RAISE_ATKSPA ? SG_ATK : SG_DEF;
+        const uint8_t outro = m.sx == SX_RAISE_ATKSPA ? SG_SPA : SG_SPD;
+        if (q.abil() != AB_PLUS_MINUS || (q.stage[um] >= 6 && q.stage[outro] >= 6)) {
+          r.failed = true;
+          r.effect = 0;
+        }
+        break;
+      }
+      case FX_ALLY_SWITCH:
+        // Encadeado falha como o Protect, mas a TRES (Anil: ProtectRate *= 3).
+        if (podeVez) {
+          uint16_t de = 1;
+          for (uint8_t k = 0; k < att.protectRun; k++) de = (uint16_t)(de * 3);
+          if (att.cambio || (de > 1 && btRand(de) != 0)) { att.protectRun = 0; r.failed = true; break; }
+          att.cambio = true;
+          if (att.protectRun < 4) att.protectRun++;
+          r.sideFx = m.fx;
+          break;
+        }
+        r.failed = true;
+        break;
+      case FX_AFTER_YOU:
+      case FX_QUASH:
+      case FX_INSTRUCT:
+        // Mexem na FILA da ronda: quem sabe se da, e quem o faz, e a Dupla. No
+        // 1x1 so Cede Paso tem sentido (o outro ja ia a seguir).
+        if (emDupla ? !podeVez : (m.fx != FX_AFTER_YOU || movedThisTurn[from ^ 1])) {
+          r.failed = true;
+          break;
+        }
+        r.sideFx = m.fx;
+        break;
       case FX_QUICK_GUARD:
         // ANTICIPO: este turno, a su bando no le entran los golpes
         // de prioridad. Es el Protect de la prioridad.
@@ -4750,11 +5015,10 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
         // RELEVO: se cambia y le DEJA los stats al que entra. El motor no
         // saca a nadie (eso es del banquillo), asi que guarda el traspaso
         // y avisa, igual que Ida y Vuelta.
-        if (from > 1 || !temReservas(from)) { r.failed = true; break; }
+        if (from > 1 || !temQuemEntre(from)) { r.failed = true; break; }
         baton[from] = true;
         for (uint8_t i = 0; i < SG_COUNT; i++) batonStage[from][i] = att.stage[i];
-        if (from == BT_PLAYER) wantsSwitch = true;
-        querTrocar[from] = true;
+        pedeRelevo(from);
         r.sideFx = m.fx;
         break;
       case FX_INGRAIN:
@@ -4811,12 +5075,23 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
       case FX_HEAL_QUARTER:
         // GOTA VITAL y companía: en los juegos cura al equipo; aqui, sin
         // compañero en la pista, cura al que lo usa. Un cuarto.
-        if (!hueco) { r.failed = true; break; }
+        //
+        // Na dupla o controle chama outra vez com o parceiro em `def`. CURA
+        // SELVATICA e PLEGARIA LUNAR tiram tambem o estado, e so falham se
+        // nao ha nem vida nem estado que curar.
         {
-          uint16_t cura = (uint16_t)(att.hpMax / 4 ? att.hpMax / 4 : 1);
-          if (cura > hueco) cura = hueco;
-          att.hp = (uint16_t)(att.hp + cura);
+          Combatant &q = apoiaParceiro(mv) ? def : att;
+          const bool limpa = m.sx == SX_HEAL_STATUS && q.status != ST_NONE;
+          uint16_t cura = (uint16_t)(q.hpMax / 4 ? q.hpMax / 4 : 1);
+          if (q.healBlockTurns) cura = 0;
+          if (cura > q.hpMax - q.hp) cura = (uint16_t)(q.hpMax - q.hp);
+          if (!cura && !limpa) { r.failed = true; break; }
+          q.hp = (uint16_t)(q.hp + cura);
           r.healed = cura;
+          if (limpa) {
+            q.status = ST_NONE;
+            q.statusTurns = 0;
+          }
         }
         break;
       case FX_TORMENT:
@@ -4870,14 +5145,14 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
         // de nivel MAIOR que quem ruge tambem nao. Contra um time COM
         // BANCO (a batalha entre placas) arrasta: entra um sorteado.
         if (naoSaiEmpurrado(att, def)) { r.failed = true; break; }
-        if (isTrainer) {
+        if (arrastaOAlvo(from)) {
           const uint8_t alvo = (uint8_t)(from ^ 1);
-          if (from > 1 || !temReservas(alvo)) { r.failed = true; break; }
+          if (from > 1 || !temQuemEntre(alvo)) { r.failed = true; break; }
           arrastado[alvo] = true;
           r.sideFx = m.fx;
           break;
         }
-        if (def.level > att.level) { r.failed = true; break; }
+        if (def.level > att.level || (emDupla && !alvoSozinho)) { r.failed = true; break; }
         over = true;
         fled = true;            // ni ganaste ni perdiste: se fue
         winner = 0xFF;
@@ -5231,7 +5506,7 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
       // regalo: con el, Rayo Hielo deja de congelar.
     } else {
     uint16_t prob = m.chance;
-    if (!suyo && att.abil() == AB_SERENE_GRACE && prob < 100) prob = (uint16_t)(prob * 2);
+    if (!suyo && (att.abil() == AB_SERENE_GRACE || arcoIris[from]) && prob < 100) prob = (uint16_t)(prob * 2);
     // UM DADO POR IMPACTO no Anil (pbAdditionalEffect vive em
     // pbProcessMoveHit). Um so dado com a chance de "pelo menos um" da o
     // mesmo: Twineedle 20% x2 = 36%, Double Iron Bash 30% x2 = 51%.
@@ -5346,8 +5621,18 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
           else if (m.sx == SX_RAISE_ATKSPA) { a = SG_ATK; b = SG_SPA; }
           else if (m.sx == SX_RAISE_SPASPD) { a = SG_SPA; b = SG_SPD; }
           else if (m.sx == SX_RAISE_DEFSPD) { a = SG_DEF; b = SG_SPD; }
-          att.applyStage(b, +1);
-          if (att.applyStage(a, +1)) { r.stageWhich = a; r.stageDelta = +1; r.stageSelf = true; }
+          Combatant &q = apoiaParceiro(mv) ? def : att;   // Motivacion, Pinon Auxiliar
+          const bool sobeB = q.applyStage(b, +1);
+          if (q.applyStage(a, +1)) { r.stageWhich = a; r.stageDelta = +1; r.stageSelf = true; }
+          else if (sobeB) { r.stageWhich = b; r.stageDelta = +1; r.stageSelf = true; }
+          break;
+        }
+        // DECORACION: os dois ataques DO ALVO, dois escaloes.
+        case SX_OTHER2_ATKSPA: {
+          const bool e = def.applyStage(SG_SPA, +2, true);
+          const bool f = def.applyStage(SG_ATK, +2, true);
+          if (f || e) { r.stageWhich = f ? SG_ATK : SG_SPA; r.stageDelta = +2; }
+          else r.failed = true;
           break;
         }
         // DANZA ALETEO y GEOCONTROL: at.esp, def.esp y velocidad. El mapa
@@ -5436,9 +5721,17 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
           // Va aparte del bloque de arriba porque eso se lo aplica el que
           // pega a SI MISMO y esto es al otro — y porque lo del otro pasa
           // por `deFuera`, que es lo que respeta Niebla.
-          def.applyStage(SG_SPA, -1, true);
-          if (def.applyStage(SG_ATK, -1, true)) {
-            r.stageWhich = SG_ATK; r.stageDelta = -1;
+          {
+            const bool baixouE = def.applyStage(SG_SPA, -1, true);
+            const bool baixouA = def.applyStage(SG_ATK, -1, true);
+            if (baixouA) {
+              r.stageWhich = SG_ATK; r.stageDelta = -1;
+            } else if (baixouE) {
+              r.stageWhich = SG_SPA; r.stageDelta = -1;
+            }
+            // ULTIMA PALABRA: e o que a usa sai —— se baixou alguma coisa
+            // (no Anil o golpe que nao baixa nada falha, e quem falha fica).
+            if ((baixouA || baixouE) && m.fx == FX_UTURN) pedeRelevo(from);
           }
           break;
         default: {
@@ -5456,7 +5749,7 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
             }
           } else if (m.sx >= SX_RAISE_ATK && m.sx <= SX_RAISE_EVA) {
             uint8_t w = CUAL[m.sx - SX_RAISE_ATK];
-            if (att.applyStage(w, +1)) { r.stageWhich = w; r.stageDelta = +1; r.stageSelf = true; }
+            if ((apoiaParceiro(mv) ? def : att).applyStage(w, +1)) { r.stageWhich = w; r.stageDelta = +1; r.stageSelf = true; }
           } else if (m.sx >= SX_LOWER2_ATK && m.sx <= SX_LOWER2_EVA) {
             uint8_t w = CUAL[m.sx - SX_LOWER2_ATK];
             if (def.applyStage(w, -2, true)) {
@@ -5591,9 +5884,8 @@ HitResult Battle::useMoveDentro(uint8_t from, uint8_t slot, uint16_t forzado) {
       !fuerzaBruta(att, mv) &&
       def.hpMax && def.hp * 2 <= def.hpMax &&
       (def.hp + r.damage) * 2 > def.hpMax &&
-      from <= 1 && temReservas((uint8_t)(from ^ 1))) {
-    if ((uint8_t)(from ^ 1) == BT_PLAYER) wantsSwitch = true;
-    querTrocar[from ^ 1] = true;
+      from <= 1 && temQuemEntre((uint8_t)(from ^ 1))) {
+    pedeRelevo((uint8_t)(from ^ 1));
     r.abilFired = def.ability;
     r.abilOfDef = true;
   }
@@ -5657,11 +5949,15 @@ uint16_t Battle::endTurn(uint8_t who) {
   endHeal = 0;
   endHealItem = 0;
   // El par Fusion solo vale DENTRO del turno: al cerrarlo, se olvida.
-  if (who == 1) { lastFusion = 0; normalEsElec = false; }
+  // DUPLA (leva 92): o SEGUNDO bicho de um lado fecha so o que e dele.
+  // O que e do lado (Viento Afin, pantallas, Deseo...) e do campo (clima,
+  // Espacio Raro, Premonicion) fecha uma vez, com o primeiro.
+  const bool fechaLado = !soBicho;
+  if (who == 1 && fechaLado) { lastFusion = 0; normalEsElec = false; }
   // El aviso del golpe del futuro dura hasta que se cierra el turno
   // siguiente: es la ventana en la que la pantalla puede leerlo.
-  if (who == 0) { futureHitOn = 0xFF; futureHitDmg = 0; }
-  if (who == 0) { wishHealOn = 0xFF; wishHealAmt = 0; perishTick = 0xFF;
+  if (who == 0 && fechaLado) { futureHitOn = 0xFF; futureHitDmg = 0; }
+  if (who == 0 && fechaLado) { wishHealOn = 0xFF; wishHealAmt = 0; perishTick = 0xFF;
                   encoreFin = 0xFF; yawnDurmio = 0xFF;
                   climaFim = WE_NONE; sueloFim = TR_NONE; }
   // RESPIRO dura UN TURNO: al cerrarlo, el que lo uso vuelve a ser
@@ -5749,7 +6045,8 @@ uint16_t Battle::endTurn(uint8_t who) {
         }
         break;
       case AB_SPEED_BOOST:
-        if (c.applyStage(SG_SPE, +1)) endAbil = c.ability;
+        // ...mas nao na ronda em que entrou (Anil: turnCount > 0)
+        if (!entrouMeio[who] && c.applyStage(SG_SPE, +1)) endAbil = c.ability;
         break;
       case AB_POISON_HEAL:
         // el veneno le CURA. endOfTurnDamage ya se lo cobro, asi que aqui se
@@ -5778,7 +6075,10 @@ uint16_t Battle::endTurn(uint8_t who) {
   // Lleva un turno mas fuera. Lo mira Acometida, que solo vale el
   // primero. Va aqui, al cerrar, para que durante TODO el primer turno
   // el contador siga a cero.
-  if (c.turnsOut < 255) c.turnsOut++;
+  // A ronda em que entrou por relevo nao conta. Inicio Lento si la cuenta:
+  // en el Anil lleva su propio reloj, que baja en cada cierre.
+  if (c.turnsOut < 255 && (!entrouMeio[who] || c.abil() == AB_SLOW_START)) c.turnsOut++;
+  entrouMeio[who] = false;
   // Y se olvida quien se movio: empieza turno nuevo para este lado.
   movedThisTurn[who] = false;
   // El susto tambien se olvida. Dura UN turno (lo dice battle.h) y hasta
@@ -5813,18 +6113,18 @@ uint16_t Battle::endTurn(uint8_t who) {
 
   // El reloj del Alboroto, como el del clima, corre UNA vez por turno:
   // se descuenta al cerrar el segundo lado.
-  if (who == 1 && uproar) uproar--;
+  if (who == 1 && fechaLado && uproar) uproar--;
   // Los deportes, lo mismo: son del campo, no de un bando.
-  if (who == 1 && waterSport) waterSport--;
-  if (who == 1 && mudSport) mudSport--;
+  if (who == 1 && fechaLado && waterSport) waterSport--;
+  if (who == 1 && fechaLado && mudSport) mudSport--;
   // El Viento Afin SI es por bando, asi que se descuenta con su lado.
-  if (tailwind[who]) tailwind[who]--;
+  if (fechaLado && tailwind[who]) tailwind[who]--;
   // El Espacio Raro es del campo: una vez por turno, como el Alboroto.
-  if (who == 1 && trickRoom) trickRoom--;
+  if (who == 1 && fechaLado && trickRoom) trickRoom--;
 
   // DESEO: se cumple al cerrar el turno SIGUIENTE al que se pidio, en el
   // lado de quien lo pidio, y cura al que este alli. Anticura lo tira.
-  if (wishTurns[who] && --wishTurns[who] == 0) {
+  if (fechaLado && wishTurns[who] && --wishTurns[who] == 0) {
     Combatant &q = side[who];
     uint16_t cura = wishAmt[who];
     wishAmt[who] = 0;
@@ -5840,7 +6140,7 @@ uint16_t Battle::endTurn(uint8_t who) {
   // PREMONICION: los dos relojes se miran al cerrar el segundo lado, por
   // lo mismo que el clima. Cuando uno llega a cero, el golpe cae sobre
   // el OTRO bando — el que lo lanzo ya puede no estar ahi.
-  if (who == 1) {
+  if (who == 1 && fechaLado) {
     for (uint8_t q = 0; q < 2; q++) {
       if (!futureTurns[q] || --futureTurns[q]) continue;
       Combatant &victima = side[q ^ 1];
@@ -5999,7 +6299,8 @@ uint16_t Battle::endTurn(uint8_t who) {
 
   // Lo que dura un solo turno se apaga aqui. Y si NO se protegio este turno,
   // la racha se rompe: encadenar Protect solo penaliza si es seguido.
-  if (!c.protecting && !c.enduring) c.protectRun = 0;
+  if (!c.protecting && !c.enduring && !c.cambio) c.protectRun = 0;
+  c.cambio = false;
   c.protecting = false;
   c.enduring = false;
   c.tookPhys = c.tookSpec = 0;
@@ -6014,7 +6315,7 @@ uint16_t Battle::endTurn(uint8_t who) {
 
   // El reloj de las pantallas corre en el LADO, no en el bicho: si corre
   // en el bicho, relevar lo para (o lo duplica).
-  for (uint8_t k = 0; k < PA_COUNT; k++)
+  for (uint8_t k = 0; k < PA_COUNT && fechaLado; k++)
     if (pantalla[who][k]) pantalla[who][k]--;
   espejaPantallas(who);
   if (c.tauntTurns) c.tauntTurns--;
@@ -6030,9 +6331,13 @@ uint16_t Battle::endTurn(uint8_t who) {
   if (c.levitating) c.levitating--;
   // El Conjuro y el Anticipo son de BANDO. El Anticipo dura ESTE
   // turno, asi que se apaga; el Conjuro cuenta cinco.
-  if (luckyChant[who]) luckyChant[who]--;
+  if (fechaLado && luckyChant[who]) luckyChant[who]--;
   c.chanted = luckyChant[who] > 0;
-  quickGuard[who] = false;
+  if (fechaLado) quickGuard[who] = false;
+  if (fechaLado) { vastaGuarda[who] = trucoGuarda[who] = tatame[who] = false; senueloN = 0; }
+  c.refuerzo = false;
+  c.senuelo = 0;
+  c.polvoIra = false;
   // La venganza dura UN turno: si durase mas, Represalia pegaria el
   // doble el resto del combate por una caida de hace diez turnos.
   //
@@ -6041,7 +6346,7 @@ uint16_t Battle::endTurn(uint8_t who) {
   // turno en que cayo el companero, asi que no llegaba viva a ninguna
   // parte. Y el relevo la borraba antes todavia, al copiar la ficha
   // guardada: por eso ahora el contador es del LADO.
-  if (vengefulSide[who]) vengefulSide[who]--;
+  if (fechaLado && vengefulSide[who]) vengefulSide[who]--;
   c.vengeful = vengefulSide[who] > 0;
   if (c.disableTurns && --c.disableTurns == 0) c.disabledSlot = 0xFF;
   // Y se acaba tambien si al golpe se le gastaron los PP.
@@ -6065,10 +6370,10 @@ uint16_t Battle::endTurn(uint8_t who) {
 
   // El reloj del clima corre UNA vez por turno, no una por bando: se descuenta
   // al cerrar el segundo lado. El del suelo igual.
-  if (who == 1 && weatherTurns) {
+  if (who == 1 && fechaLado && weatherTurns) {
     if (--weatherTurns == 0) { climaFim = weather; weather = WE_NONE; }
   }
-  if (who == 1 && terrainTurns) {
+  if (who == 1 && fechaLado && terrainTurns) {
     if (--terrainTurns == 0) { sueloFim = terrain; terrain = TR_NONE; }
   }
 
@@ -6129,9 +6434,10 @@ uint16_t Battle::regenOnSwitch(uint8_t quien) {
   // BATERIA y PUNTO FUERTE dejan preparado al siguiente. Va aqui, en el
   // mismo sitio que De Cero a Heroe, porque es el unico punto donde se
   // sabe QUIEN se esta retirando.
-  if (quien <= 1 && side[quien].abil() == AB_RELAY_BOOST)
+  // (Na dupla ha parceiro de verdade: ver ajudaDosAmigos e Dupla::fechaRonda.)
+  if (quien <= 1 && !emDupla && side[quien].abil() == AB_RELAY_BOOST)
     relayBoost[quien] = side[quien].abilArg();
-  if (quien <= 1 && side[quien].abil() == AB_RELAY_CURE)
+  if (quien <= 1 && !emDupla && side[quien].abil() == AB_RELAY_CURE)
     relayCure[quien] = true;
   if (quien > 1) return 0;
   Combatant &c = side[quien];
@@ -6154,6 +6460,7 @@ void Battle::sendOut(uint8_t quien, const Combatant &c, bool porGusto) {
     futureDe[quien] = side[quien];
     for (uint8_t i = 0; i < SG_COUNT; i++) futureDe[quien].stage[i] = 0;
   }
+  if (quien <= 1) entrouMeio[quien] = side[quien].valid() && !side[quien].fainted();
   side[quien] = c;
   Combatant &yo = side[quien];
   yo.bform = -1;          // la forma de combate era del que estaba
@@ -6222,6 +6529,7 @@ void Battle::sendOut(uint8_t quien, const Combatant &c, bool porGusto) {
   yo.protecting = false;
   yo.enduring = false;
   yo.protectRun = 0;
+  yo.cambio = false;
   // DESEO CURACION / DANZA LUNAR: el que entra por este lado llega
   // entero. Va aqui, con el bicho ya copiado, porque es a EL a quien le
   // toca. Sin esto los dos golpes eran solo el precio: caer y nada mas.
@@ -6275,7 +6583,7 @@ void Battle::sendOut(uint8_t quien, const Combatant &c, bool porGusto) {
   // limpia `protecting` (es un flag de un solo turno) y ponerlo antes
   // era ponerlo para que lo borraran dos lineas despues. Me costo un
   // test en rojo darme cuenta.
-  if (yo.abil() == AB_TELEPATHY) yo.protecting = true;
+  if (yo.abil() == AB_TELEPATHY && !emDupla) yo.protecting = true;
 
   // Frisk tambien se asoma al relevar, no solo al empezar el combate.
   forewarned[quien] = 0xFFFF;
@@ -6377,6 +6685,12 @@ uint8_t Battle::pickFoeMove() const {
           (fx == FX_HEALBLOCK && def.healBlockTurns) ||
           (fx == FX_TRICKROOM && trickRoom) ||
           (fx == FX_NORETREAT && att.noRetreat))
+        util = false;
+      // Os que so servem a um PARCEIRO: sem ele falham, e Decoracion daria o
+      // ataque ao rival. O Anil tambem os pontua a zero sozinho.
+      if (!iaParceiro &&
+          (m.alvo == MA_PARCEIRO || m.alvo == MA_PARCEIROS || m.sx == SX_OTHER2_ATKSPA ||
+           fx == FX_AFTER_YOU || fx == FX_QUASH || fx == FX_INSTRUCT || fx == FX_ALLY_SWITCH))
         util = false;
       est = util ? 70 * 100 : 0;
     } else {

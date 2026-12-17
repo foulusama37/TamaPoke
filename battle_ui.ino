@@ -138,6 +138,7 @@ static void pvpRelogioTick(uint32_t now);
 bool pvpSegue();
 void pvpDecide(uint8_t lado, const DueloDecisao &d);
 static bool pvpMeioDoTurno();
+static bool btMeioDoTurno();
 static void pvpDesmaio();
 static void pvpFecha();
 static void pvpAbreTurno();
@@ -483,6 +484,7 @@ void battleStart(int16_t foeDex, uint16_t foeLevel, int8_t gym,
   bt.mySlot = pet.mainSlot;
   bt.partyScroll = 0;
   bt.mustSwitch = false;
+  bt.relevoGolpe = false;
   btSyncReserves();
   pet.travaCaido = true;    // caiu, fica caido ate o fim (ver pet.h)
   bt.open = true;
@@ -1029,6 +1031,7 @@ static void battleClose() {
   bt.open = false;
   bt.bg = -1;
   bt.mustSwitch = false;
+  bt.relevoGolpe = false;
   foePmd.unload();
   foePmdFor = -1;
   foePmdTried = -1;
@@ -1279,8 +1282,10 @@ static uint8_t btSupportFx(uint16_t mv) {
     case FX_AQUARING: case FX_LEECHSEED:
       return FXS_HEAL;
     case FX_PROTECT: case FX_ENDURE: case FX_REFLECT: case FX_LIGHTSCREEN:
-    case FX_SAFEGUARD:
+    case FX_SAFEGUARD: case FX_CRAFTY_SHIELD: case FX_MAT_BLOCK:
       return FXS_GUARD;
+    case FX_DRAGON_CHEER:
+      return FXS_RAISE;
     default: break;
   }
   // Los estados tambien se quedan con su tipo; lo que cambia de verdad son
@@ -1297,7 +1302,8 @@ static uint8_t btSupportFx(uint16_t mv) {
   // el enum creciendo por el final se rompe sin avisar.
   if (m.sx == SX_RAISE_ATKACC || m.sx == SX_RAISE_SPASPDSPE ||
       m.sx == SX_RAISE2_SPASPDSPE || m.sx == SX_RAISE3_SPA ||
-      m.sx == SX_RAISE_SPASPD_CURA || m.sx == SX_RAISE3_ATK_KO)
+      m.sx == SX_RAISE_SPASPD_CURA || m.sx == SX_RAISE3_ATK_KO ||
+      m.sx == SX_OTHER2_ATKSPA)
     return FXS_RAISE;
   if (m.sx == SX_LOWER2_SPA_ATR) return FXS_LOWER;
   if (m.fx == FX_BELLYDRUM || m.fx == FX_FOCUSENERGY) return FXS_RAISE;
@@ -1328,6 +1334,9 @@ static bool btFxSobreUnoMismo(uint16_t mv, const HitResult &r) {
     case FX_HEAL_BELL:
     case FX_PSYCHUP:
     case FX_TRANSFORM:
+    case FX_CRAFTY_SHIELD:
+    case FX_MAT_BLOCK:
+    case FX_ALLY_SWITCH:
       return true;
     default:
       return false;
@@ -1524,8 +1533,265 @@ static bool btCaidoAgora(uint8_t s) {
   return true;
 }
 
+// A frase de um efeito que o motor marcou em bt.last.sideFx (telas,
+// armadilhas, marcas). Saiu de dentro do battleTick na leva 92 para a tela
+// de dupla contar os mesmos efeitos: la o switch nao existia e NENHUM destes
+// golpes dizia nada. Devolve false se nao ha frase. auditoria.py le este
+// switch para saber o que a tela conta.
+// Parado por um escudo do lado inteiro (Truco Defensa, o tatami): nao foi o
+// bicho que se protegeu.
+static bool btEscudoMsg() {
+  if (!bt.last.escudo) return false;
+  snprintf(bt.msg, sizeof(bt.msg), "%s",
+           T(bt.last.escudo == 2 ? S_BM_MAT_BLOCKED : S_BM_CRAFTY_SHIELD));
+  return true;
+}
+
+static bool btSideFxMsg() {
+  if (!bt.last.sideFx) return false;
+  const char *yo = dexName(bt.b.side[bt.acting].pareceDex());
+  const char *el = dexName(bt.b.side[bt.acting ^ 1].pareceDex());
+  switch (bt.last.sideFx) {
+    case FX_REFLECT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_REFLECT_WENT_UP)); break;
+    case FX_LIGHTSCREEN: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LIGHT_SCREEN_WENT_UP)); break;
+    case FX_SAFEGUARD:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_COVERED), yo); break;
+    case FX_PROTECT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BRACED_ITSELF), yo); break;
+    case FX_ENDURE:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_DUG_IN), yo); break;
+    case FX_HAZE:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ALL_STATS_WENT_BACK)); break;
+    case FX_CLEAR_TARGET: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_STATS_RESET), el); break;
+    case FX_PSYCHUP:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_COPIED_THE_STATS), yo); break;
+    case FX_FOCUSENERGY: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FIRED_UP), yo); break;
+    case FX_LASERFOCUS:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FOCUSED), yo); break;
+    case FX_MINDREADER:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TOOK_AIM), yo); break;
+    case FX_LEECHSEED:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_SEEDED), el); break;
+    // Solo la pone un FANTASMA, y le cuesta media vida. Con los
+    // dos nombres (15 chars el mas largo) no cabe nada mas en
+    // los 44 de bt.msg: lo que paga se lee en su barra de PS.
+    case FX_CURSE:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CURSED), yo, el); break;
+    // PURIFICACION le quita el estado AL OTRO, que es lo que
+    // nadie se espera de un golpe que ademas te cura: sin la
+    // frase parece que solo se curo quien lo uso.
+    case FX_PURIFY:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_PURIFIED), el); break;
+    // AUTOTOMIA y LIMPIEZA cambian algo que no se ve en ninguna
+    // barra —— el peso y las trampas del campo ——, asi que sin
+    // frase parecen un golpe que no hizo nada.
+    case FX_AUTOTOMIZE:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_NIMBLE), yo); break;
+    case FX_TIDYUP:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_THE_FIELD_WAS_TIDIED)); break;
+    // RESPIRO: lo que se ve es la cura, y lo que DECIDE el
+    // turno es el tipo que acaba de perder. Sin la frase, el
+    // Terremoto que de pronto le alcanza parece un fallo.
+    case FX_ROOST:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LANDED_TO_REST), yo); break;
+    case FX_DEFOG:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_THE_FIELD_WAS_CLEARED)); break;
+    // Los tres del lote que estaba fuera de la tabla y que
+    // no cambian ninguna barra: sin frase parecen un turno
+    // tirado a la basura.
+    case FX_REFRESH:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SHOOK_IT_OFF), yo); break;
+    case FX_RECYCLE:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_ITS_BERRY_BACK), yo); break;
+    case FX_MIRACLE_EYE: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_IDENTIFIED), el); break;
+    case FX_HIT_AND_SEED: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_SEEDED), el); break;
+    case FX_SALT_CURE:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_BEING_SALTED), el); break;
+    case FX_AQUARING:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MADE_A_VEIL), yo); break;
+    case FX_DISABLE:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_DISABLED), el); break;
+    case FX_ENCORE:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_AN_ENCORE), el); break;
+    case FX_SPITE:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LOST_SOME_PP), el); break;
+    // LAZO DESTINO y RENCOR: los dos MARCAN y no pasa nada
+    // visible hasta que el marcado cae. Sin la frase, usarlos
+    // parece gastar el turno en nada —— que es justo lo que
+    // canto la guarda de auditoria.py al implementarlos.
+    case FX_DESTINY_BOND:
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_TAKING_YOU_DOWN), yo);
+      break;
+    case FX_GRUDGE:
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BEARS_A_GRUDGE), yo);
+      break;
+    // Los dos que COPIAN. Sin estas lineas la guarda de
+    // auditoria.py salto en cuanto se implementaron, y con
+    // razon: el Ditto se transformaba y en pantalla no pasaba
+    // nada, que es exactamente como se ve un golpe que fallo.
+    case FX_TRANSFORM:
+      // `yo` NO sirve aqui: sale de asDex, que la transformacion
+      // acaba de cambiar, y diria "Bulbasaur se transformo en
+      // Bulbasaur". El nombre de verdad del que copia vive en
+      // `dex`, que es justo para esto que esta separado.
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TRANSFORMED_INTO),
+               dexName(bt.b.side[bt.acting].dex), el);
+      break;
+    case FX_SKETCH:
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SKETCHED_MOVE), yo, el);
+      break;
+    // Los diecinueve que se aplicaban EN SILENCIO. Los encontre
+    // comparando los FX que el motor marca con los que esta
+    // lista sabia contar: eran 34 contra 15. Una trampa que se
+    // pone sin que nadie lo diga parece un golpe que no hizo
+    // nada, y el jugador no tiene forma de enterarse.
+    case FX_TAUNT:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FELL_FOR_THE_TAUNT), el); break;
+    case FX_TORMENT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_TORMENTED), el); break;
+    case FX_IMPRISON:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SEALED_ITS_MOVES), yo); break;
+    case FX_FORESIGHT:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_IDENTIFIED), el); break;
+    case FX_TRAP:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_ESCAPE), el); break;
+    case FX_ROAR:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_BLOWN_AWAY), el); break;
+    case FX_DRAGONTAIL:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_DRAGGED_OUT), el); break;
+    case FX_MIST:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_SHROUDED_IN_MIST), yo); break;
+    case FX_HEAL_BELL:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_BELL_CHIMED)); break;
+    case FX_GASTRO:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ABILITY_WAS_SUPPRESSED), el); break;
+    case FX_ENTRAIN:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_A_NEW_ABILITY), el); break;
+    case FX_BATON:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PASSED_IT_ON), yo); break;
+    case FX_TAILWIND:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_TAILWIND_BLEW)); break;
+    case FX_TRICKROOM:
+      snprintf(bt.msg, sizeof(bt.msg), bt.b.trickRoom
+               ? T(S_BM_THE_DIMENSIONS_WERE_TWISTED)
+               : T(S_BM_THE_TWISTED_DIMENSIONS_RETURNED));
+      break;
+    case FX_YAWN:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GREW_DROWSY), el); break;
+    case FX_NORETREAT:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_NO_LONGER_ESCAPE), yo); break;
+    case FX_SUBSTITUTE:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PUT_IN_A_SUBSTITUTE), yo); break;
+    case FX_WISH:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MADE_A_WISH), yo); break;
+    case FX_PERISH:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ALL_WHO_HEARD_THE)); break;
+    case FX_EMBARGO:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_USE_ITEMS), el); break;
+    case FX_HEALBLOCK:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_PREVENTED_FROM_HEALING), el); break;
+    case FX_WATERSPORT:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FIRE_POWER_WEAKENED)); break;
+    case FX_MUDSPORT:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ELECTRICITY_WEAKENED)); break;
+    case FX_ROCKS:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ROCKS_FLOAT_AROUND), el); break;
+    case FX_SPIKES:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SPIKES_LITTER_SIDE), el); break;
+    case FX_TSPIKES:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TOXIC_SPIKES_WERE_LAID)); break;
+    case FX_WEB:         snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_STICKY_WEB_WAS)); break;
+    case FX_SOAK:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_WATER_TYPE), el); break;
+    case FX_WORRY_SEED:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_SLEEP_NOW), el); break;
+    case FX_LUCKY_CHANT: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_NO_MORE_CRITICAL_HITS)); break;
+    case FX_ATTRACT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FELL_IN_LOVE), el); break;
+    case FX_MAGNET_RISE: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FLOATING), yo); break;
+    case FX_QUICK_GUARD: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_BRACED_FOR_SPEED), yo); break;
+    // leva 92, golpes de dupla. No REFUERZO o "el" e o PARCEIRO (o motor
+    // recebe o aliado emprestado no lado de la).
+    case FX_HELPING_HAND: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_READY_TO_HELP), yo, el); break;
+    case FX_FOLLOW_ME:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CENTER_OF_ATTENTION), yo); break;
+    case FX_WIDE_GUARD:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WIDE_GUARD)); break;
+    case FX_CRAFTY_SHIELD: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CRAFTY_SHIELD)); break;
+    case FX_MAT_BLOCK:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MAT_UP), yo); break;
+    case FX_DRAGON_CHEER: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FIRED_UP), el); break;
+    case FX_AFTER_YOU:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TOOK_THE_OFFER), el); break;
+    case FX_QUASH:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MOVE_POSTPONED), el); break;
+    case FX_INSTRUCT:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FOLLOWED_ORDERS), el); break;
+    case FX_ALLY_SWITCH: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SWITCHED_PLACES), yo, el); break;
+    // o campo que dois Votos juntos deixam (o tipo do golpe combinado)
+    case FX_PLEDGE:
+      if (bt.last.combo == T_WATER)      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_RAINBOW));
+      else if (bt.last.combo == T_FIRE)  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SEA_OF_FIRE), el);
+      else if (bt.last.combo == T_GRASS) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SWAMP), el);
+      else bt.msg[0] = 0;
+      break;
+    default:             bt.msg[0] = 0; break;
+  }
+  return bt.msg[0] != 0;
+}
+
+// Depois do golpe: o proximo aviso da cola, em bt.msg, ou false se acabou.
+// Le bt.last e side[bt.acting]; usam-no o 1x1 e a dupla.
+static bool btProximoAviso() {
+  // Cola de avisos posteriores al golpe, uno por paso: drenaje, retroceso,
+  // estado y por fin el desgaste de veneno/quemadura al cerrar el turno.
+  if (bt.extraStep == 0) {
+    bt.extraStep = 1;
+    // La habilidad va la PRIMERA de la cola: explica lo que viene detras.
+    // Un formato unico vale para las 56, porque el efecto ya lo cuenta el
+    // mensaje siguiente ("Static!" y luego "X is paralyzed!").
+    if (bt.last.abilFired) {
+      uint8_t lado = bt.last.abilOfDef ? (bt.acting ^ 1) : bt.acting;
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ABILITY),
+               dexName(bt.b.side[lado].pareceDex()), abilName(bt.last.abilFired));
+      return true;
+    }
+    if (bt.last.weatherSet) {
+      static const StrId CIELO[] = { S_BM_THE_SUNLIGHT_TURNED_HARSH,
+                                     S_BM_IT_STARTED_TO_RAIN,
+                                     S_BM_A_SANDSTORM_KICKED_UP,
+                                     S_BM_IT_STARTED_TO_HAIL };
+      snprintf(bt.msg, sizeof(bt.msg), "%s", T(CIELO[bt.last.weatherSet - 1]));
+      return true;
+    }
+    if (bt.last.terrainSet) {
+      static const StrId SUELO[] = { S_BM_ELECTRICITY_RAN_ON_THE,
+                                     S_BM_GRASS_GREW_ON_THE,
+                                     S_BM_MIST_SWIRLED_ON_THE,
+                                     S_BM_THE_GROUND_GOT_WEIRD };
+      static_assert(sizeof(SUELO) / sizeof(SUELO[0]) == TR_PSY,
+                    "falta el aviso de algun terreno");
+      snprintf(bt.msg, sizeof(bt.msg), "%s", T(SUELO[bt.last.terrainSet - 1]));
+      return true;
+    }
+    if (bt.last.healed) {
+      // drenar es quitarselo al otro; curarse es otra cosa y se cuenta
+      // distinto, o parece que Recover le hace dano al rival
+      snprintf(bt.msg, sizeof(bt.msg),
+               bt.last.noDamage ? T(S_BM_REGAINED_HEALTH) : T(S_BM_DRAINED_HEALTH),
+               dexName(bt.b.side[bt.acting].pareceDex()));
+      return true;
+    }
+    if (btSideFxMsg()) return true;
+  }
+  if (bt.extraStep == 1) {
+    // LOS OBJETOS que cambian de manos. El motor lo marcaba desde hace
+    // tiempo y la pantalla no decia nada: te quedabas sin objeto sin
+    // saber cuando. Se queda en el paso 1 hasta haberlo dicho.
+    if (bt.last.itemSwap) {
+      bt.last.itemSwap = false;
+      bt.last.itemStolen = bt.last.itemLost = IT_NONE;
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SWITCHED_ITEMS),
+               dexName(bt.b.side[bt.acting].pareceDex()));
+      return true;
+    }
+    if (bt.last.itemStolen != IT_NONE) {
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_STOLE),
+               dexName(bt.b.side[bt.acting].pareceDex()),
+               itemName(bt.last.itemStolen));
+      bt.last.itemStolen = IT_NONE;
+      return true;
+    }
+    if (bt.last.itemLost != IT_NONE) {
+      // Desarme se lo tira al otro; Lanzamiento tira el propio.
+      uint8_t de = bt.last.itemLostSelf ? bt.acting : (uint8_t)(bt.acting ^ 1);
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LOST),
+               dexName(bt.b.side[de].pareceDex()),
+               itemName(bt.last.itemLost));
+      bt.last.itemLost = IT_NONE;
+      return true;
+    }
+    bt.extraStep = 2;
+    if (bt.last.recoil) {
+      // "¡X ha fallado y se ha caido al suelo!" del Anil.
+      snprintf(bt.msg, sizeof(bt.msg),
+               bt.last.crashed ? T(S_BM_KEPT_GOING_AND_CRASHED)
+                               : T(S_BM_TOOK_RECOIL),
+               dexName(bt.b.side[bt.acting].pareceDex()));
+      return true;
+    }
+  }
+  if (bt.extraStep == 2) {
+    bt.extraStep = 3;
+    if (btStatusMsg(bt.last)) return true;
+  }
+  if (bt.extraStep == 3) {
+    bt.extraStep = 4;
+    if (bt.last.trapped) {
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_ESCAPE),
+               dexName(bt.b.side[bt.acting ^ 1].pareceDex()));
+      return true;
+    }
+  }
+  if (bt.extraStep == 4) {
+    bt.extraStep = 9;
+    if (bt.last.selfConfused) {
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_CONFUSED),
+               dexName(bt.b.side[bt.acting].pareceDex()));
+      return true;
+    }
+  }
+  return false;
+}
+
 void battleTick() {
   if (!bt.open) return;
+  if (bt.dupla) { duplaTick(); return; }
   uint32_t now = millis();
   // La bolsa y la captura tienen sus propias fases (capture.ino) y
   // algunas NO caducan por reloj (la bolsa espera al jugador), asi que
@@ -1812,8 +2078,9 @@ void battleTick() {
         break;
       }
       if (bt.last.blockedByProtect) {
-        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PROTECTED_ITSELF),
-                 dexName(bt.b.side[bt.acting ^ 1].pareceDex()));
+        if (!btEscudoMsg())
+          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PROTECTED_ITSELF),
+                   dexName(bt.b.side[bt.acting ^ 1].pareceDex()));
         bt.phase = BP_MSG;
         // Si se estrello contra el escudo, el paso 1 es quien lo cuenta.
         bt.extraStep = bt.last.crashed ? 1 : 9;
@@ -1887,230 +2154,7 @@ void battleTick() {
     }
 
     case BP_MSG:
-      // Cola de avisos posteriores al golpe, uno por paso: drenaje, retroceso,
-      // estado y por fin el desgaste de veneno/quemadura al cerrar el turno.
-      if (bt.extraStep == 0) {
-        bt.extraStep = 1;
-        // La habilidad va la PRIMERA de la cola: explica lo que viene detras.
-        // Un formato unico vale para las 56, porque el efecto ya lo cuenta el
-        // mensaje siguiente ("Static!" y luego "X is paralyzed!").
-        if (bt.last.abilFired) {
-          uint8_t lado = bt.last.abilOfDef ? (bt.acting ^ 1) : bt.acting;
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ABILITY),
-                   dexName(bt.b.side[lado].pareceDex()), abilName(bt.last.abilFired));
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.weatherSet) {
-          static const StrId CIELO[] = { S_BM_THE_SUNLIGHT_TURNED_HARSH,
-                                         S_BM_IT_STARTED_TO_RAIN,
-                                         S_BM_A_SANDSTORM_KICKED_UP,
-                                         S_BM_IT_STARTED_TO_HAIL };
-          snprintf(bt.msg, sizeof(bt.msg), "%s", T(CIELO[bt.last.weatherSet - 1]));
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.terrainSet) {
-          static const StrId SUELO[] = { S_BM_ELECTRICITY_RAN_ON_THE,
-                                         S_BM_GRASS_GREW_ON_THE,
-                                         S_BM_MIST_SWIRLED_ON_THE,
-                                         S_BM_THE_GROUND_GOT_WEIRD };
-          static_assert(sizeof(SUELO) / sizeof(SUELO[0]) == TR_PSY,
-                        "falta el aviso de algun terreno");
-          snprintf(bt.msg, sizeof(bt.msg), "%s", T(SUELO[bt.last.terrainSet - 1]));
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.healed) {
-          // drenar es quitarselo al otro; curarse es otra cosa y se cuenta
-          // distinto, o parece que Recover le hace dano al rival
-          snprintf(bt.msg, sizeof(bt.msg),
-                   bt.last.noDamage ? T(S_BM_REGAINED_HEALTH) : T(S_BM_DRAINED_HEALTH),
-                   dexName(bt.b.side[bt.acting].pareceDex()));
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.sideFx) {
-          const char *yo = dexName(bt.b.side[bt.acting].pareceDex());
-          const char *el = dexName(bt.b.side[bt.acting ^ 1].pareceDex());
-          switch (bt.last.sideFx) {
-            case FX_REFLECT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_REFLECT_WENT_UP)); break;
-            case FX_LIGHTSCREEN: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LIGHT_SCREEN_WENT_UP)); break;
-            case FX_SAFEGUARD:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_COVERED), yo); break;
-            case FX_PROTECT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BRACED_ITSELF), yo); break;
-            case FX_ENDURE:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_DUG_IN), yo); break;
-            case FX_HAZE:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ALL_STATS_WENT_BACK)); break;
-            case FX_CLEAR_TARGET: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_STATS_RESET), el); break;
-            case FX_PSYCHUP:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_COPIED_THE_STATS), yo); break;
-            case FX_FOCUSENERGY: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FIRED_UP), yo); break;
-            case FX_LASERFOCUS:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FOCUSED), yo); break;
-            case FX_MINDREADER:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TOOK_AIM), yo); break;
-            case FX_LEECHSEED:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_SEEDED), el); break;
-            // Solo la pone un FANTASMA, y le cuesta media vida. Con los
-            // dos nombres (15 chars el mas largo) no cabe nada mas en
-            // los 44 de bt.msg: lo que paga se lee en su barra de PS.
-            case FX_CURSE:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CURSED), yo, el); break;
-            // PURIFICACION le quita el estado AL OTRO, que es lo que
-            // nadie se espera de un golpe que ademas te cura: sin la
-            // frase parece que solo se curo quien lo uso.
-            case FX_PURIFY:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_PURIFIED), el); break;
-            // AUTOTOMIA y LIMPIEZA cambian algo que no se ve en ninguna
-            // barra —— el peso y las trampas del campo ——, asi que sin
-            // frase parecen un golpe que no hizo nada.
-            case FX_AUTOTOMIZE:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_NIMBLE), yo); break;
-            case FX_TIDYUP:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_THE_FIELD_WAS_TIDIED)); break;
-            // RESPIRO: lo que se ve es la cura, y lo que DECIDE el
-            // turno es el tipo que acaba de perder. Sin la frase, el
-            // Terremoto que de pronto le alcanza parece un fallo.
-            case FX_ROOST:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LANDED_TO_REST), yo); break;
-            case FX_DEFOG:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_THE_FIELD_WAS_CLEARED)); break;
-            // Los tres del lote que estaba fuera de la tabla y que
-            // no cambian ninguna barra: sin frase parecen un turno
-            // tirado a la basura.
-            case FX_REFRESH:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SHOOK_IT_OFF), yo); break;
-            case FX_RECYCLE:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_ITS_BERRY_BACK), yo); break;
-            case FX_MIRACLE_EYE: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_IDENTIFIED), el); break;
-            case FX_HIT_AND_SEED: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_SEEDED), el); break;
-            case FX_SALT_CURE:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_BEING_SALTED), el); break;
-            case FX_AQUARING:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MADE_A_VEIL), yo); break;
-            case FX_DISABLE:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_DISABLED), el); break;
-            case FX_ENCORE:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_AN_ENCORE), el); break;
-            case FX_SPITE:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LOST_SOME_PP), el); break;
-            // LAZO DESTINO y RENCOR: los dos MARCAN y no pasa nada
-            // visible hasta que el marcado cae. Sin la frase, usarlos
-            // parece gastar el turno en nada —— que es justo lo que
-            // canto la guarda de auditoria.py al implementarlos.
-            case FX_DESTINY_BOND:
-              snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_TAKING_YOU_DOWN), yo);
-              break;
-            case FX_GRUDGE:
-              snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BEARS_A_GRUDGE), yo);
-              break;
-            // Los dos que COPIAN. Sin estas lineas la guarda de
-            // auditoria.py salto en cuanto se implementaron, y con
-            // razon: el Ditto se transformaba y en pantalla no pasaba
-            // nada, que es exactamente como se ve un golpe que fallo.
-            case FX_TRANSFORM:
-              // `yo` NO sirve aqui: sale de asDex, que la transformacion
-              // acaba de cambiar, y diria "Bulbasaur se transformo en
-              // Bulbasaur". El nombre de verdad del que copia vive en
-              // `dex`, que es justo para esto que esta separado.
-              snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TRANSFORMED_INTO),
-                       dexName(bt.b.side[bt.acting].dex), el);
-              break;
-            case FX_SKETCH:
-              snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SKETCHED_MOVE), yo, el);
-              break;
-            // Los diecinueve que se aplicaban EN SILENCIO. Los encontre
-            // comparando los FX que el motor marca con los que esta
-            // lista sabia contar: eran 34 contra 15. Una trampa que se
-            // pone sin que nadie lo diga parece un golpe que no hizo
-            // nada, y el jugador no tiene forma de enterarse.
-            case FX_TAUNT:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FELL_FOR_THE_TAUNT), el); break;
-            case FX_TORMENT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_TORMENTED), el); break;
-            case FX_IMPRISON:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SEALED_ITS_MOVES), yo); break;
-            case FX_FORESIGHT:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_IDENTIFIED), el); break;
-            case FX_TRAP:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_ESCAPE), el); break;
-            case FX_ROAR:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_BLOWN_AWAY), el); break;
-            case FX_DRAGONTAIL:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_DRAGGED_OUT), el); break;
-            case FX_MIST:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_SHROUDED_IN_MIST), yo); break;
-            case FX_HEAL_BELL:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_BELL_CHIMED)); break;
-            case FX_GASTRO:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ABILITY_WAS_SUPPRESSED), el); break;
-            case FX_ENTRAIN:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GOT_A_NEW_ABILITY), el); break;
-            case FX_BATON:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PASSED_IT_ON), yo); break;
-            case FX_TAILWIND:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_TAILWIND_BLEW)); break;
-            case FX_TRICKROOM:
-              snprintf(bt.msg, sizeof(bt.msg), bt.b.trickRoom
-                       ? T(S_BM_THE_DIMENSIONS_WERE_TWISTED)
-                       : T(S_BM_THE_TWISTED_DIMENSIONS_RETURNED));
-              break;
-            case FX_YAWN:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GREW_DROWSY), el); break;
-            case FX_NORETREAT:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_NO_LONGER_ESCAPE), yo); break;
-            case FX_SUBSTITUTE:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_PUT_IN_A_SUBSTITUTE), yo); break;
-            case FX_WISH:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_MADE_A_WISH), yo); break;
-            case FX_PERISH:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ALL_WHO_HEARD_THE)); break;
-            case FX_EMBARGO:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_USE_ITEMS), el); break;
-            case FX_HEALBLOCK:   snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_PREVENTED_FROM_HEALING), el); break;
-            case FX_WATERSPORT:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FIRE_POWER_WEAKENED)); break;
-            case FX_MUDSPORT:    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ELECTRICITY_WEAKENED)); break;
-            case FX_ROCKS:       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_ROCKS_FLOAT_AROUND), el); break;
-            case FX_SPIKES:      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SPIKES_LITTER_SIDE), el); break;
-            case FX_TSPIKES:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_TOXIC_SPIKES_WERE_LAID)); break;
-            case FX_WEB:         snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_STICKY_WEB_WAS)); break;
-            case FX_SOAK:        snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_WATER_TYPE), el); break;
-            case FX_WORRY_SEED:  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_SLEEP_NOW), el); break;
-            case FX_LUCKY_CHANT: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_NO_MORE_CRITICAL_HITS)); break;
-            case FX_ATTRACT:     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FELL_IN_LOVE), el); break;
-            case FX_MAGNET_RISE: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_FLOATING), yo); break;
-            case FX_QUICK_GUARD: snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_BRACED_FOR_SPEED), yo); break;
-            default:             bt.msg[0] = 0; break;
-          }
-          if (bt.msg[0]) { bt.until = now + 900; break; }
-        }
-      }
-      if (bt.extraStep == 1) {
-        // LOS OBJETOS que cambian de manos. El motor lo marcaba desde hace
-        // tiempo y la pantalla no decia nada: te quedabas sin objeto sin
-        // saber cuando. Se queda en el paso 1 hasta haberlo dicho.
-        if (bt.last.itemSwap) {
-          bt.last.itemSwap = false;
-          bt.last.itemStolen = bt.last.itemLost = IT_NONE;
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SWITCHED_ITEMS),
-                   dexName(bt.b.side[bt.acting].pareceDex()));
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.itemStolen != IT_NONE) {
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_STOLE),
-                   dexName(bt.b.side[bt.acting].pareceDex()),
-                   itemName(bt.last.itemStolen));
-          bt.last.itemStolen = IT_NONE;
-          bt.until = now + 900;
-          break;
-        }
-        if (bt.last.itemLost != IT_NONE) {
-          // Desarme se lo tira al otro; Lanzamiento tira el propio.
-          uint8_t de = bt.last.itemLostSelf ? bt.acting : (uint8_t)(bt.acting ^ 1);
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_LOST),
-                   dexName(bt.b.side[de].pareceDex()),
-                   itemName(bt.last.itemLost));
-          bt.last.itemLost = IT_NONE;
-          bt.until = now + 900;
-          break;
-        }
-        bt.extraStep = 2;
-        if (bt.last.recoil) {
-          // "¡X ha fallado y se ha caido al suelo!" del Anil.
-          snprintf(bt.msg, sizeof(bt.msg),
-                   bt.last.crashed ? T(S_BM_KEPT_GOING_AND_CRASHED)
-                                   : T(S_BM_TOOK_RECOIL),
-                   dexName(bt.b.side[bt.acting].pareceDex()));
-          bt.until = now + 900;
-          break;
-        }
-      }
-      if (bt.extraStep == 2) {
-        bt.extraStep = 3;
-        if (btStatusMsg(bt.last)) { bt.until = now + 900; break; }
-      }
-      if (bt.extraStep == 3) {
-        bt.extraStep = 4;
-        if (bt.last.trapped) {
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_ESCAPE),
-                   dexName(bt.b.side[bt.acting ^ 1].pareceDex()));
-          bt.until = now + 900;
-          break;
-        }
-      }
-      if (bt.extraStep == 4) {
-        bt.extraStep = 9;
-        if (bt.last.selfConfused) {
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BECAME_CONFUSED),
-                   dexName(bt.b.side[bt.acting].pareceDex()));
-          bt.until = now + 900;
-          break;
-        }
-      }
+      if (btProximoAviso()) { bt.until = now + 900; break; }
       bt.msg[0] = 0;
       // Cayo el tuyo pero te queda banquillo: knockOut() dejo `over` en
       // false a proposito, y aqui hay que ir igualmente al desmayo â€” de ahi
@@ -2132,6 +2176,8 @@ void battleTick() {
         sfxPlay(SFX_DENY);
       } else if (bt.pvp && pvpMeioDoTurno()) {
         // U-turn/Baton Pass pediram relevo, ou Rugido arrastou: ja tratado
+      } else if (!bt.pvp && btMeioDoTurno()) {
+        // O mesmo, contra um salvaje ou um treinador
       } else if (bt.secondPending) {
         bt.secondPending = false;
         // le toca al que no ha pegado todavia este turno
@@ -2187,6 +2233,7 @@ void battleTick() {
         // hay que mirar el agarre y el cielo ANTES: endTurn() descuenta los dos
         bool atrapado = bt.b.side[who].bindTurns > 0;
         uint8_t cielo = bt.b.weather;
+        const uint16_t hpAntes = bt.b.side[who].hp;
         uint16_t d = bt.b.endTurn(who);
         if (bt.b.endAbil) {
           // Shed Skin y Speed Boost: si no se anuncian, el estado desaparece
@@ -2230,12 +2277,17 @@ void battleTick() {
               atrapado                 ? T(S_BM_THE_HOLD)
             : c.cursed                 ? T(S_BM_THE_CURSE)
             : c.status == ST_BURN      ? T(S_BM_ITS_BURN)
-            : c.status != ST_NONE      ? T(S_BM_POISON)
+            : (c.status == ST_POISON || c.status == ST_BADPOISON) ? T(S_BM_POISON)
             : c.leechSeed              ? T(S_BM_THE_SEED)
             : cielo == WE_SAND         ? T(S_BM_THE_SANDSTORM)
             : cielo == WE_HAIL         ? T(S_BM_THE_HAIL)
                                        : T(S_BM_THE_WEATHER);
-          snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_HURT_BY), dexName(c.pareceDex()), culpa);
+          // CURA VENENO: o endTurn devolve o que o veneno MEXEU, e a este
+          // bicho faz-lhe bem. Dizer "ferido pelo veneno" era o contrario.
+          if (c.abil() == AB_POISON_HEAL && c.hp > hpAntes)
+            snprintf(bt.msg, sizeof(bt.msg), T(S_BM_RESTORED_HP_2), dexName(c.pareceDex()));
+          else
+            snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IS_HURT_BY), dexName(c.pareceDex()), culpa);
           bt.until = now + 900;
         } else if (bt.b.endHeal) {
           // LO QUE CURA, que hasta ahora no lo decia nadie: los Restos
@@ -2274,6 +2326,8 @@ void battleTick() {
         // Un entrenador saca al siguiente: eso es lo que sube el liston,
         // no que sus bichos sean de mas nivel. Tu llegas al segundo con los
         // PS y los PP que te quedaron del primero.
+        // Se o tombou uma Ida e Volta, o pedido fica aceso e a lista abre
+        // depois de o seguinte entrar (btMeioDoTurno).
         if (bt.foesLeft > 0) { btNextFoe(); break; }
       } else if (!bt.b.over && btReserveCount() > 0) {
         // El tuyo cayo y te queda equipo: no se ha acabado nada, toca
@@ -2391,14 +2445,16 @@ static void btStatusChip(int x, int y, const Combatant &c) {
 // No vale `pet.levelProgress()` a secas: peleando con un suplente, la
 // barra contaria los puntos del principal, que es justo el que no esta
 // ganando nada. La cuenta es la misma que la de Pet::levelProgress().
-static float btExpProgress() {
-  if (btIsMain(bt.mySlot)) return pet.levelProgress();
-  const StoredMon &m = pet.team[bt.mySlot];
+static float btExpProgressDe(uint8_t slot) {
+  if (btIsMain(slot)) return pet.levelProgress();
+  const StoredMon &m = pet.team[slot];
   uint16_t lv = Pet::levelOf(m);
   if (lv >= LEVEL_CAP) return 1.0f;
   uint32_t a = Pet::expForLevel(lv), b = Pet::expForLevel(lv + 1);
   return (b > a && m.exp >= a) ? (float)(m.exp - a) / (float)(b - a) : 0.0f;
 }
+
+static float btExpProgress() { return btExpProgressDe(bt.mySlot); }
 
 // `conExp` solo para el tuyo: la experiencia del rival no es asunto de
 // nadie, y la chapa de arriba ya va pegada al borde del circulo.
@@ -3544,6 +3600,46 @@ void btRenderWin() {
   printT(pie);
 }
 
+// No meio do turno, o golpe que acabou de sair pode ter pedido relevo: Ida e
+// Volta, Relevo, Ultima Palavra, Fria Acolhida e a habilidade Huida (escolhe o
+// dono), ou o Rugido/Cauda do Dragao de um treinador (entra um sorteado).
+// O motor so pede; ate a leva 92 so a batalha entre placas lia o pedido, e
+// aqui estes golpes nao trocavam ninguem.
+static bool btMeioDoTurno() {
+  Battle &b = bt.b;
+  const bool quer = b.querTrocar[BT_PLAYER], leva = b.arrastado[BT_PLAYER];
+  b.querTrocar[0] = b.querTrocar[1] = false;
+  b.arrastado[0] = b.arrastado[1] = false;
+  b.wantsSwitch = false;
+  const uint8_t banco = btReserveCount();
+  if ((!quer && !leva) || b.side[BT_PLAYER].fainted() || !banco) {
+    b.baton[BT_PLAYER] = false;
+    return false;
+  }
+  // Quem entra nao age nesta ronda (pbClearChoice): se o meu golpe ainda
+  // estava por sair, cai com o que saiu.
+  if (bt.acting == BT_FOE) bt.secondPending = false;
+  if (leva) {
+    uint8_t cual = (uint8_t)random(banco);
+    for (uint8_t i = 0; i < TEAM_SLOTS; i++) {
+      if (!btCanSend(i) || cual--) continue;
+      btSwitchTo(i);
+      snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAS_DRAGGED_OUT),
+               dexName(b.side[BT_PLAYER].pareceDex()));
+      break;
+    }
+    bt.phase = BP_MSG;
+    bt.extraStep = 9;
+    bt.until = millis() + 900;
+    return true;
+  }
+  bt.mustSwitch = true;
+  bt.relevoGolpe = true;
+  bt.partyScroll = 0;
+  bt.phase = BP_PARTY;
+  return true;
+}
+
 void btRenderParty() {
   drawWindow(BPTY_PAN_X0, BPTY_PAN_Y0, BPTY_PAN_X1 - BPTY_PAN_X0,
              BPTY_PAN_Y1 - BPTY_PAN_Y0, 16);
@@ -3608,9 +3704,12 @@ bool btPartyTap(int16_t x, int16_t y) {
     bool gratis = bt.mustSwitch;   // el tuyo ya cayo: el relevo no se paga
     // Si el relevo es por gusto, el que entra lo lleva marcado: es la
     // unica situacion en la que Persecucion pega el doble.
-    btSwitchTo(i, !gratis);
+    // Pedido por um golpe com o rival ainda por agir: a Perseguicao dele
+    // apanha quem troca, como no relevo por gosto.
+    const bool golpe = bt.relevoGolpe;
+    btSwitchTo(i, !gratis || (golpe && bt.secondPending));
     sfxPlay(SFX_TAP);
-    bt.mustSwitch = false;
+    bt.mustSwitch = bt.relevoGolpe = false;
     // El "Go, X!" que dejo btSwitchTo se lee en BP_MSG; de ahi, o se vuelve
     // a elegir (relevo obligatorio, ya pagado con la caida) o pega el rival
     // (relevo voluntario: cuesta el turno, que es lo que impide encadenar
@@ -3618,7 +3717,10 @@ bool btPartyTap(int16_t x, int16_t y) {
     bt.extraStep = 9;          // sin avisos de drenaje ni de estado
     bt.phase = BP_MSG;
     bt.until = millis() + 900;
-    if (gratis) {
+    if (golpe) {
+      // A ronda continua de onde estava: o rival, se ainda nao agiu, e o
+      // desgaste do fim do turno.
+    } else if (gratis) {
       bt.secondPending = false;
       bt.endStep = 2;          // el desgaste de fin de turno ya se cobro
     } else {
@@ -3759,6 +3861,7 @@ uint32_t gQuadroMs = 0, gClimaMs = 0;
 
 void renderBattle() {
   const uint32_t t0 = millis();
+  if (bt.dupla) { renderDupla(); return; }
   drawBattleScene(millis());   // cielo + las dos plataformas
 
   // el que pega se lanza hacia delante; el que recibe se sacude
@@ -4007,6 +4110,7 @@ static void btSendoutFx(uint32_t now) {
 
 // ---------------------------------------------------------------- toque
 void battleTap(int16_t x, int16_t y) {
+  if (bt.dupla) { duplaTap(x, y); return; }
   // El resumen se va cuando TU quieras, no cuando se acabe un reloj.
   if (bt.phase == BP_WIN) {
     // Venceu um LIDER (nao a Elite 4, nao a revanche): antes de sair, a

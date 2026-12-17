@@ -632,7 +632,8 @@ def sec_atributos_golpes():
     # dejaron de casar y el verificador se quedo mirando 705 de 716 sin
     # que la diferencia significara nada.
     conBand = re.findall(
-        r'^\s*\{\s*"([^"]+)",.*?,\s*-?\d+,\s*([A-Z_0-9| ]+)\s*\}',
+        # leva 92: depois das bandeiras vem a coluna do alvo (MA_*)
+        r'^\s*\{\s*"([^"]+)",.*?,\s*-?\d+,\s*([A-Z_0-9| ]+?)\s*,\s*MA_\w+\s*\}',
         cuerpo, re.M)
     if len(conBand) < n:
         mal("golpes", f"leo las banderas de {len(conBand)} golpes y hay {n}")

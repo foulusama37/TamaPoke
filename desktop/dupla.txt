@@ -1,0 +1,98 @@
+# Leva 92: a batalha em dupla, no simulador.
+wait 900
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+shot a0
+tap 142 356
+wait 700
+shot a1
+tap 233 240
+wait 900
+shot a2
+tap 233 200
+wait 400
+tap 233 200
+wait 400
+tap 233 200
+wait 1800
+shot a3
+serial SPEC 4
+wait 400
+serial LVL 20
+wait 300
+serial PARTY 25 18
+serial PARTY 1 18
+serial PARTY 7 18
+wait 500
+serial DUPLA 16 14 19 14
+wait 400
+shot d01_intro
+wait 1300
+shot d02_intro2
+wait 1500
+shot d03_escolhe1
+tap 330 377
+wait 300
+tap 233 377
+wait 300
+shot d04_alvo
+tap 285 140
+wait 300
+shot d05_escolhe2
+tap 233 377
+wait 300
+tap 380 140
+wait 300
+shot d06_diz
+wait 600
+shot d07
+wait 500
+shot d08
+wait 500
+shot d09
+wait 500
+shot d10
+wait 500
+shot d11
+wait 500
+shot d12
+wait 700
+shot d13
+wait 700
+shot d14
+wait 700
+shot d15
+wait 900
+shot d16
+wait 900
+shot d17
+wait 1500
+shot d18
+tap 233 340
+wait 1600
+tap 330 377
+wait 300
+tap 233 377
+wait 400
+tap 380 140
+wait 500
+tap 233 377
+wait 400
+tap 380 140
+wait 9000

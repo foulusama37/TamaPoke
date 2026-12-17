@@ -727,3 +727,34 @@ YAWN
 ZAPCANNON
 ZENHEADBUTT
 ZINGZAP
+# Daqui para baixo: golpes que entraram DEPOIS de congelar. A ordem deles
+# tambem nao muda nunca mais, mas MOVE_COUNT_FIJO (o piso que Pet::load
+# aceita num save) fica na linha de cima: ha saves com a tabela de 725.
+# Todo golpe PUBLICADO tem de estar nesta lista antes de entrar outro:
+# o que nao esta aqui e ordenado por nome, e um novo no meio empurra os
+# vizinhos (leva 92: Follow Me ia tomar a linha do Heal Block).
+#@piso
+EMBARGO
+HEALBLOCK
+PERISHSONG
+SUBSTITUTE
+TRICKROOM
+WISH
+FOLLOWME
+HELPINGHAND
+RAGEPOWDER
+WIDEGUARD
+AFTERYOU
+ALLYSWITCH
+COACHING
+CRAFTYSHIELD
+DECORATE
+DRAGONCHEER
+FIREPLEDGE
+GEARUP
+GRASSPLEDGE
+INSTRUCT
+MAGNETICFLUX
+MATBLOCK
+QUASH
+WATERPLEDGE

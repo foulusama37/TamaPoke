@@ -307,3 +307,18 @@ WORKUP
 WORRYSEED
 XSCISSOR
 ZENHEADBUTT
+# Daqui para baixo: MT que entraram DEPOIS de congelar. O numero delas
+# tambem nao muda, mas TM_COUNT_FIJO (o piso do save) fica na linha de cima.
+#@piso
+EMBARGO
+SUBSTITUTE
+TRICKROOM
+HELPINGHAND
+AFTERYOU
+ALLYSWITCH
+COACHING
+DRAGONCHEER
+FIREPLEDGE
+GRASSPLEDGE
+QUASH
+WATERPLEDGE

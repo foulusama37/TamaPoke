@@ -154,7 +154,28 @@ CAT = [
     ("A", "ESTUDIANTA", "SCHOOLGIRL", "Normal Grass Electric", 2),
     ("A", "FOTOGRAFA", "PHOTOGRAPHER", "Normal Electric", 2),
     ("A", "MODELO", "MODEL", "Fairy Normal", 2),
+    # --- leva 92: DUAS pessoas num desenho so. Sao as que desafiam em dupla
+    # (ver DUOS). Sempre no FIM: um cartao de antes continua a valer para as
+    # classes que ja tinha (SdTreinador::load aceita a firma do comeco).
+    ("A", "DUOCAMPISTA", "CAMPERS", "Grass Bug Ground", 2),
+    ("A", "DUOLUCHA", "BODY & MIND", "Fighting Ghost Psychic", 2),
+    ("A", "DUOMOTORISTA", "BIKERS", "Poison Fire", 2),
+    ("A", "DUOPRISMA", "PRISM GUARDS", "Dragon Psychic", 3),
+    ("V", "COOLCOUPLE", "COOL COUPLE", "Dragon Steel", 3),
+    ("V", "YOUNGCOUPLE", "YOUNG COUPLE", "Normal Fairy", 2),
+    ("V", "SISANDBRO", "SIS & BRO", "Water", 2),
+    ("V", "CRUSHKIN", "CRUSH KIN", "Fighting Rock", 2),
+    ("V", "INTERVIEWERS", "INTERVIEWERS", "Electric Normal", 2),
+    ("V", "BELLEANDPA", "BELLE & PA", "Ground Normal", 2),
+    ("V", "DOUBLETEAM", "DOUBLE TEAM", "Grass Flying", 2),
+    ("V", "DOUBLETEAM2", "DOUBLE TEAM", "Dark Ice", 2),
+    ("V", "HOOLIGANS", "HOOLIGANS", "Fire Dark", 2),
+    ("V", "CRIMINALS", "CRIMINALS", "Dark Poison", 2),
 ]
+
+# As classes que sao DUAS pessoas, e ate quantos bichos traz cada uma.
+DUOS = {"TWINS": 1}
+DUOS.update({c[1]: 2 for c in CAT[106:]})
 
 # A reserva em flash (sem cartao): o de antes que mais se parece, pelo
 # PRIMEIRO tipo. So serve para nao ficar sem desenho.
@@ -214,13 +235,14 @@ def main():
     # ---- a tabela ----
     L = ["// GERADO por tools/gen_treinadores.py. Nao editar a mao.",
          "// As classes de treinador e os tipos que o time de cada uma usa.",
+         "// O ultimo campo: 0 = uma pessoa; senao sao DUAS, e traz ate esses bichos cada.",
          "#pragma once",
          f"#define TRAINER_COUNT {len(CAT)}",
          f"#define TRAINER_FIRMA 0x{firma():08X}u   // FNV-1a de \"NOME|arquivo\\n\", na ordem",
          "static const TrainerEntry TRAINER_TBL[TRAINER_COUNT] = {"]
     for fonte, arq, nome, tipos, time in CAT:
         m = " | ".join(f"TB({CPP[t]})" for t in tipos.split())
-        L.append(f'  {{ "{nome}", {time}, {m}, "{arq}", {RESERVA[tipos.split()[0]]} }},')
+        L.append(f'  {{ "{nome}", {time}, {m}, "{arq}", {RESERVA[tipos.split()[0]]}, {DUOS.get(arq, 0)} }},')
     L.append("};")
     with open(os.path.join(AQUI, "..", "trainers_tbl.h"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(L) + "\n")

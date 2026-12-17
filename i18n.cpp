@@ -439,6 +439,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "Tu versi\242n: v%s",
     "Buscar versi\242n nueva",
+     // leva 92: golpes de dupla
+     "\255%s se prepara para ayudar a %s!",  // S_BM_IS_READY_TO_HELP
+     "\255%s es el centro de atenci\242n!",  // S_BM_CENTER_OF_ATTENTION
+     "\255Vastaguardia protege al equipo!",  // S_BM_WIDE_GUARD
+     "\255Es imposible apuntar cuando hay dos Pok\202mon!",  // S_BM_CANT_AIM_TWO
+     "\255%s, regresa!",  // S_BM_COME_BACK
+     "\255Truco Defensa protege al equipo!",  // S_BM_CRAFTY_SHIELD
+     "\255%s levanta un tatami contra los ataques!",  // S_BM_MAT_UP
+     "\255El tatami par\242 el ataque!",  // S_BM_MAT_BLOCKED
+     "\255%s acepta la oportunidad!",  // S_BM_TOOK_THE_OFFER
+     "\255%s ha retrasado su turno!",  // S_BM_MOVE_POSTPONED
+     "\255%s sigue el mandato y repite su golpe!",  // S_BM_FOLLOWED_ORDERS
+     "\255%s y %s han intercambiado sus posiciones!",  // S_BM_SWITCHED_PLACES
+     "%s est\240 esperando a %s...",  // S_BM_WAITING_FOR
+     "\255Los dos movimientos se han unido!",  // S_BM_COMBINED_MOVE
+     "\255Ha aparecido un arco\241ris!",  // S_BM_RAINBOW
+     "\255Un mar de llamas rodea a %s!",  // S_BM_SEA_OF_FIRE
+     "\255Un pantano rodea a %s!",  // S_BM_SWAMP
+     "El arco\241ris ha desaparecido.",  // S_BM_RAINBOW_GONE
+     "El mar de llamas ha desaparecido.",  // S_BM_SEA_GONE
+     "El pantano ha desaparecido.",  // S_BM_SWAMP_GONE
+     "el mar de llamas",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- EN ----------------
   {
@@ -871,6 +893,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "Your version: v%s",
     "Check for updates",
+     // leva 92: golpes de dupla
+     "%s is ready to help %s!",  // S_BM_IS_READY_TO_HELP
+     "%s became the center of attention!",  // S_BM_CENTER_OF_ATTENTION
+     "Wide Guard protected the team!",  // S_BM_WIDE_GUARD
+     "It's impossible to aim when there are two Pok\202mon!",  // S_BM_CANT_AIM_TWO
+     "%s, come back!",  // S_BM_COME_BACK
+     "Crafty Shield protected the team!",  // S_BM_CRAFTY_SHIELD
+     "%s put up a mat against attacks!",  // S_BM_MAT_UP
+     "The mat blocked the attack!",  // S_BM_MAT_BLOCKED
+     "%s took the kind offer!",  // S_BM_TOOK_THE_OFFER
+     "%s's move was postponed!",  // S_BM_MOVE_POSTPONED
+     "%s follows the order and repeats its move!",  // S_BM_FOLLOWED_ORDERS
+     "%s and %s switched places!",  // S_BM_SWITCHED_PLACES
+     "%s is waiting for %s...",  // S_BM_WAITING_FOR
+     "The two moves became one!",  // S_BM_COMBINED_MOVE
+     "A rainbow appeared!",  // S_BM_RAINBOW
+     "A sea of fire surrounds %s!",  // S_BM_SEA_OF_FIRE
+     "A swamp surrounds %s!",  // S_BM_SWAMP
+     "The rainbow disappeared.",  // S_BM_RAINBOW_GONE
+     "The sea of fire disappeared.",  // S_BM_SEA_GONE
+     "The swamp disappeared.",  // S_BM_SWAMP_GONE
+     "the sea of fire",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- FR ----------------
   {
@@ -1303,6 +1347,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "Ta version : v%s",
     "Nouvelle version ?",
+     // leva 92: golpes de dupla
+     "%s est pr\210t \205 aider %s !",  // S_BM_IS_READY_TO_HELP
+     "%s attire toute l'attention !",  // S_BM_CENTER_OF_ATTENTION
+     "Garde Large prot\212ge l'\202quipe !",  // S_BM_WIDE_GUARD
+     "Impossible de viser quand il y a deux Pok\202mon !",  // S_BM_CANT_AIM_TWO
+     "%s, reviens !",  // S_BM_COME_BACK
+     "Vigilance prot\212ge l'\202quipe !",  // S_BM_CRAFTY_SHIELD
+     "%s dresse un tatami contre les attaques !",  // S_BM_MAT_UP
+     "Le tatami a bloqu\202 l'attaque !",  // S_BM_MAT_BLOCKED
+     "%s accepte la faveur !",  // S_BM_TOOK_THE_OFFER
+     "L'action de %s est report\202e !",  // S_BM_MOVE_POSTPONED
+     "%s ob\202it et r\202p\212te sa capacit\202 !",  // S_BM_FOLLOWED_ORDERS
+     "%s et %s \202changent leurs places !",  // S_BM_SWITCHED_PLACES
+     "%s attend %s...",  // S_BM_WAITING_FOR
+     "Les deux capacit\202s se combinent !",  // S_BM_COMBINED_MOVE
+     "Un arc-en-ciel appara\214t !",  // S_BM_RAINBOW
+     "Une mer de feu entoure %s !",  // S_BM_SEA_OF_FIRE
+     "Un mar\202cage entoure %s !",  // S_BM_SWAMP
+     "L'arc-en-ciel a disparu.",  // S_BM_RAINBOW_GONE
+     "La mer de feu a disparu.",  // S_BM_SEA_GONE
+     "Le mar\202cage a disparu.",  // S_BM_SWAMP_GONE
+     "la mer de feu",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1740,6 +1806,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "Deine Version: v%s",
     "Nach Updates suchen",
+     // leva 92: golpes de dupla
+     "%s will %s helfen!",  // S_BM_IS_READY_TO_HELP
+     "%s zieht alle Blicke auf sich!",  // S_BM_CENTER_OF_ATTENTION
+     "Rundumschutz sch\201tzt das Team!",  // S_BM_WIDE_GUARD
+     "Bei zwei Pok\202mon kann man nicht zielen!",  // S_BM_CANT_AIM_TWO
+     "%s, komm zur\201ck!",  // S_BM_COME_BACK
+     "Trickschutz sch\201tzt das Team!",  // S_BM_CRAFTY_SHIELD
+     "%s stellt eine Matte gegen Angriffe auf!",  // S_BM_MAT_UP
+     "Die Matte hat den Angriff abgewehrt!",  // S_BM_MAT_BLOCKED
+     "%s nimmt das Angebot an!",  // S_BM_TOOK_THE_OFFER
+     "Die Aktion von %s wird verschoben!",  // S_BM_MOVE_POSTPONED
+     "%s folgt und wiederholt die Attacke!",  // S_BM_FOLLOWED_ORDERS
+     "%s und %s tauschen die Pl\204tze!",  // S_BM_SWITCHED_PLACES
+     "%s wartet auf %s...",  // S_BM_WAITING_FOR
+     "Die zwei Attacken werden eins!",  // S_BM_COMBINED_MOVE
+     "Ein Regenbogen ist erschienen!",  // S_BM_RAINBOW
+     "Ein Feuermeer umgibt %s!",  // S_BM_SEA_OF_FIRE
+     "Ein Sumpf umgibt %s!",  // S_BM_SWAMP
+     "Der Regenbogen ist verschwunden.",  // S_BM_RAINBOW_GONE
+     "Das Feuermeer ist verschwunden.",  // S_BM_SEA_GONE
+     "Der Sumpf ist verschwunden.",  // S_BM_SWAMP_GONE
+     "dem Feuermeer",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- IT ----------------
   {
@@ -2172,6 +2260,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "La tua versione: v%s",
     "Cerca aggiornamenti",
+     // leva 92: golpes de dupla
+     "%s si prepara ad aiutare %s!",  // S_BM_IS_READY_TO_HELP
+     "%s \212 al centro dell'attenzione!",  // S_BM_CENTER_OF_ATTENTION
+     "Bodyguard protegge la squadra!",  // S_BM_WIDE_GUARD
+     "Non puoi mirare se ci sono due Pok\202mon!",  // S_BM_CANT_AIM_TWO
+     "%s, rientra!",  // S_BM_COME_BACK
+     "Truccodifesa protegge la squadra!",  // S_BM_CRAFTY_SHIELD
+     "%s alza un tatami contro gli attacchi!",  // S_BM_MAT_UP
+     "Il tatami ha parato l'attacco!",  // S_BM_MAT_BLOCKED
+     "%s accetta la gentilezza!",  // S_BM_TOOK_THE_OFFER
+     "L'azione di %s \212 rimandata!",  // S_BM_MOVE_POSTPONED
+     "%s obbedisce e ripete la mossa!",  // S_BM_FOLLOWED_ORDERS
+     "%s e %s si scambiano di posto!",  // S_BM_SWITCHED_PLACES
+     "%s aspetta %s...",  // S_BM_WAITING_FOR
+     "Le due mosse si sono unite!",  // S_BM_COMBINED_MOVE
+     "Appare un arcobaleno!",  // S_BM_RAINBOW
+     "Un mare di fuoco circonda %s!",  // S_BM_SEA_OF_FIRE
+     "Una palude circonda %s!",  // S_BM_SWAMP
+     "L'arcobaleno \212 svanito.",  // S_BM_RAINBOW_GONE
+     "Il mare di fuoco \212 svanito.",  // S_BM_SEA_GONE
+     "La palude \212 svanita.",  // S_BM_SWAMP_GONE
+     "dal mare di fuoco",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- PT ----------------
   {
@@ -2601,6 +2711,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "Sua vers\260o: v%s",
     "Procurar vers\260o nova",
+     // leva 92: golpes de dupla
+     "%s vai ajudar %s!",  // S_BM_IS_READY_TO_HELP
+     "%s virou o centro das aten\207\261es!",  // S_BM_CENTER_OF_ATTENTION
+     "Wide Guard protegeu a equipe!",  // S_BM_WIDE_GUARD
+     "N\260o d\240 para mirar com dois Pok\202mon!",  // S_BM_CANT_AIM_TWO
+     "%s, volte!",  // S_BM_COME_BACK
+     "Crafty Shield protegeu a equipe!",  // S_BM_CRAFTY_SHIELD
+     "%s ergueu um tatame contra os ataques!",  // S_BM_MAT_UP
+     "O tatame bloqueou o ataque!",  // S_BM_MAT_BLOCKED
+     "%s aceitou a gentileza!",  // S_BM_TOOK_THE_OFFER
+     "A vez de %s ficou para o fim!",  // S_BM_MOVE_POSTPONED
+     "%s obedeceu e repetiu o golpe!",  // S_BM_FOLLOWED_ORDERS
+     "%s e %s trocaram de lugar!",  // S_BM_SWITCHED_PLACES
+     "%s est\240 esperando %s...",  // S_BM_WAITING_FOR
+     "Os dois golpes viraram um s\242!",  // S_BM_COMBINED_MOVE
+     "Apareceu um arco-\241ris!",  // S_BM_RAINBOW
+     "Um mar de chamas cerca %s!",  // S_BM_SEA_OF_FIRE
+     "Um p\203ntano cerca %s!",  // S_BM_SWAMP
+     "O arco-\241ris sumiu.",  // S_BM_RAINBOW_GONE
+     "O mar de chamas sumiu.",  // S_BM_SEA_GONE
+     "O p\203ntano sumiu.",  // S_BM_SWAMP_GONE
+     "o mar de chamas",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- JA ----------------
   {
@@ -3056,6 +3188,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "いまの バージョン: v%s",
     "アップデートを さがす",
+     // leva 92: golpes de dupla
+     "%sは %sを てだすけする！",  // S_BM_IS_READY_TO_HELP
+     "%sは ちゅうもくの まとに なった！",  // S_BM_CENTER_OF_ATTENTION
+     "ワイドガードが みかたを まもった！",  // S_BM_WIDE_GUARD
+     "ポケモンが 2ひき いると ねらえない！",  // S_BM_CANT_AIM_TWO
+     "もどれ！ %s！",  // S_BM_COME_BACK
+     "トリックガードが みかたを まもった！",  // S_BM_CRAFTY_SHIELD
+     "%sは たたみで こうげきを ふせぐ！",  // S_BM_MAT_UP
+     "たたみが こうげきを ふせいだ！",  // S_BM_MAT_BLOCKED
+     "%sは おことばに あまえることにした！",  // S_BM_TOOK_THE_OFFER
+     "%sの こうどうが あとまわしに なった！",  // S_BM_MOVE_POSTPONED
+     "%sは さいはいで わざを くりだす！",  // S_BM_FOLLOWED_ORDERS
+     "%sと %sは いれかわった！",  // S_BM_SWITCHED_PLACES
+     "%sは %sを まっている…",  // S_BM_WAITING_FOR
+     "ふたつの わざが ひとつに なった！",  // S_BM_COMBINED_MOVE
+     "にじが かかった！",  // S_BM_RAINBOW
+     "%sは ひのうみに つつまれた！",  // S_BM_SEA_OF_FIRE
+     "%sの まわりに しつげんが ひろがった！",  // S_BM_SWAMP
+     "にじが きえた。",  // S_BM_RAINBOW_GONE
+     "ひのうみが きえた。",  // S_BM_SEA_GONE
+     "しつげんが きえた。",  // S_BM_SWAMP_GONE
+     "ひのうみ",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3493,6 +3647,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "현재 버전: v%s",
     "업데이트 확인",
+     // leva 92: golpes de dupla
+     "%s은(는) %s을(를) 도울 준비를 했다!",  // S_BM_IS_READY_TO_HELP
+     "%s은(는) 주목의 대상이 되었다!",  // S_BM_CENTER_OF_ATTENTION
+     "와이드가드가 아군을 지켰다!",  // S_BM_WIDE_GUARD
+     "포켓몬이 두 마리면 조준할 수 없다!",  // S_BM_CANT_AIM_TWO
+     "%s, 돌아와!",  // S_BM_COME_BACK
+     "트릭가드가 아군을 지켰다!",  // S_BM_CRAFTY_SHIELD
+     "%s은(는) 다다미로 공격을 막는다!",  // S_BM_MAT_UP
+     "다다미가 공격을 막았다!",  // S_BM_MAT_BLOCKED
+     "%s은(는) 호의를 받아들였다!",  // S_BM_TOOK_THE_OFFER
+     "%s의 행동이 뒤로 미뤄졌다!",  // S_BM_MOVE_POSTPONED
+     "%s은(는) 지시에 따라 기술을 반복했다!",  // S_BM_FOLLOWED_ORDERS
+     "%s와(과) %s이(가) 자리를 바꿨다!",  // S_BM_SWITCHED_PLACES
+     "%s은(는) %s을(를) 기다리고 있다...",  // S_BM_WAITING_FOR
+     "두 개의 기술이 하나가 되었다!",  // S_BM_COMBINED_MOVE
+     "무지개가 떴다!",  // S_BM_RAINBOW
+     "%s이(가) 불바다에 둘러싸였다!",  // S_BM_SEA_OF_FIRE
+     "%s 주위에 습지가 펼쳐졌다!",  // S_BM_SWAMP
+     "무지개가 사라졌다.",  // S_BM_RAINBOW_GONE
+     "불바다가 사라졌다.",  // S_BM_SEA_GONE
+     "습지가 사라졌다.",  // S_BM_SWAMP_GONE
+     "불바다",  // S_BM_THE_SEA_OF_FIRE
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -4018,6 +4194,28 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     // leva 91: a faixa de versao da tela de Wi-Fi
     "\202\240\350\240 \242\245\340\341\250\357: v%s",  // S_ATU_SUA
     "\217\340\256\242\245\340\250\342\354 \256\241\255\256\242\253\245\255\250\357",  // S_ATU_PROCURAR
+     // leva 92: golpes de dupla
+     "%s \243\256\342\256\242\250\342\341\357 \257\256\254\256\347\354: %s!",  // S_BM_IS_READY_TO_HELP
+     "%s \242 \346\245\255\342\340\245 \242\255\250\254\240\255\250\357!",  // S_BM_CENTER_OF_ATTENTION
+     "\230\250\340\256\252\250\251 \351\250\342 \247\240\351\250\342\250\253 \252\256\254\240\255\244\343!",  // S_BM_WIDE_GUARD
+     "\215\245\253\354\247\357 \257\340\250\346\245\253\250\342\354\341\357, \252\256\243\244\240 \257\256\252\245\254\256\255\256\242 \244\242\256\245!",  // S_BM_CANT_AIM_TWO
+     "%s, \242\245\340\255\250\341\354!",  // S_BM_COME_BACK
+     "\225\250\342\340\353\251 \351\250\342 \247\240\351\250\351\240\245\342 \252\256\254\240\255\244\343!",  // S_BM_CRAFTY_SHIELD
+     "%s \257\256\244\255\250\254\240\245\342 \342\240\342\240\254\250 \256\342 \240\342\240\252!",  // S_BM_MAT_UP
+     "\222\240\342\240\254\250 \256\341\342\240\255\256\242\250\253 \240\342\240\252\343!",  // S_BM_MAT_BLOCKED
+     "%s \257\340\250\255\250\254\240\245\342 \257\340\245\244\253\256\246\245\255\250\245!",  // S_BM_TOOK_THE_OFFER
+     "%s \241\343\244\245\342 \345\256\244\250\342\354 \242 \252\256\255\346\245!",  // S_BM_MOVE_POSTPONED
+     "%s \242\353\257\256\253\255\357\245\342 \257\340\250\252\240\247: \257\340\250\361\254 \257\256\242\342\256\340\357\245\342\341\357!",  // S_BM_FOLLOWED_ORDERS
+     "%s \250 %s \254\245\255\357\356\342\341\357 \254\245\341\342\240\254\250!",  // S_BM_SWITCHED_PLACES
+     "%s \246\244\361\342: %s...",  // S_BM_WAITING_FOR
+     "\204\242\240 \257\340\250\361\254\240 \341\253\250\253\250\341\354 \242 \256\244\250\255!",  // S_BM_COMBINED_MOVE
+     "\217\256\357\242\250\253\240\341\354 \340\240\244\343\243\240!",  // S_BM_RAINBOW
+     "\214\256\340\245 \256\243\255\357 \242\256\252\340\343\243: %s!",  // S_BM_SEA_OF_FIRE
+     "\201\256\253\256\342\256 \242\256\252\340\343\243: %s!",  // S_BM_SWAMP
+     "\220\240\244\343\243\240 \250\341\347\245\247\253\240.",  // S_BM_RAINBOW_GONE
+     "\214\256\340\245 \256\243\255\357 \250\341\347\245\247\253\256.",  // S_BM_SEA_GONE
+     "\201\256\253\256\342\256 \250\341\347\245\247\253\256.",  // S_BM_SWAMP_GONE
+     "\254\256\340\245 \256\243\255\357",  // S_BM_THE_SEA_OF_FIRE
   },
 };
 

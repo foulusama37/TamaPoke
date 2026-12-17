@@ -737,6 +737,24 @@ static const char *const MOVE_DESC_SIG[MOVE_COUNT] = {
   "SUBSTITUTE",
   "TRICKROOM",
   "WISH",
+  "FOLLOWME",
+  "HELPINGHAND",
+  "RAGEPOWDER",
+  "WIDEGUARD",
+  "AFTERYOU",
+  "ALLYSWITCH",
+  "COACHING",
+  "CRAFTYSHIELD",
+  "DECORATE",
+  "DRAGONCHEER",
+  "FIREPLEDGE",
+  "GEARUP",
+  "GRASSPLEDGE",
+  "INSTRUCT",
+  "MAGNETICFLUX",
+  "MATBLOCK",
+  "QUASH",
+  "WATERPLEDGE",
 };
 
 static const char *const MOVE_DESC_FR[MOVE_COUNT] = {
@@ -1471,6 +1489,24 @@ static const char *const MOVE_DESC_FR[MOVE_COUNT] = {
   "Sacrifie une partie de ses PV pour cr\202er un clone qui sert de leurre.",  // SUBSTITUTE
   "Cr\202e un espace \202trange o\227 les Pok\202mon lents agissent en premier pendant 5 tours.",  // TRICKROOM
   "Un voeu qui restaure la moiti\202 des PV max au tour suivant.",  // WISH
+  "Attire l'attention pour que tous les adversaires ne visent que le lanceur.",  // FOLLOWME
+  "Le lanceur aide un alli\202 et augmente la puissance de son attaque.",  // HELPINGHAND
+  "R\202pand une poudre irritante qui attire l'attention et les attaques des adversaires.",  // RAGEPOWDER
+  "Prot\212ge l'\202quipe des capacit\202s \205 cibles multiples. Peut \202chouer si utilis\202e de suite.",  // WIDEGUARD
+  "La cible agit juste apr\212s le lanceur, quelle que soit sa vitesse.",  // AFTERYOU
+  "Le lanceur \202change sa place avec son alli\202. Peut \202chouer si utilis\202 \205 la suite.",  // ALLYSWITCH
+  "Donne des conseils \205 l'alli\202 et augmente son Attaque et sa D\202fense.",  // COACHING
+  "Prot\212ge l'\202quipe des capacit\202s de statut pendant ce tour, mais pas des d\202g\203ts.",  // CRAFTYSHIELD
+  "D\202core la cible et augmente beaucoup son Attaque et son Attaque Sp\202ciale.",  // DECORATE
+  "Un cri qui augmente le taux de critiques de l'alli\202, encore plus s'il est Dragon.",  // DRAGONCHEER
+  "Des colonnes de feu. Avec l'Aire d'Herbe de l'alli\202, cr\202e une mer de feu et gagne en force.",  // FIREPLEDGE
+  "Augmente l'Attaque et l'Attaque Sp\202ciale des alli\202s ayant Plus ou Minus.",  // GEARUP
+  "Des colonnes de feuilles. Avec l'Aire d'Eau de l'alli\202, cr\202e un mar\202cage et gagne en force.",  // GRASSPLEDGE
+  "La cible r\202p\212te aussit\223t la derni\212re capacit\202 qu'elle a utilis\202e.",  // INSTRUCT
+  "Augmente la D\202fense et la D\202fense Sp\202ciale des alli\202s ayant Plus ou Minus.",  // MAGNETICFLUX
+  "Dresse un tatami qui prot\212ge l'\202quipe des d\202g\203ts. Seulement au premier tour sur le terrain.",  // MATBLOCK
+  "La cible agit en dernier pendant ce tour.",  // QUASH
+  "Des colonnes d'eau. Avec l'Aire de Feu de l'alli\202, cr\202e un arc-en-ciel et gagne en force.",  // WATERPLEDGE
 };
 
 static const char *const MOVE_DESC_DE[MOVE_COUNT] = {
@@ -2205,6 +2241,24 @@ static const char *const MOVE_DESC_DE[MOVE_COUNT] = {
   "Opfert eigene KP, um einen Delegator zu erzeugen, der Treffer abf\204ngt.",  // SUBSTITUTE
   "Erzeugt 5 Runden lang einen seltsamen Raum, in dem langsame Pok\202mon zuerst handeln.",  // TRICKROOM
   "Ein Wunsch, der in der n\204chsten Runde die H\204lfte der max. KP auff\201llt.",  // WISH
+  "Zieht die Aufmerksamkeit auf sich, sodass alle Gegner nur den Anwender angreifen.",  // FOLLOWME
+  "Der Anwender hilft einem Partner und verst\204rkt dessen Attacke.",  // HELPINGHAND
+  "Verstreut reizenden Staub, der Aufmerksamkeit und Angriffe der Gegner auf sich zieht.",  // RAGEPOWDER
+  "Sch\201tzt das Team vor Attacken mit mehreren Zielen. Kann bei wiederholtem Einsatz fehlschlagen.",  // WIDEGUARD
+  "Das Ziel handelt direkt nach dem Anwender, egal wie schnell es ist.",  // AFTERYOU
+  "Der Anwender tauscht mit seinem Partner den Platz. Kann bei wiederholtem Einsatz fehlschlagen.",  // ALLYSWITCH
+  "Gibt dem Partner Anweisungen und erh\224ht dessen Angriff und Verteidigung.",  // COACHING
+  "Sch\201tzt das Team in dieser Runde vor Status-Attacken, aber nicht vor Schaden.",  // CRAFTYSHIELD
+  "Schm\201ckt das Ziel und erh\224ht dessen Angriff und Spezial-Angriff stark.",  // DECORATE
+  "Ein Ruf, der die Volltrefferquote des Partners erh\224ht, bei Drachen noch st\204rker.",  // DRAGONCHEER
+  "Feuers\204ulen. Mit Pflanzs\204ulen des Partners entsteht ein Feuermeer und die St\204rke steigt.",  // FIREPLEDGE
+  "Erh\224ht Angriff und Spezial-Angriff von Mitstreitern mit Plus oder Minus.",  // GEARUP
+  "Bl\204tters\204ulen. Mit Wassers\204ulen des Partners entsteht ein Sumpf und die St\204rke steigt.",  // GRASSPLEDGE
+  "Das Ziel wiederholt sofort die Attacke, die es zuletzt eingesetzt hat.",  // INSTRUCT
+  "Erh\224ht Verteidigung und Spezial-Verteidigung von Mitstreitern mit Plus oder Minus.",  // MAGNETICFLUX
+  "Eine Matte sch\201tzt das Team vor Schadensattacken. Wirkt nur in der ersten Runde.",  // MATBLOCK
+  "Das Ziel handelt in dieser Runde als Letztes.",  // QUASH
+  "Wassers\204ulen. Mit Feuers\204ulen des Partners entsteht ein Regenbogen und die St\204rke steigt.",  // WATERPLEDGE
 };
 
 static const char *const MOVE_DESC_IT[MOVE_COUNT] = {
@@ -2939,6 +2993,24 @@ static const char *const MOVE_DESC_IT[MOVE_COUNT] = {
   "Usa parte dei propri PS per creare un sostituto che fa da esca.",  // SUBSTITUTE
   "Crea uno spazio strano dove per 5 turni i Pok\202mon lenti si muovono per primi.",  // TRICKROOM
   "Esprime un desiderio che ripristina met\205 dei PS massimi al turno successivo.",  // WISH
+  "Attira l'attenzione: tutti gli avversari mirano solo a chi la usa.",  // FOLLOWME
+  "Chi la usa aiuta un alleato aumentando la potenza del suo attacco.",  // HELPINGHAND
+  "Sparge una polvere irritante che attira l'attenzione e gli attacchi degli avversari.",  // RAGEPOWDER
+  "Protegge la squadra dalle mosse che colpiscono pi\227 bersagli. Pu\225 fallire se usata pi\227 volte di fila.",  // WIDEGUARD
+  "Il bersaglio agisce subito dopo chi la usa, qualunque sia la sua velocit\205.",  // AFTERYOU
+  "Chi la usa scambia il posto con l'alleato. Pu\225 fallire se usata di seguito.",  // ALLYSWITCH
+  "D\205 istruzioni all'alleato e ne aumenta l'Attacco e la Difesa.",  // COACHING
+  "In questo turno protegge la squadra dalle mosse di stato, ma non dai danni.",  // CRAFTYSHIELD
+  "Decora il bersaglio e ne aumenta di molto l'Attacco e l'Attacco Speciale.",  // DECORATE
+  "Un grido che aumenta i brutti colpi dell'alleato, ancora di pi\227 se \212 di tipo Drago.",  // DRAGONCHEER
+  "Colonne di fuoco. Con Erbapatto dell'alleato crea un mare di fuoco ed \212 pi\227 potente.",  // FIREPLEDGE
+  "Aumenta l'Attacco e l'Attacco Speciale degli alleati con Pi\227 o Meno.",  // GEARUP
+  "Colonne di foglie. Con Acquapatto dell'alleato crea una palude ed \212 pi\227 potente.",  // GRASSPLEDGE
+  "Il bersaglio ripete subito l'ultima mossa che ha usato.",  // INSTRUCT
+  "Aumenta la Difesa e la Difesa Speciale degli alleati con Pi\227 o Meno.",  // MAGNETICFLUX
+  "Alza un tatami che protegge la squadra dai danni. Solo nel primo turno in campo.",  // MATBLOCK
+  "In questo turno il bersaglio agisce per ultimo.",  // QUASH
+  "Colonne d'acqua. Con Fiammapatto dell'alleato crea un arcobaleno ed \212 pi\227 potente.",  // WATERPLEDGE
 };
 
 static const char *const MOVE_DESC_JA[MOVE_COUNT] = {
@@ -3673,6 +3745,24 @@ static const char *const MOVE_DESC_JA[MOVE_COUNT] = {
   "じぶんの HPを けずって みがわりを だす。",  // SUBSTITUTE
   "5ターン おそい ポケモンから さきに こうどう できる ふしぎな くうかんを つくる。",  // TRICKROOM
   "つぎの ターン さいだいHPの はんぶんを かいふくする。",  // WISH
+  "ちゅういを ひいて あいての こうげきを すべて じぶんに むける。",  // FOLLOWME
+  "みかたを てだすけして その わざの いりょくを あげる。",  // HELPINGHAND
+  "いらいらさせる こなを まいて あいての こうげきを じぶんに むける。",  // RAGEPOWDER
+  "みかたを ふくすうに あたる わざから まもる。 れんぞくで つかうと しっぱい しやすい。",  // WIDEGUARD
+  "すばやさに かんけいなく あいてが じぶんの すぐあとに こうどうする。",  // AFTERYOU
+  "みかたと ばしょを いれかわる。つづけて つかうと しっぱいしやすい。",  // ALLYSWITCH
+  "みかたに しどうして こうげきと ぼうぎょを あげる。",  // COACHING
+  "このターン みかたを へんかわざから まもる。ダメージは ふせげない。",  // CRAFTYSHIELD
+  "あいてを かざりつけて こうげきと とくこうを ぐーんと あげる。",  // DECORATE
+  "みかたを ふるいたたせ きゅうしょに あてやすくする。ドラゴンなら さらに あがる。",  // DRAGONCHEER
+  "ほのおの はしら。みかたの くさのちかいと あわせると ひのうみに なり いりょくも あがる。",  // FIREPLEDGE
+  "とくせいが プラスか マイナスの みかたの こうげきと とくこうを あげる。",  // GEARUP
+  "くさの はしら。みかたの みずのちかいと あわせると しつげんに なり いりょくも あがる。",  // GRASSPLEDGE
+  "あいてが さいごに つかった わざを すぐ もういちど ださせる。",  // INSTRUCT
+  "とくせいが プラスか マイナスの みかたの ぼうぎょと とくぼうを あげる。",  // MAGNETICFLUX
+  "たたみで みかたを ダメージから まもる。でて すぐの ターンだけ つかえる。",  // MATBLOCK
+  "このターン あいての こうどうを さいごに まわす。",  // QUASH
+  "みずの はしら。みかたの ほのおのちかいと あわせると にじが かかり いりょくも あがる。",  // WATERPLEDGE
 };
 
 static const char *const MOVE_DESC_KO[MOVE_COUNT] = {
@@ -4407,6 +4497,24 @@ static const char *const MOVE_DESC_KO[MOVE_COUNT] = {
   "자신의 HP를 깎아 대신 공격을 받는 분신을 만든다.",  // SUBSTITUTE
   "5턴 동안 느린 포켓몬이 먼저 움직이는 이상한 공간을 만든다.",  // TRICKROOM
   "다음 턴에 최대 HP의 절반만큼 HP를 회복하는 소원을 빈다.",  // WISH
+  "주의를 끌어 상대의 공격을 모두 자신에게 향하게 한다.",  // FOLLOWME
+  "아군을 도와 그 기술의 위력을 올린다.",  // HELPINGHAND
+  "짜증 나게 하는 가루를 뿌려 상대의 공격을 자신에게 향하게 한다.",  // RAGEPOWDER
+  "여러 상대를 노리는 기술로부터 자신과 아군을 지킨다. 연속으로 쓰면 실패하기 쉽다.",  // WIDEGUARD
+  "스피드와 상관없이 상대가 자신의 바로 다음에 행동한다.",  // AFTERYOU
+  "같은 편과 자리를 바꾼다. 연속으로 쓰면 실패하기 쉽다.",  // ALLYSWITCH
+  "같은 편을 지도하여 공격과 방어를 올린다.",  // COACHING
+  "이번 턴에 같은 편을 변화 기술로부터 지킨다. 데미지는 막지 못한다.",  // CRAFTYSHIELD
+  "상대를 장식하여 공격과 특수공격을 크게 올린다.",  // DECORATE
+  "같은 편의 급소율을 올린다. 드래곤 타입이면 더 크게 오른다.",  // DRAGONCHEER
+  "불꽃 기둥. 같은 편의 풀의맹세와 합치면 불바다가 되고 위력도 오른다.",  // FIREPLEDGE
+  "특성이 플러스나 마이너스인 같은 편의 공격과 특수공격을 올린다.",  // GEARUP
+  "풀 기둥. 같은 편의 물의맹세와 합치면 습지가 되고 위력도 오른다.",  // GRASSPLEDGE
+  "상대가 마지막으로 쓴 기술을 바로 한 번 더 쓰게 한다.",  // INSTRUCT
+  "특성이 플러스나 마이너스인 같은 편의 방어와 특수방어를 올린다.",  // MAGNETICFLUX
+  "다다미로 같은 편을 데미지로부터 지킨다. 나온 첫 턴에만 쓸 수 있다.",  // MATBLOCK
+  "이번 턴에 상대가 마지막으로 행동하게 한다.",  // QUASH
+  "물기둥. 같은 편의 불꽃의맹세와 합치면 무지개가 뜨고 위력도 오른다.",  // WATERPLEDGE
 };
 
 static const char *const MOVE_DESC_RU[MOVE_COUNT] = {
@@ -5141,4 +5249,22 @@ static const char *const MOVE_DESC_RU[MOVE_COUNT] = {
   "\217\256\252\245\254\256\255 \246\245\340\342\242\343\245\342 \216\206, \341\256\247\244\240\242\240\357 \257\256\244\254\245\255\343, \252\256\342\256\340\240\357 \257\340\250\255\250\254\240\245\342 \343\244\240\340\353 \242\254\245\341\342\256 \255\245\243\256.",  // SUBSTITUTE
   "\221\256\247\244\240\361\342 \341\342\340\240\255\255\256\245 \257\340\256\341\342\340\240\255\341\342\242\256, \243\244\245 \257\357\342\354 \345\256\244\256\242 \254\245\244\253\245\255\255\353\245 \217\256\252\245\254\256\255\353 \345\256\244\357\342 \257\245\340\242\353\254\250.",  // TRICKROOM
   "\206\245\253\240\255\250\245, \252\256\342\256\340\256\245 \255\240 \341\253\245\244\343\356\351\245\254 \345\256\244\343 \242\256\341\341\342\240\255\256\242\250\342 \257\256\253\256\242\250\255\343 \254\240\252\341. \216\206 \217\256\252\245\254\256\255\240.",  // WISH
+  "\217\340\250\242\253\245\252\240\245\342 \242\255\250\254\240\255\250\245: \242\341\245 \341\256\257\245\340\255\250\252\250 \346\245\253\357\342\341\357 \342\256\253\354\252\256 \242 \355\342\256\243\256 \217\256\252\245\254\256\255\240.",  // FOLLOWME
+  "\217\256\252\245\254\256\255 \257\256\254\256\243\240\245\342 \341\256\356\247\255\250\252\343, \343\341\250\253\250\242\240\357 \245\243\256 \257\340\250\361\254.",  // HELPINGHAND
+  "\220\240\341\341\353\257\240\245\342 \340\240\247\244\340\240\246\240\356\351\343\356 \257\353\253\354\346\343 \250 \257\340\250\342\357\243\250\242\240\245\342 \252 \341\245\241\245 \242\255\250\254\240\255\250\245 \250 \240\342\240\252\250 \341\256\257\245\340\255\250\252\256\242.",  // RAGEPOWDER
+  "\207\240\351\250\351\240\245\342 \217\256\252\245\254\256\255\240 \250 \341\256\356\247\255\250\252\256\242 \256\342 \257\340\250\361\254\256\242 \257\256 \255\245\341\252\256\253\354\252\250\254 \346\245\253\357\254. \214\256\246\245\342 \255\245 \341\340\240\241\256\342\240\342\354 \257\256\244\340\357\244.",  // WIDEGUARD
+  "\226\245\253\354 \345\256\244\250\342 \341\340\240\247\343 \257\256\341\253\245 \217\256\252\245\254\256\255\240, \252\240\252\256\251 \241\353 \255\250 \241\353\253\240 \245\361 \341\252\256\340\256\341\342\354.",  // AFTERYOU
+  "\217\256\252\245\254\256\255 \254\245\255\357\245\342\341\357 \254\245\341\342\240\254\250 \341 \341\256\356\247\255\250\252\256\254. \214\256\246\245\342 \255\245 \341\340\240\241\256\342\240\342\354 \257\256\244\340\357\244.",  // ALLYSWITCH
+  "\204\240\361\342 \341\256\242\245\342\353 \341\256\356\247\255\250\252\343 \250 \257\256\242\353\350\240\245\342 \245\243\256 \200\342\240\252\343 \250 \207\240\351\250\342\343.",  // COACHING
+  "\202 \355\342\256\342 \345\256\244 \247\240\351\250\351\240\245\342 \252\256\254\240\255\244\343 \256\342 \341\342\240\342\343\341\255\353\345 \257\340\250\361\254\256\242, \255\256 \255\245 \256\342 \343\340\256\255\240.",  // CRAFTYSHIELD
+  "\223\252\340\240\350\240\245\342 \346\245\253\354 \250 \341\250\253\354\255\256 \257\256\242\353\350\240\245\342 \245\361 \200\342\240\252\343 \250 \216\341\256\241\343\356 \200\342\240\252\343.",  // DECORATE
+  "\212\253\250\347 \257\256\242\353\350\240\245\342 \350\240\255\341 \252\340\250\342\250\347\245\341\252\256\243\256 \343\244\240\340\240 \341\256\356\247\255\250\252\240, \240 \244\253\357 \204\340\240\252\256\255\240 \245\351\361 \341\250\253\354\255\245\245.",  // DRAGONCHEER
+  "\221\342\256\253\241\353 \256\243\255\357. \221 \222\340\240\242\357\255\353\254 \256\241\245\342\256\254 \341\256\356\247\255\250\252\240 \340\256\246\244\240\245\342 \254\256\340\245 \256\243\255\357 \250 \241\354\361\342 \341\250\253\354\255\245\245.",  // FIREPLEDGE
+  "\217\256\242\353\350\240\245\342 \200\342\240\252\343 \250 \216\341\256\241\343\356 \200\342\240\252\343 \341\256\356\247\255\250\252\256\242 \341 \217\253\356\341\256\254 \250\253\250 \214\250\255\343\341\256\254.",  // GEARUP
+  "\221\342\256\253\241\353 \253\250\341\342\354\245\242. \221 \202\256\244\255\353\254 \256\241\245\342\256\254 \341\256\356\247\255\250\252\240 \340\256\246\244\240\245\342 \241\256\253\256\342\256 \250 \241\354\361\342 \341\250\253\354\255\245\245.",  // GRASSPLEDGE
+  "\226\245\253\354 \341\340\240\247\343 \257\256\242\342\256\340\357\245\342 \341\242\256\251 \257\256\341\253\245\244\255\250\251 \257\340\250\361\254.",  // INSTRUCT
+  "\217\256\242\353\350\240\245\342 \207\240\351\250\342\343 \250 \216\341\256\241\343\356 \207\240\351\250\342\343 \341\256\356\247\255\250\252\256\242 \341 \217\253\356\341\256\254 \250\253\250 \214\250\255\343\341\256\254.",  // MAGNETICFLUX
+  "\222\240\342\240\254\250 \247\240\351\250\351\240\245\342 \252\256\254\240\255\244\343 \256\342 \343\340\256\255\240. \222\256\253\354\252\256 \242 \257\245\340\242\353\251 \345\256\244 \255\240 \257\256\253\245.",  // MATBLOCK
+  "\202 \355\342\256\342 \345\256\244 \346\245\253\354 \244\245\251\341\342\242\343\245\342 \257\256\341\253\245\244\255\245\251.",  // QUASH
+  "\221\342\256\253\241\353 \242\256\244\353. \221 \216\243\255\245\255\255\353\254 \256\241\245\342\256\254 \341\256\356\247\255\250\252\240 \340\256\246\244\240\245\342 \340\240\244\343\243\343 \250 \241\354\361\342 \341\250\253\354\255\245\245.",  // WATERPLEDGE
 };

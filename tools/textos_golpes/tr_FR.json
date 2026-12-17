@@ -730,6 +730,24 @@
   "PERISHSONG": "Tout Pokémon qui entend ce chant est mis K.O. dans 3 tours s'il n'est pas remplacé.",
   "SUBSTITUTE": "Sacrifie une partie de ses PV pour créer un clone qui sert de leurre.",
   "TRICKROOM": "Crée un espace étrange où les Pokémon lents agissent en premier pendant 5 tours.",
-  "WISH": "Un voeu qui restaure la moitié des PV max au tour suivant."
+  "WISH": "Un voeu qui restaure la moitié des PV max au tour suivant.",
+  "FOLLOWME": "Attire l'attention pour que tous les adversaires ne visent que le lanceur.",
+  "HELPINGHAND": "Le lanceur aide un allié et augmente la puissance de son attaque.",
+  "RAGEPOWDER": "Répand une poudre irritante qui attire l'attention et les attaques des adversaires.",
+  "WIDEGUARD": "Protège l'équipe des capacités à cibles multiples. Peut échouer si utilisée de suite.",
+  "AFTERYOU": "La cible agit juste après le lanceur, quelle que soit sa vitesse.",
+  "ALLYSWITCH": "Le lanceur échange sa place avec son allié. Peut échouer si utilisé à la suite.",
+  "COACHING": "Donne des conseils à l'allié et augmente son Attaque et sa Défense.",
+  "CRAFTYSHIELD": "Protège l'équipe des capacités de statut pendant ce tour, mais pas des dégâts.",
+  "DECORATE": "Décore la cible et augmente beaucoup son Attaque et son Attaque Spéciale.",
+  "DRAGONCHEER": "Un cri qui augmente le taux de critiques de l'allié, encore plus s'il est Dragon.",
+  "FIREPLEDGE": "Des colonnes de feu. Avec l'Aire d'Herbe de l'allié, crée une mer de feu et gagne en force.",
+  "GEARUP": "Augmente l'Attaque et l'Attaque Spéciale des alliés ayant Plus ou Minus.",
+  "GRASSPLEDGE": "Des colonnes de feuilles. Avec l'Aire d'Eau de l'allié, crée un marécage et gagne en force.",
+  "INSTRUCT": "La cible répète aussitôt la dernière capacité qu'elle a utilisée.",
+  "MAGNETICFLUX": "Augmente la Défense et la Défense Spéciale des alliés ayant Plus ou Minus.",
+  "MATBLOCK": "Dresse un tatami qui protège l'équipe des dégâts. Seulement au premier tour sur le terrain.",
+  "QUASH": "La cible agit en dernier pendant ce tour.",
+  "WATERPLEDGE": "Des colonnes d'eau. Avec l'Aire de Feu de l'allié, crée un arc-en-ciel et gagne en force."
  }
 }

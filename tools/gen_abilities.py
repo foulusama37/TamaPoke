@@ -135,6 +135,16 @@ MECANICA = {
     # de sonido pasan a psiquicos con un 20% mas.
     "TINTINEO":     ("AB_HALLOWED",       0),
     # Un tipo mas fuerte para TODOS (las auras) o solo para el suyo.
+    # --- a dupla (leva 92) ---
+    "PLUS":         ("AB_PLUS_MINUS",     0),
+    "MINUS":        ("AB_PLUS_MINUS",     0),
+    "STEELYSPIRIT": ("AB_STEELY",         0),
+    "SYMBIOSIS":    ("AB_SYMBIOSIS",      0),
+    "PROPELLERTAIL": ("AB_NO_REDIRECT",   0),
+    "STALWART":     ("AB_NO_REDIRECT",    0),
+    # As duas copiam a Majestad no Anil (MoveBlocking.copy), tambem no 1x1.
+    "DAZZLING":     ("AB_QUEENLY",        0),
+    "ARMORTAIL":    ("AB_QUEENLY",        0),
     "FAIRYAURA":    ("AB_AURA",           "T_FAIRY"),
     "DARKAURA":     ("AB_AURA",           "T_DARK"),
     "STEELWORKER":  ("AB_TYPE_X15",       "T_STEEL"),
@@ -353,6 +363,7 @@ MECANICA = {
     # RELEVAR. Lee el movimiento del rival y entra sin comerse el
     # golpe gratis que normalmente te llevas al cambiar.
     "TELEPATHY":    ("AB_TELEPATHY",     0),
+    "FRIENDGUARD":  ("AB_FRIEND_GUARD",  0),
     # Glotoneria: adelanta la baya de 1/4 a 1/2 de vida. Durante un
     # tiempo se quedo fuera porque el umbral de aqui YA era 1/2 y no
     # tenia nada que adelantar; entro bajando el umbral general al
@@ -612,6 +623,10 @@ def main():
         "  AB_WIND_RIDER,       // el viento no le toca y encima le crece\n",
         "  AB_DELTA_STREAM,     // al volador se le quitan sus debilidades\n",
         "  AB_QUEENLY,          // al rival no le salen los golpes de prioridad\n",
+        "  AB_PLUS_MINUS,       // dupla: +50% especial se o parceiro tambem a tem\n",
+        "  AB_STEELY,           // o aco dele, e o do parceiro, +50%\n",
+        "  AB_SYMBIOSIS,        // dupla: da o seu objeto ao parceiro que gastou o dele\n",
+        "  AB_NO_REDIRECT,      // dupla: Senuelo e Pararrayos nao lhe desviam o golpe\n",
         "  AB_PUNK_ROCK,        // el sonido pega +30% y le entra a la mitad\n",
         "  AB_THERMAL,          // el fuego le sube el ataque y no se quema\n",
         "  AB_DEEP_ROOT,        // lo que drena, drena mas (del Anil)\n",
@@ -668,6 +683,7 @@ def main():
         "  AB_RUN_AWAY,        // de un salvaje se escapa siempre\n",
         "  AB_FRISK,           // al entrar, ve que lleva el rival\n",
         "  AB_TELEPATHY,       // al relevar, entra sin comerse el golpe\n",
+        "  AB_FRIEND_GUARD,    // dupla: o parceiro leva 3/4 do dano\n",
         "  // --- tercera tanda ------------------------------------------\n",
         "  AB_RECKLESS,        // +20% a los golpes con retroceso\n",
         "  AB_RATTLED,         // +1 velocidad si le pegan bicho/siniestro/fantasma\n",

@@ -1,0 +1,210 @@
+# Leva 92: a batalha em dupla, no simulador.
+wait 900
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+tap 233 233
+wait 350
+shot a0
+tap 142 356
+wait 700
+shot a1
+tap 233 240
+wait 900
+shot a2
+tap 233 200
+wait 400
+tap 233 200
+wait 400
+tap 233 200
+wait 1800
+shot a3
+serial SPEC 4
+wait 400
+serial LVL 20
+wait 300
+serial PARTY 25 18
+serial PARTY 1 18
+serial PARTY 7 18
+wait 500
+serial PARTY 74 18
+wait 400
+serial WILD 74 12 TD
+wait 900
+shot m1_aviso
+tap 360 168
+wait 500
+shot m2_intro
+wait 1300
+shot m3_intro2
+wait 1400
+shot m3b
+wait 1300
+shot m4_escolhe
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r00
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r01
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r02
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r03
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r04
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r05
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r06
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r07
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r08
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r09
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r10
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r11
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r12
+tap 233 377
+wait 300
+tap 285 140
+wait 300
+tap 233 377
+wait 300
+tap 380 140
+wait 5000
+tap 233 392
+wait 1500
+shot r13

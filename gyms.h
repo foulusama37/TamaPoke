@@ -37,12 +37,13 @@
 // gimnasio de hielo, esquiadores; en uno de fantasma, la medium y la Hex
 // Maniac). Antes era la misma cuenta sobre los ocho de siempre, y el
 // cazabichos abria el gimnasio de agua. Separados n/3 en la lista para que
-// los tres no sean el mismo dibujo en chico y en chica.
+// los tres no sean el mismo dibujo en chico y en chica. As de duas pessoas
+// (leva 92) ficam de fora: na casa luta-se um contra um.
 static inline uint8_t gymTrainerIdx(uint8_t tipo, uint8_t region, uint8_t gym, uint8_t i) {
   uint8_t lista[TRAINER_COUNT];
   uint8_t n = 0;
   for (uint8_t k = 0; k < TRAINER_COUNT; k++)
-    if (tipo != T_NONE && (TRAINER_TBL[k].tipos & TB(tipo))) lista[n++] = k;
+    if (tipo != T_NONE && !trainerDuo(k) && (TRAINER_TBL[k].tipos & TB(tipo))) lista[n++] = k;
   if (n < GYM_TRAINERS)   // tipo sin clases (no pasa: lo mide la bateria)
     return (uint8_t)(((uint16_t)gym * GYM_TRAINERS + i) % TRAINER_COUNT);
   const uint16_t base = (uint16_t)(region * 7u + gym * 3u);

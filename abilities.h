@@ -116,6 +116,10 @@ enum : uint8_t {
   AB_WIND_RIDER,       // el viento no le toca y encima le crece
   AB_DELTA_STREAM,     // al volador se le quitan sus debilidades
   AB_QUEENLY,          // al rival no le salen los golpes de prioridad
+  AB_PLUS_MINUS,       // dupla: +50% especial se o parceiro tambem a tem
+  AB_STEELY,           // o aco dele, e o do parceiro, +50%
+  AB_SYMBIOSIS,        // dupla: da o seu objeto ao parceiro que gastou o dele
+  AB_NO_REDIRECT,      // dupla: Senuelo e Pararrayos nao lhe desviam o golpe
   AB_PUNK_ROCK,        // el sonido pega +30% y le entra a la mitad
   AB_THERMAL,          // el fuego le sube el ataque y no se quema
   AB_DEEP_ROOT,        // lo que drena, drena mas (del Anil)
@@ -172,6 +176,7 @@ enum : uint8_t {
   AB_RUN_AWAY,        // de un salvaje se escapa siempre
   AB_FRISK,           // al entrar, ve que lleva el rival
   AB_TELEPATHY,       // al relevar, entra sin comerse el golpe
+  AB_FRIEND_GUARD,    // dupla: o parceiro leva 3/4 do dano
   // --- tercera tanda ------------------------------------------
   AB_RECKLESS,        // +20% a los golpes con retroceso
   AB_RATTLED,         // +1 velocidad si le pegan bicho/siniestro/fantasma
@@ -228,7 +233,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Anger Shell",      AB_NONE, 0 },
   { "Anticipation",     AB_ANTICIPATION, 0 },
   { "Arena Trap",       AB_NONE, 0 },
-  { "Armor Tail",       AB_NONE, 0 },
+  { "Armor Tail",       AB_QUEENLY, 0 },
   { "Aroma Veil",       AB_NONE, 0 },
   { "Bad Dreams",       AB_BAD_DREAMS, 0 },
   { "Ball Fetch",       AB_NONE, 0 },
@@ -264,7 +269,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Dancer",           AB_DANCER, 0 },
   { "Dark Aura",        AB_AURA, T_DARK },
   { "Dauntless Shield", AB_ENTRY_STAGE, SG_DEF },
-  { "Dazzling",         AB_NONE, 0 },
+  { "Dazzling",         AB_QUEENLY, 0 },
   { "Defeatist",        AB_DEFEATIST, 0 },
   { "Defiant",          AB_SPITE_STAT, SG_ATK },
   { "Delta Stream",     AB_DELTA_STREAM, 0 },
@@ -292,7 +297,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Fluffy",           AB_FLUFFY, 0 },
   { "Forecast",         AB_FORECAST, 0 },
   { "Forewarn",         AB_FOREWARN, 0 },
-  { "Friend Guard",     AB_NONE, 0 },
+  { "Friend Guard",     AB_FRIEND_GUARD, 0 },
   { "Frisk",            AB_FRISK, 0 },
   { "Full Metal Body",  AB_CLEAR_BODY, 0 },
   { "Fur Coat",         AB_HALVE_CLASS, 1 },
@@ -354,7 +359,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Mega Launcher",    AB_PULSE_BOOST, 0 },
   { "Merciless",        AB_NONE, 0 },
   { "Mimicry",          AB_NONE, 0 },
-  { "Minus",            AB_NONE, 0 },
+  { "Minus",            AB_PLUS_MINUS, 0 },
   { "Mirror Armor",     AB_NONE, 0 },
   { "Misty Surge",      AB_SET_TERRAIN, TR_MISTY },
   { "Mold Breaker",     AB_MOLD_BREAKER, 0 },
@@ -382,7 +387,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Pickup",           AB_PICKUP, 0 },
   { "Foliate",          AB_NONE, 0 },
   { "Pixilate",         AB_TYPE_SWAP, T_FAIRY },
-  { "Plus",             AB_NONE, 0 },
+  { "Plus",             AB_PLUS_MINUS, 0 },
   { "Glacial Might",    AB_GLACIAL, 0 },
   { "Sage Power",       AB_NONE, 0 },
   { "Poison Heal",      AB_POISON_HEAL, 0 },
@@ -394,7 +399,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Prankster",        AB_PRANKSTER, 0 },
   { "Pressure",         AB_PRESSURE, 0 },
   { "Prism Armor",      AB_ANTI_SE, 0 },
-  { "Propeller Tail",   AB_NONE, 0 },
+  { "Propeller Tail",   AB_NO_REDIRECT, 0 },
   { "Protean",          AB_PROTEAN, 0 },
   { "Protosynthesis",   AB_PARADOX, AB_WE_SUN },
   { "Psychic Surge",    AB_SET_TERRAIN, TR_PSY },
@@ -453,7 +458,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Speed Boost",      AB_SPEED_BOOST, 0 },
   { "Stakeout",         AB_NONE, 0 },
   { "Stall",            AB_NONE, 0 },
-  { "Stalwart",         AB_NONE, 0 },
+  { "Stalwart",         AB_NO_REDIRECT, 0 },
   { "Stamina",          AB_NONE, 0 },
   { "Stance Change",    AB_STANCE, 0 },
   { "Static",           AB_CONTACT_STATUS, ST_PARALYSIS },
@@ -461,7 +466,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Steam Engine",     AB_NONE, 0 },
   { "Steam Veil",       AB_STEAM_VEIL, T_WATER },
   { "Steelworker",      AB_TYPE_X15, T_STEEL },
-  { "Steely Spirit",    AB_NONE, 0 },
+  { "Steely Spirit",    AB_STEELY, 0 },
   { "Stench",           AB_STENCH, 0 },
   { "Sticky Hold",      AB_NONE, 0 },
   { "Storm Drain",      AB_ABSORB_BOOST, T_WATER },
@@ -476,7 +481,7 @@ static const AbilityEntry ABIL_TBL[] = {
   { "Sweet Veil",       AB_SWEET_VEIL, 0 },
   { "Swift Swim",       AB_SPEED_WEATHER, AB_WE_RAIN },
   { "Sword of Ruin",    AB_RUIN, SG_DEF },
-  { "Symbiosis",        AB_NONE, 0 },
+  { "Symbiosis",        AB_SYMBIOSIS, 0 },
   { "Synchronize",      AB_SYNCHRONIZE, 0 },
   { "Tablets of Ruin",  AB_RUIN, SG_ATK },
   { "Tangled Feet",     AB_NONE, 0 },

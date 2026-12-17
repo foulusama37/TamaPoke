@@ -25,6 +25,8 @@
 #include "../dex.h"
 #include "../battle.h"
 #include "../battle_ui.h"   // bt, battleStart, las fases
+#include "../dupla_ui.h"    // leva 92: a tela da dupla
+void duplaAborta();
 #include "../sdmon.h"
 #include "../audio.h"   // o volume, no teste da musica da aventura
 #include "../i18n.h"
@@ -782,6 +784,7 @@ TEST(interfaz, ninguna_pantalla_se_queda_en_blanco) {
 // fallar un blanco ya no cierra, la lista de la revancha se quedaba
 // abierta para los veinte guiones de detras (y para los testes de despues,
 // que pintaban la ficha DEBAJO de ella).
+static uint16_t golpePorNomeT(const char *n);
 static void recogeTodoT();     // definido al final, con el mapa de toques
 
 TEST(guiones, los_86_del_simulador_pasan_con_los_invariantes_puestos) {
@@ -942,6 +945,7 @@ TEST(interfaz, despues_del_trote_la_pantalla_sigue_entera) {
 // comparten `bt` y `pet`, asi que el que abre uno tiene que recogerlo.
 static void cierraElCombate() {
   if (!bt.open) return;
+  if (bt.dupla) { duplaAborta(); return; }
   bt.b.over = true;
   bt.phase = BP_END;
   bt.until = millis();
@@ -4164,6 +4168,11 @@ TEST(anim, cada_impacto_toca_a_SUA_animacao) {
   static uint16_t ant[466 * 466];
   long sx[2] = { 0, 0 }, n[2] = { 0, 0 };
   int ultimo = -1, ultimoN = -1;
+  // Sempre na MESMA fase da respiracao (seno de 3 s): o corpo tambem muda
+  // de quadro para quadro e entra na conta. Conforme o instante, a diferenca
+  // entre os dois ia de 7 a 30 px com o jogo certo e de -13 a 17 com ele estragado
+  // (medido na leva 92): passava ou falhava pela hora em que calhava.
+  avanza(3000 - (int)(millis() % 3000));
   bt.sel = 0;
   toca(233, (BT_CARD_Y0_T + BT_CARD_Y1_T) / 2);
   for (int i = 0; i < 3000 && bt.open; i++) {
@@ -4187,8 +4196,11 @@ TEST(anim, cada_impacto_toca_a_SUA_animacao) {
                                          std::to_string(n[0]) + ", " + std::to_string(n[1]) + ")");
   if (n[0] && n[1]) {
     long x1 = sx[0] / n[0], x2 = sx[1] / n[1];
-    // o primeiro vem pela direita do rival, o segundo pela esquerda
-    CHECK_MSG(x1 - x2 > 15, "o segundo tapa veio do mesmo lado do primeiro (x medio " +
+    // O segundo vem pela esquerda do rival. Olha-se o x DELE e nao a
+    // diferenca para o primeiro, que e quem oscila com o corpo: em 48
+    // instantes o segundo deu 307..329 com o jogo certo e 335..349 repetindo
+    // a animacao do primeiro.
+    CHECK_MSG(x2 < 332, "o segundo tapa veio do mesmo lado do primeiro (x medio " +
                                 std::to_string(x1) + " e " + std::to_string(x2) + ")");
   }
   fechaCombate();
@@ -5064,6 +5076,9 @@ static uint32_t huellaDelEstado() {
   HV(duelo.estado); HV(duelo.tenhoMeu); HV(duelo.motivo);
   // o combate entre placas: a jogada posta e a bandeira armada
   HV(pvpTem); HV(pvpDesistirAte);
+  // a dupla (leva 92): a fase, de quem e a vez e o que ja escolhi
+  HV(dp.on); HV(dp.fase); HV(dp.vez); HV(dp.sel); HV(dp.repoe);
+  HV(dp.d.escolheu[0]); HV(dp.d.alvo[0]); HV(dp.d.slot[0]); HV(dp.d.campo); HV(dp.d.troca[0]); HV(dp.d.item[0]); HV(dp.d.mega[0]);
   // o Wi-Fi (leva 85): o passo, a senha sendo escrita, a rede e o fuso
   HV(redeTela); HV(senhaLen); HV(senhaCamada);
   {
@@ -5083,6 +5098,9 @@ static uint32_t huellaDelEstado() {
 
 extern bool avOpen;
 static void todoCerradoT() {
+  // a dupla (leva 92) vive atras de bt.open: fechada a forca, sem premio
+  if (bt.dupla) { bt.dupla = false; bt.open = false; }
+  dp.on = false;
   if (trocaOpen) trocaFecha();
   trOnl = 0; trCodN = 0;                // leva 88: a sala online
   radioFantasmaOnline(RO_PAR);
@@ -5121,6 +5139,45 @@ static void todoCerradoT() {
 static void recogeTodoT() {
   cierraElCombate();
   todoCerradoT();
+}
+
+// A DUPLA para o mapa de toques: aberta UMA vez e guardada; cada toque
+// parte da copia. Abrir de verdade antes de cada toque seriam 3 s de
+// relogio por ponto.
+static DuplaUi dpFotoT;
+static BattleUi btFotoT;
+static bool dpFotoOkT = false;
+// Deixa so o rival da direita, como depois de uma ronda em que o outro caiu.
+static void dpUmRivalT() {
+  dp.d.time[1][dp.d.campo[1][0]].hp = 0;
+  dp.d.campo[1][0] = -1;
+  dp.idxVisto[1][0] = -1;
+}
+static void duplaMontaT(uint8_t fase) {
+  if (!dpFotoOkT) {
+    Pet p0 = pet;
+    bool ok = duplaStart(16, 10, 19, 10);
+    for (int i = 0; i < 600 && ok && dp.fase != DF_ESCOLHE; i++) avanza(16);
+    dpFotoT = dp;
+    btFotoT = bt;
+    dpFotoOkT = ok && dp.fase == DF_ESCOLHE;
+    pet = p0;
+  }
+  dp = dpFotoT;
+  bt = btFotoT;
+  if (fase == DF_ALVO || fase == DF_VITORIA || fase == DF_TROCA) dp.fase = fase;
+  if (fase == DF_BOLA || fase == DF_BOLSA) {
+    // um rival so: o botao da bola aceso; e a bolsa aberta por ele
+    dpUmRivalT();
+    if (fase == DF_BOLSA) { pet.bag[BALL_ID[0]] = 3; onTap(400, 322); }
+  }
+  if (fase == DF_REPOE) {
+    Combatant *c = dp.d.em(0, 1);
+    if (c) c->hp = 0;
+    dp.hpVisto[0][1] = 0xFFFF;
+    dp.repoe = 1;
+    dp.fase = DF_REPOE;
+  }
 }
 
 struct PantallaT {
@@ -5439,6 +5496,40 @@ static std::vector<PantallaT> pantallasT() {
                   redeTela = 4; atuTentou = false;
                 }, nullptr });
   v.push_back({ "casa", false, []() {}, nullptr });
+  // leva 92: a dupla. O cartao, a pergunta do alvo (longe = volta ao
+  // cartao) e a lista de quem entra.
+  v.push_back({ "dupla_golpe", false, []() { duplaMontaT(DF_ESCOLHE); }, nullptr });
+  v.push_back({ "dupla_alvo", false, []() { duplaMontaT(DF_ALVO); },
+                []() { dp.fase = DF_ESCOLHE; } });
+  // ...e quando o golpe tambem serve no parceiro (Cede Paso)
+  v.push_back({ "dupla_alvo_par", false, []() {
+                  duplaMontaT(DF_ALVO);
+                  dp.d.em(0, 0)->moves[0] = golpePorNomeT("AFTERYOU");
+                  dp.d.em(0, 0)->usesLeft[0] = 15;
+                  dp.sel[0] = 0;
+                }, []() { dp.fase = DF_ESCOLHE; } });
+  v.push_back({ "dupla_um_rival", false, []() { duplaMontaT(DF_BOLA); }, nullptr });
+  v.push_back({ "dupla_bolsa", false, []() { duplaMontaT(DF_BOLSA); }, []() { onTap(233, 450); } });
+  v.push_back({ "dupla_repoe", false, []() { duplaMontaT(DF_REPOE); }, nullptr });
+  v.push_back({ "dupla_troca", false, []() { duplaMontaT(DF_TROCA); },
+                []() { dp.fase = DF_ESCOLHE; } });
+  v.push_back({ "dupla_item", false, []() {
+                  duplaMontaT(DF_TROCA);
+                  for (uint8_t i = 1; i < ITEM_COUNT; i++)
+                    if (ITEM_TBL[i].fx == IT_POTION) { bt.itemPick = i; break; }
+                  dp.d.time[0][0].hp = 1;
+                  bt.phase = BP_BAG;
+                  dp.fase = DF_ITEM;
+                }, []() { bt.itemPick = 0; dp.fase = DF_BOLSA; } });
+  v.push_back({ "dupla_mega", false, []() {
+                  duplaMontaT(DF_ESCOLHE);
+                  Combatant &c = *dp.d.em(0, 0);
+                  c.init(15, 10);
+                  for (uint8_t i = 1; i < ITEM_COUNT; i++)
+                    if (ITEM_TBL[i].fx == IT_MEGA && ITEM_TBL[i].arg == MEGA_BEEDRILLITE) c.item = i;
+                  bt.b.side[BT_PLAYER] = c;
+                }, nullptr });
+  v.push_back({ "dupla_vitoria", false, []() { duplaMontaT(DF_VITORIA); }, nullptr });
   // leva 91: o selo de versao nova na tela inicial
   v.push_back({ "casa_versao_nova", false, []() {
                   releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
@@ -5451,6 +5542,7 @@ static std::vector<PantallaT> pantallasT() {
 static void conCadaPantallaT(const std::string &solo, int paso, bool foto,
     const std::function<void(const PantallaT &, const MapaT &)> &usa) {
   preparaElMundoT();
+  dpFotoOkT = false;
   std::string sdAntes = mockSdRootGet();
   Pet petCasa = pet;
   BattleUi btCasa = bt;
@@ -8017,14 +8109,19 @@ TEST(pvp_rede, a_outra_some_no_meio_e_o_combate_fecha_sem_mexer_no_save) {
   timeDeTresT();
   uint32_t antes = saveHashT();
   randomSeed(13);
-  entraNoCombateRedeT(129, 1);
+  // 3 contra 3: a jogada da outra pode ja ter chegado quando ela se cala, e
+  // num 1 contra 1 um nocaute nessa ronda acabava o combate NORMALMENTE.
+  entraNoCombateRedeT(233, 3);
   for (int i = 0; i < 4000 && !minhaVezT(); i++) avanza(16);
   CHECK(minhaVezT());
   uint32_t placar0 = (uint32_t)pet.duV + pet.duD + pet.duE;
   radioFantasmaCala(true);
   jogaPelaTelaT();
   uint32_t t0 = millis();
-  for (int i = 0; i < 4000 && bt.open; i++) avanza(16);
+  for (int i = 0; i < 4000 && bt.open; i++) {
+    if (minhaVezT()) jogaPelaTelaT();
+    avanza(16);
+  }
   CHECK_MSG(!bt.open, "a outra sumiu e o combate ficou aberto");
   CHECK_MSG(millis() - t0 >= 19000, "deu a outra por sumida cedo demais");
   CHECK_EQ((int)duelo.motivo, (int)DM_SUMIU);
@@ -8323,7 +8420,7 @@ TEST(formas_ui, o_zoroark_do_treinador_entra_com_a_cara_do_ultimo) {
   // Leva 82: o treinador do caminho so usa os tipos da classe, entao tem
   // de ser um que use SOMBRIO, ou o battleStart troca o Zoroark.
   for (uint8_t i = 0; i < TRAINER_COUNT && tr < 0; i++)
-    if (trainerAt(i).team >= 2 && trainerUsa(i, 571)) tr = (int8_t)i;
+    if (!trainerDuo(i) && trainerAt(i).team >= 2 && trainerUsa(i, 571)) tr = (int8_t)i;
   CHECK_MSG(tr >= 0, "premissa: um treinador sombrio com dois ou mais");
   arranca();
   cierraElCombate();
@@ -10927,7 +11024,7 @@ TEST(quiz_ui, quem_e_pmd_cabe_e_se_ve_em_todas_as_especies) {
 const Art &trainerArt(uint8_t tr, uint8_t slot);
 void renderCard();
 void drawWildMark();
-TEST(treinadores82_ui, os_106_desenhos_vem_do_cartao_e_cabem_na_casa) {
+TEST(treinadores82_ui, os_desenhos_vem_do_cartao_e_cabem_na_casa) {
   arranca();
   int carregados = 0;
   for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
@@ -10936,7 +11033,9 @@ TEST(treinadores82_ui, os_106_desenhos_vem_do_cartao_e_cabem_na_casa) {
     if (!a) continue;
     carregados++;
     CHECK_MSG(a->h <= 84, std::string(trainerAt(i).name) + " nao cabe na caixa da casa");
-    CHECK_MSG(a->w <= 96, std::string(trainerAt(i).name) + " largo demais");
+    // as de duas pessoas nunca vao a casa do ginasio: so ao aviso, que tem
+    // 120 px ate a borda redonda
+    CHECK_MSG(a->w <= (trainerDuo(i) ? 116 : 96), std::string(trainerAt(i).name) + " largo demais");
     CHECK(&trainerArt(i, 0) == a);
   }
   CHECK_EQ(carregados, (int)TRAINER_COUNT);
@@ -11980,4 +12079,2003 @@ TEST(interfaz, a_faixa_da_versao_procura_e_abre) {
   CHECK_MSG(redeTela == 4, "a faixa com versao nova nao abriu a tela de instalar");
   redeEsquece();
   todoCerradoT();
+}
+
+
+// ===================================================== leva 92: a tela da dupla
+// O motor da dupla tem os seus testes em test_dupla.cpp. Estes sao da TELA:
+// abre, pergunta, conta e devolve ao Pet o que sobrou.
+
+static StoredMon monDeTimeT(int16_t dex, uint16_t nv) {
+  StoredMon m{};
+  m.species = dex;
+  m.exp = Pet::expForLevel(nv);
+  m.geneAtk = m.geneDef = m.geneSpe = 100;
+  uint16_t mv[4];
+  uint8_t n = movesAtLevel(dex, nv, mv);
+  for (uint8_t i = 0; i < n; i++) { m.moves[i] = mv[i]; m.ppLeft[i] = movePP(mv[i]); }
+  m.hpLeft = hpAtLevel(dex, nv, m.trHp);
+  const uint16_t *a = ABIL_OF[dex];
+  m.ability = a[0] ? a[0] : a[1];
+  m.bond = 100;
+  return m;
+}
+
+// O principal inteiro e `n` companheiros de verdade (com os seus golpes).
+static void duplaTimeT(uint8_t n) {
+  preparaElMundoT();
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot) pet.team[i] = StoredMon{};
+  pet.bond = 100;
+  const int16_t esp[3] = { 25, 7, 1 };
+  for (uint8_t k = 0; k < n && k < 3; k++) pet.addToTeam(monDeTimeT(esp[k], 10));   // abaixo do teto da 1a regiao (11)
+}
+
+static uint16_t golpePorNomeT(const char *nome) {
+  for (uint16_t i = 1; i < MOVE_COUNT; i++)
+    if (!strcmp(MOVE_TBL[i].name, nome)) return i;
+  return 0;
+}
+
+static bool duplaAteEscolherT() {
+  for (int i = 0; i < 2000 && bt.open && dp.fase != DF_ESCOLHE; i++) avanza(16);
+  return bt.open && dp.fase == DF_ESCOLHE;
+}
+
+// Joga um passo como jogaria um dedo: usa o golpe marcado, o rival vivo
+// mais a esquerda, o primeiro do banco. false = nao havia o que tocar.
+static bool duplaDedoT() {
+  if (dp.fase == DF_ESCOLHE) { onTap(233, 377); return true; }
+  if (dp.fase == DF_ALVO) { onTap(dp.d.vivo(1, 0) ? 285 : 380, 140); return true; }
+  if (dp.fase == DF_REPOE) { onTap(233, 392); return true; }   // a ultima linha da lista
+  if (dp.fase == DF_VITORIA) { onTap(233, 233); return true; }
+  return false;
+}
+
+TEST(dupla_tela, abre_com_dois_de_pe_e_poe_os_quatro_em_campo) {
+  duplaTimeT(0);
+  CHECK_MSG(!duplaStart(16, 10, 19, 10), "abriu a dupla com um bicho so");
+  CHECK_MSG(!bt.open && !dp.on, "a dupla recusada deixou o combate aberto");
+  duplaTimeT(1);
+  CHECK_MSG(duplaStart(16, 10, 19, 10), "premissa: com dois de pe a dupla abre");
+  CHECK(bt.open && bt.dupla && dp.on);
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      CHECK_MSG(dp.idxVisto[l][p] >= 0, "falta um dos quatro em campo");
+      const Combatant *c = dp.d.em(l, p);
+      CHECK(c && c->valid());
+      if (c) CHECK_MSG(dp.hpVisto[l][p] == c->hp, "a barra nao comeca no PS de verdade");
+    }
+  CHECK_MSG(dp.d.em(0, 0) && dp.d.em(0, 0)->dex == pet.speciesId, "o principal nao e o primeiro");
+  CHECK_MSG(dp.d.em(1, 0)->dex == 16 && dp.d.em(1, 1)->dex == 19, "os rivais nao sao os pedidos");
+  CHECK_MSG(duplaAteEscolherT() && dp.vez == 0, "nao chegou ao cartao do primeiro");
+  recogeTodoT();
+  CHECK_MSG(!bt.open && !dp.on && !bt.dupla, "a dupla nao fechou");
+}
+
+TEST(dupla_tela, o_primeiro_escolhe_depois_o_segundo_e_so_entao_a_ronda_comeca) {
+  duplaTimeT(1);
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  // golpes de alvo unico nos dois, para a pergunta aparecer
+  const uint16_t tk = golpePorNomeT("TACKLE");
+  CHECK_MSG(tk && Dupla::pedeAlvo(tk), "premissa: TACKLE pede alvo");
+  for (uint8_t p = 0; p < 2; p++) {
+    dp.d.em(0, p)->moves[0] = tk;
+    dp.d.em(0, p)->usesLeft[0] = 30;
+    dp.d.em(0, p)->nMoves = 1;
+    dp.sel[p] = 0;
+  }
+  bt.b.side[BT_PLAYER] = *dp.d.em(0, 0);
+  onTap(233, 377);
+  CHECK_MSG(dp.fase == DF_ALVO, "um golpe de alvo unico nao perguntou em quem");
+  CHECK_MSG(!dp.d.escolheu[0][0], "escolheu antes de dizer o alvo");
+  onTap(380, 140);                       // o rival da DIREITA
+  CHECK_MSG(dp.d.escolheu[0][0], "tocar no rival nao fechou a escolha");
+  CHECK_MSG(dp.d.alvo[0][0] == DU2_POS(1, 1), "o toque na direita nao mirou o rival da direita");
+  CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 1, "nao passou a vez ao segundo");
+  CHECK_MSG(dp.d.nFila == 0, "a ronda comecou com um so escolhido");
+  onTap(233, 377);
+  onTap(285, 140);                       // o da ESQUERDA
+  CHECK_MSG(dp.d.alvo[0][1] == DU2_POS(1, 0), "o toque na esquerda nao mirou o rival da esquerda");
+  CHECK_MSG(dp.fase == DF_PROX, "com os dois escolhidos a ronda nao comecou");
+  CHECK_MSG(dp.d.nFila == 4, "a fila da ronda nao tem os quatro");
+  recogeTodoT();
+}
+
+TEST(dupla_tela, errar_o_alvo_por_um_fio_nao_volta_ao_cartao) {
+  duplaTimeT(1);
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  dp.fase = DF_ALVO;
+  onTap(285, 210);                       // 10 px abaixo da caixa
+  CHECK_MSG(dp.fase == DF_ALVO, "errar por 10 px fechou a pergunta do alvo");
+  CHECK_MSG(!dp.d.escolheu[0][0], "errar por 10 px escolheu um alvo");
+  onTap(120, 300);                       // longe: em cima dos meus
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "tocar longe nao voltou ao cartao");
+  recogeTodoT();
+}
+
+TEST(dupla_tela, a_barra_so_cai_quando_o_golpe_chega) {
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  bool viu = false, caiu = false;
+  for (int i = 0; i < 40000 && bt.open && !caiu; i++) {
+    if (duplaDedoT()) continue;
+    if (!viu && dp.fase == DF_DIZ && !dp.ac.travou && dp.ac.n && dp.ac.imp[0].r.damage &&
+        !dp.ac.imp[0].r.missed) {
+      uint8_t t = dp.ac.imp[0].alvo;
+      const Combatant *c = dp.d.em(DU2_LADO(t), DU2_PPOS(t));
+      if (c && !c->fainted()) {
+        viu = true;
+        CHECK_MSG(dp.hpVisto[DU2_LADO(t)][DU2_PPOS(t)] > c->hp,
+                  "a barra do alvo caiu antes de o golpe ser contado");
+        for (int k = 0; k < 400 && dp.fase != DF_EFEITO && dp.fase != DF_CAI; k++) avanza(16);
+        CHECK_MSG(dp.hpVisto[DU2_LADO(t)][DU2_PPOS(t)] == c->hp,
+                  "depois do impacto a barra nao mostra o PS de verdade");
+        caiu = true;
+      }
+    }
+    avanza(16);
+  }
+  CHECK_MSG(viu, "premissa: nenhum golpe com dano foi contado");
+  recogeTodoT();
+}
+
+// Os efeitos que o motor marca em sideFx (Senuelo, Vento Afim, telas...)
+// tinham a frase so no battleTick do 1x1: na dupla o golpe passava mudo.
+TEST(dupla_tela, o_senuelo_diz_a_sua_frase) {
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  uint16_t fm = golpePorNomeT("FOLLOWME");
+  CHECK_MSG(fm != 0, "premissa: FOLLOWME esta na tabela");
+  Combatant *eu = dp.d.em(0, 0);
+  CHECK_MSG(eu != nullptr, "premissa: ha alguem na minha esquerda");
+  if (!eu || !fm) { recogeTodoT(); return; }
+  eu->moves[0] = fm;
+  eu->usesLeft[0] = 20;
+  if (eu->nMoves < 1) eu->nMoves = 1;
+  bool viu = false;
+  for (int i = 0; i < 40000 && bt.open && !viu; i++) {
+    if (duplaDedoT()) continue;
+    // (a frase vem na cola de avisos, um tique depois do impacto)
+    if (dp.fase == DF_IMPACTO && dp.ac.mv == fm && dp.ac.ator == DU2_POS(0, 0) && bt.msg[0]) {
+      viu = true;
+      char espera[128];
+      snprintf(espera, sizeof(espera), T(S_BM_CENTER_OF_ATTENTION), dexName(eu->pareceDex()));
+      CHECK_MSG(strcmp(bt.msg, espera) == 0,
+                std::string("o Senuelo passou sem a frase dele: \"") + bt.msg + "\"");
+    }
+    avanza(16);
+  }
+  CHECK_MSG(viu, "premissa: o Senuelo nunca chegou a ser contado");
+  recogeTodoT();
+}
+
+TEST(dupla_tela, joga_se_ate_o_fim_e_o_que_sobrou_volta_ao_time) {
+  duplaTimeT(3);
+  btRngSemente(9201);
+  CHECK(duplaStart(16, 6, 19, 6));
+  // O companheiro em campo entra ja arranhado: sem isto, num combate em
+  // que ninguem lhe toca, "os PS nao voltaram" passava sem ser visto.
+  uint16_t psAntes[TEAM_SLOTS];
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) psAntes[i] = pet.team[i].hpLeft;
+  CHECK_MSG(dp.d.em(0, 1) && dp.d.em(0, 1)->hp > 5, "premissa: o companheiro tem PS para perder");
+  dp.d.em(0, 1)->hp -= 3;
+  dp.hpVisto[0][1] = dp.d.em(0, 1)->hp;
+  Combatant ult[DU2_TIME];
+  uint8_t de[DU2_TIME], n = 0;
+  uint8_t ganhou = 0xFF;
+  for (int i = 0; i < 400000 && bt.open; i++) {
+    n = dp.d.n[0];
+    for (uint8_t k = 0; k < n; k++) { ult[k] = dp.d.time[0][k]; de[k] = dp.slotDe[k]; }
+    if (dp.d.over) ganhou = dp.d.winner;
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++) {
+        // nunca um caido de pe na tela depois de a frase dele passar
+        const Combatant *c = dp.d.em(l, p);
+        if (c && dp.fase == DF_ESCOLHE) CHECK_MSG(!c->fainted(), "escolhendo golpe com um caido em campo");
+      }
+    if (!duplaDedoT()) avanza(16);
+  }
+  btRngDesliga();
+  CHECK_MSG(!bt.open && !dp.on, "o combate nao acabou");
+  CHECK_MSG(ganhou == BT_PLAYER, "premissa: quatro de nv10+ ganham de dois de nv6");
+  CHECK_MSG(n == 4, "premissa: o time inteiro entrou na dupla");
+  bool gastou = false, mudou = false;
+  for (uint8_t k = 0; k < n; k++) {
+    if (de[k] == pet.mainSlot) continue;
+    const StoredMon &m = pet.team[de[k]];
+    if (ult[k].hp != psAntes[de[k]]) mudou = true;
+    CHECK_MSG(m.hpLeft == ult[k].hp, "os PS do companheiro nao voltaram ao time");
+    for (uint8_t a = 0; a < 4; a++)
+      for (uint8_t b = 0; b < ult[k].nMoves; b++)
+        if (m.moves[a] && m.moves[a] == ult[k].moves[b]) {
+          CHECK_MSG(m.ppLeft[a] == ult[k].usesLeft[b], "os PP do companheiro nao voltaram ao time");
+          if (m.ppLeft[a] < movePP(m.moves[a])) gastou = true;
+        }
+  }
+  CHECK_MSG(gastou, "premissa: algum companheiro gastou PP");
+  CHECK_MSG(mudou, "premissa: algum companheiro acabou com PS diferentes dos que tinha");
+  todoCerradoT();
+}
+
+TEST(dupla_tela, fugir_fecha_e_nao_perde_ninguem) {
+  duplaTimeT(1);
+  StoredMon antes[TEAM_SLOTS];
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) antes[i] = pet.team[i];
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  onTap(50, 252);                        // a bandeira
+  for (int i = 0; i < 400 && bt.open; i++) avanza(16);
+  CHECK_MSG(!bt.open && !dp.on, "a bandeira nao fechou a dupla");
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) {
+    if (i == pet.mainSlot) continue;
+    CHECK_MSG(pet.team[i].species == antes[i].species, "um do time mudou de lugar ao fugir");
+    CHECK_MSG(pet.team[i].hpLeft == antes[i].hpLeft, "fugir sem levar golpe mexeu nos PS");
+  }
+  todoCerradoT();
+}
+
+static int8_t classeT(const char *arq) {
+  for (uint8_t i = 0; i < TRAINER_COUNT; i++)
+    if (!strcmp(trainerAt(i).spr, arq)) return (int8_t)i;
+  return -1;
+}
+// Joga com o dedo ate a janela da vitoria (ou ate fechar).
+void dpRecarregaSprite(uint8_t l, uint8_t p);   // dupla_ui.ino
+static bool duplaAteVitoriaT() {
+  for (int i = 0; i < 400000 && bt.open && dp.fase != DF_VITORIA; i++)
+    if (!duplaDedoT()) avanza(16);
+  return bt.open && dp.fase == DF_VITORIA;
+}
+
+TEST(dupla_mapa, quem_lutou_leva_a_exp_inteira_e_o_banco_um_quarto) {
+  duplaTimeT(3);
+  btRngSemente(9201);
+  const uint32_t e = Pet::expFromFoe(16, 4) + Pet::expFromFoe(19, 4);
+  const uint32_t q = Pet::expFromFoe(16, 4) / 4 + Pet::expFromFoe(19, 4) / 4;
+  const uint32_t vit = pet.wins;
+  CHECK(duplaStart(16, 4, 19, 4));
+  CHECK_MSG(dp.d.n[0] == 4, "premissa: quatro de pe");
+  const uint32_t pre = pet.exp;
+  uint32_t antes[TEAM_SLOTS];
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) antes[i] = pet.team[i].exp;
+  const uint8_t sPar = dp.slotDe[1], sBanco = dp.slotDe[3];
+  bool ganhou = duplaAteVitoriaT();
+  btRngDesliga();
+  CHECK_MSG(ganhou, "premissa: ganha-se a dois de nv4");
+  CHECK_MSG(!dp.d.time[0][0].fainted() && !dp.d.time[0][1].fainted(), "premissa: ninguem meu caiu");
+  CHECK_EQ(pet.exp - pre, e);
+  CHECK_EQ(pet.team[sPar].exp - antes[sPar], e);
+  CHECK_EQ(pet.team[sBanco].exp - antes[sBanco], q);
+  CHECK_EQ(pet.wins, vit + 1);
+  // a janela fica ate tocarem
+  for (int i = 0; i < 600; i++) avanza(16);
+  CHECK_MSG(bt.open && dp.fase == DF_VITORIA, "a janela da vitoria foi embora sozinha");
+  onTap(233, 233);
+  CHECK_MSG(!bt.open && !dp.on, "tocar a vitoria nao fechou");
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, o_par_de_treinadores_traz_quatro_nao_deixa_fugir_e_da_bola_especial) {
+  duplaTimeT(3);
+  btRngSemente(9203);
+  randomSeed(77);
+  // os bichos pedidos (Pidgey) nao sao dos tipos da classe
+  encontroAbre(16, 4, false, classeT("DUOCAMPISTA"), 16, 4);
+  CHECK_MSG(bt.open && bt.dupla, "o par nao abriu em dupla");
+  CHECK_EQ((int)dp.d.n[1], 4);
+  for (uint8_t i = 0; i < dp.d.n[1]; i++)
+    CHECK_MSG(trainerUsa((uint8_t)classeT("DUOCAMPISTA"), dp.d.time[1][i].dex),
+              "o rival nao e dos tipos da classe");
+  CHECK_MSG(strstr(bt.msg, trainerAt((uint8_t)classeT("DUOCAMPISTA")).name) != nullptr, "a abertura nao diz quem manda");
+  CHECK(duplaAteEscolherT());
+  onTap(50, 252);                     // onde estaria a bandeira
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "fugiu de um treinador");
+  // ganhar a forca: rivais com 1 PS e os meus a prova de bala
+  for (uint8_t i = 0; i < 4; i++) dp.d.time[1][i].hp = 1;
+  for (uint8_t i = 0; i < dp.d.n[0]; i++) dp.d.time[0][i].hp = dp.d.time[0][i].hpMax = 900;
+  int esp = 0, dep = 0;
+  for (uint8_t i = BALL_TIERS; i < BALL_ALL_COUNT; i++) esp += pet.bag[BALL_ALL[i]];
+  bool ganhou = duplaAteVitoriaT();
+  btRngDesliga();
+  CHECK_MSG(ganhou, "premissa: ganha-se");
+  for (uint8_t i = BALL_TIERS; i < BALL_ALL_COUNT; i++) dep += pet.bag[BALL_ALL[i]];
+  CHECK_MSG(dep >= esp + 1, "o par nao deu a bola especial");
+  bool naLista = false;
+  for (uint8_t i = BALL_TIERS; i < BALL_ALL_COUNT; i++)
+    if (dp.premio[0] == BALL_ALL[i]) naLista = true;
+  CHECK_MSG(naLista, "a janela nao mostra a bola especial");
+  onTap(233, 233);
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, com_tres_de_pe_o_par_traz_so_dois) {
+  duplaTimeT(2);
+  encontroAbre(16, 4, false, classeT("DUOCAMPISTA"), 16, 4);
+  CHECK(bt.open && bt.dupla);
+  CHECK_EQ((int)dp.d.n[1], 2);
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, as_gemeas_trazem_um_cada_mesmo_com_o_time_cheio) {
+  duplaTimeT(3);
+  encontroAbre(16, 4, false, classeT("TWINS"), 16, 4);
+  CHECK(bt.open && bt.dupla);
+  CHECK_EQ((int)dp.d.n[0], 4);
+  CHECK_EQ((int)dp.d.n[1], 2);
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, com_um_so_de_pe_o_encontro_vira_1x1) {
+  duplaTimeT(0);
+  encontroAbre(16, 4, false, -1, 19, 4);
+  CHECK_MSG(bt.open && !bt.dupla, "com um so de pe tinha de abrir o 1x1");
+  CHECK_EQ((int)bt.b.side[BT_FOE].dex, 16);
+  recogeTodoT();
+}
+
+TEST(dupla_mapa, o_objeto_comido_gasta_se_e_o_roubado_volta) {
+  duplaTimeT(1);
+  uint8_t baga = 0, outro = 0;
+  for (uint8_t i = 1; i < ITEM_COUNT; i++) {
+    if (ITEM_TBL[i].pocket != BP_HELD) continue;
+    if (!baga) baga = i; else if (!outro) outro = i;
+  }
+  CHECK_MSG(baga && outro, "premissa: ha dois objetos de levar");
+  uint8_t s = 0xFF;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) if (i != pet.mainSlot && pet.team[i].used()) s = i;
+  pet.heldItem = baga;
+  pet.team[s].item = outro;
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  dp.d.time[0][0].itemComido = baga;     // comeu o seu
+  dp.d.time[0][0].item = IT_NONE;
+  dp.d.time[0][1].item = IT_NONE;        // a este tiraram-lho
+  duplaAborta();
+  CHECK_MSG(pet.heldItem == 0, "o objeto comido nao se gastou");
+  CHECK_MSG(pet.team[s].item == outro, "o objeto roubado nao voltou ao dono");
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, tocar_em_qualquer_um_do_par_abre_a_dupla) {
+  for (int lado = -1; lado <= 1; lado += 2) {
+    duplaTimeT(2);
+    pet.wildDex = 10; pet.wildLevel = 4; pet.wildShiny = false;
+    pet.wildTrainer = classeT("DUOMOTORISTA"); pet.wildDex2 = 60; pet.wildLevel2 = 4;
+    pet.wildTtl = WILD_TTL_MIN;
+    onTap((int16_t)(380 + lado * (27 + 30)), 168);   // WILD_MARK_X, WILD_DUO_DX, WILD_MARK_Y
+    CHECK_MSG(bt.open && bt.dupla, std::string("tocar no treinador da ") +
+              (lado < 0 ? "esquerda" : "direita") + " nao abriu a dupla");
+    CHECK_MSG(pet.wildDex2 == 0 && pet.wildTrainer == -1, "o aviso deixou o par para tras");
+    todoCerradoT();
+  }
+}
+
+// ---- a captura na dupla
+static void soBolasT(uint8_t id, uint8_t n) {
+  for (uint8_t i = 1; i < ITEM_COUNT; i++) if (ITEM_TBL[i].pocket == BP_BALL) pet.bag[i] = 0;
+  pet.bag[id] = n;
+}
+#define TOCA_BOLSA() onTap(400, 322)      // DP_BOLSA_X, DP_BOLSA_Y
+#define TOCA_BOLA() (onTap(400, 322), onTap(320, 140))   // e a aba das bolas
+#define TOCA_FILA0() onTap(233, 181)      // a primeira fila da bolsa
+
+TEST(dupla_captura, com_dois_de_pe_nao_mira_e_diz_porque) {
+  duplaTimeT(2);
+  soBolasT(BALL_ID[0], 3);
+  CHECK(duplaStart(16, 4, 19, 4));
+  CHECK(duplaAteEscolherT());
+  TOCA_BOLA();
+  CHECK_EQ((int)bt.bagPocket, 1);
+  TOCA_FILA0();
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "jogou a bola com dois rivais de pe");
+  CHECK_MSG(!strcmp(bt.msg, T(S_BM_CANT_AIM_TWO)), "nao disse porque nao da");
+  avanza(1700);
+  CHECK_MSG(!bt.msg[0], "o recado ficou por cima do cartao");
+  CHECK_EQ((int)pet.bag[BALL_ID[0]], 3);
+  todoCerradoT();
+}
+
+TEST(dupla_captura, so_na_primeira_escolha_e_nunca_de_treinador) {
+  duplaTimeT(2);
+  soBolasT(BALL_ID[0], 3);
+  CHECK(duplaStart(16, 4, 19, 4));
+  CHECK(duplaAteEscolherT());
+  dpUmRivalT();
+  onTap(233, 377);
+  CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 1, "premissa: a vez e do segundo");
+  TOCA_BOLA();
+  CHECK_MSG(dp.fase == DF_BOLSA && bt.bagPocket == 0, "o segundo tambem pode jogar a bola");
+  duplaAborta();
+  duplaTimeT(2);
+  encontroAbre(16, 4, false, classeT("DUOCAMPISTA"), 16, 4);
+  CHECK(duplaAteEscolherT());
+  dpUmRivalT();
+  TOCA_BOLA();
+  CHECK_MSG(dp.fase == DF_BOLSA && bt.bagPocket == 0, "bola num bicho de treinador");
+  todoCerradoT();
+}
+
+TEST(dupla_captura, capturar_guarda_da_a_exp_e_abre_a_ficha) {
+  duplaTimeT(2);
+  soBolasT(BALL_ID[BALL_TIERS - 1], 2);          // Master: nao falha
+  CHECK(duplaStart(16, 4, 19, 4));
+  CHECK(duplaAteEscolherT());
+  dpUmRivalT();
+  const uint32_t preExp = pet.exp, vit = pet.wins, e = Pet::expFromFoe(19, 4);
+  const uint16_t cap = pet.caught;
+  uint8_t s1 = dp.slotDe[1], antes = 0;
+  const uint32_t preS1 = pet.team[s1].exp;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) if (pet.team[i].used()) antes |= (uint8_t)(1u << i);
+  TOCA_BOLA();
+  CHECK_MSG(dp.fase == DF_BOLSA, "a bolsa nao abriu com um rival so");
+  onTap(130, 140);                                // a da cura, e volta a das bolas
+  CHECK_EQ((int)bt.bagPocket, 0);
+  onTap(320, 140);
+  TOCA_FILA0();
+  CHECK_MSG(dp.fase == DF_BOLA, "a bola nao saiu");
+  CHECK_EQ((int)pet.bag[BALL_ID[BALL_TIERS - 1]], 1);
+  for (int i = 0; i < 1000 && dp.fase == DF_BOLA; i++) avanza(16);
+  CHECK_MSG(dp.fase == DF_VITORIA, "capturar o ultimo nao acabou a batalha");
+  CHECK_EQ((int)pet.caught, (int)cap + 1);
+  CHECK(pet.isRegistered(19));
+  CHECK_EQ(pet.wins, vit + 1);
+  CHECK_EQ(pet.exp - preExp, e);                  // Anil: capturar da a EXP
+  CHECK_EQ(pet.team[s1].exp - preS1, e);
+  bool achou = false;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (pet.team[i].used() && !(antes & (1u << i))) {
+      achou = true;
+      CHECK_EQ((int)pet.team[i].species, 19);
+      CHECK_MSG(pet.team[i].exp == Pet::expForLevel(4), "o capturado ganhou EXP de si mesmo");
+    }
+  CHECK_MSG(achou, "o capturado nao esta no time");
+  onTap(233, 233);
+  CHECK_MSG(!bt.open && !dp.on, "a janela nao fechou");
+  CHECK_MSG(galleryOpen && galleryDetail == 19, "nao abriu a ficha do capturado");
+  todoCerradoT();
+}
+
+TEST(dupla_captura, falhar_gasta_a_vez_dos_dois_e_so_o_rival_joga) {
+  bool falhou = false;
+  for (int s = 1; s < 30 && !falhou; s++) {
+    duplaTimeT(2);
+    soBolasT(BALL_ID[0], 3);
+    randomSeed(s);
+    CHECK(duplaStart(16, 4, 143, 9));
+    CHECK(duplaAteEscolherT());
+    dpUmRivalT();
+    TOCA_BOLA();
+    TOCA_FILA0();
+    CHECK(dp.fase == DF_BOLA);
+    for (int i = 0; i < 1000 && dp.fase == DF_BOLA; i++) avanza(16);
+    if (dp.fase == DF_VITORIA) { todoCerradoT(); continue; }
+    falhou = true;
+    CHECK_EQ((int)pet.bag[BALL_ID[0]], 2);
+    int meus = 0, dele = 0;
+    uint8_t ult = DU2_NINGUEM;
+    for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE && dp.fase != DF_REPOE; i++) {
+      if (dp.fase == DF_DIZ && ult == DU2_NINGUEM) {
+        ult = dp.ac.ator;
+        if (DU2_LADO(dp.ac.ator) == 0) meus++; else dele++;
+      }
+      if (dp.fase != DF_DIZ) ult = DU2_NINGUEM;
+      avanza(16);
+    }
+    CHECK_EQ(meus, 0);
+    CHECK_EQ(dele, 1);
+    CHECK_MSG(dp.d.vivo(1, 1) && btSuckProgress(millis()) == 0.0f, "o rival nao voltou da bola");
+    if (dp.fase == DF_ESCOLHE) {
+      CHECK_EQ((int)dp.vez, 0);
+      TOCA_BOLA();
+      CHECK_MSG(dp.fase == DF_BOLSA, "na ronda seguinte nao se pode jogar outra");
+      onTap(233, 450);
+      CHECK_MSG(dp.fase == DF_ESCOLHE && bt.phase == BP_MSG, "tocar fora da bolsa nao voltou ao cartao");
+    }
+    todoCerradoT();
+  }
+  CHECK_MSG(falhou, "premissa: uma Poke Ball que falha");
+}
+
+TEST(dupla_captura, um_shiny_em_dupla_captura_se_shiny) {
+  for (int qual = 0; qual < 2; qual++) {
+    duplaTimeT(2);
+    soBolasT(BALL_ID[BALL_TIERS - 1], 1);
+    encontroAbre(16, 4, qual == 0, -1, 19, 4, qual == 1);
+    CHECK_MSG(bt.open && bt.dupla, "um shiny fez a dupla virar 1x1");
+    CHECK_EQ((int)dp.d.time[1][0].shiny, qual == 0);
+    CHECK_EQ((int)dp.d.time[1][1].shiny, qual == 1);
+    if (!qual) { todoCerradoT(); continue; }
+    uint8_t antes = 0;
+    for (uint8_t i = 0; i < TEAM_SLOTS; i++) if (pet.team[i].used()) antes |= (uint8_t)(1u << i);
+    CHECK(duplaAteEscolherT());
+    dpUmRivalT();
+    TOCA_BOLA();
+    TOCA_FILA0();
+    for (int i = 0; i < 1000 && dp.fase == DF_BOLA; i++) avanza(16);
+    bool achou = false;
+    for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+      if (pet.team[i].used() && !(antes & (1u << i))) achou = (pet.team[i].flags & SM_SHINY) != 0;
+    CHECK_MSG(achou, "o shiny capturado em dupla nao ficou shiny");
+    todoCerradoT();
+  }
+}
+
+TEST(dupla_captura, fotos_da_captura) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(2);
+  soBolasT(BALL_ID[BALL_TIERS - 1], 5);
+  pet.bag[BALL_ID[0]] = 12; pet.bag[BALL_ID[1]] = 4;
+  encontroAbre(16, 4, true, -1, 143, 9, true);
+  avanza(250); volcaPantalla("cap_0_shiny");
+  CHECK(duplaAteEscolherT());
+  avanza(100); volcaPantalla("cap_1_dois");
+  TOCA_BOLA(); TOCA_FILA0(); avanza(100); volcaPantalla("cap_2_nao_mira");
+  avanza(1700);
+  dpUmRivalT();
+  avanza(100); volcaPantalla("cap_3_um");
+  TOCA_BOLA(); avanza(100); volcaPantalla("cap_4_bolsa");
+  soBolasT(BALL_ID[BALL_TIERS - 1], 5);
+  TOCA_FILA0(); avanza(400); volcaPantalla("cap_5_voa");
+  for (int i = 0; i < 100 && bt.phase != BP_SUCK; i++) avanza(16);
+  avanza(170); volcaPantalla("cap_6_traga");
+  for (int i = 0; i < 100 && bt.phase != BP_WOBBLE; i++) avanza(16);
+  onTap(233, 233); onTap(233, 233); avanza(300); volcaPantalla("cap_7_forceja");
+  for (int i = 0; i < 400 && bt.phase != BP_CAUGHT; i++) avanza(16);
+  avanza(300); volcaPantalla("cap_8_capturado");
+  for (int i = 0; i < 400 && dp.fase == DF_BOLA; i++) avanza(16);
+  avanza(300); volcaPantalla("cap_9_vitoria");
+  todoCerradoT();
+}
+
+// Um Ditto com Impostor ja esta transformado quando a tela abre. Dizia-se
+// "manda PIKACHU!" com o desenho do Ditto, e o desenho nunca mudava.
+TEST(dupla_mapa, o_impostor_entra_como_ditto_e_so_depois_muda) {
+  duplaTimeT(2);
+  uint16_t imp = 0;
+  for (uint16_t i = 1; i < ABIL_COUNT; i++) if (abilAt(i).fx == AB_IMPOSTER) imp = i;
+  CHECK_MSG(imp != 0, "premissa: existe Impostor");
+  bool abriu = false;
+  for (int s = 0; s < 60 && !abriu; s++) {       // a habilidade do selvagem e sorteada
+    randomSeed(s);
+    CHECK(duplaStart(132, 8, 19, 8));
+    abriu = dp.d.time[1][0].transformed;
+    if (!abriu) duplaAborta();
+  }
+  CHECK_MSG(abriu, "premissa: um Ditto com Impostor em 60 tentativas");
+  if (!abriu) { todoCerradoT(); return; }
+  char espera[128];
+  snprintf(espera, sizeof(espera), T(S_BM_WILD_APPEARED), dexName(132));
+  CHECK_MSG(strcmp(bt.msg, espera) == 0, std::string("a abertura diz \"") + bt.msg + "\"");
+  snprintf(espera, sizeof(espera), T(S_BM_TRANSFORMED_INTO), dexName(132),
+           dexName(dp.d.time[1][0].asDex));
+  bool disse = false;
+  for (int i = 0; i < 2000 && dp.fase != DF_ESCOLHE; i++) {
+    avanza(16);
+    if (!strcmp(bt.msg, espera)) { disse = true; CHECK(!dp.cru[1][0]); }
+    else if (!disse) CHECK_MSG(dp.cru[1][0], "mudou de cara antes de o dizer");
+  }
+  CHECK_MSG(disse, "a transformacao da entrada nao se conta");
+  todoCerradoT();
+}
+
+TEST(dupla_mapa, fotos_do_mapa) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(3);
+  for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
+    if (!trainerDuo(i)) continue;
+    pet.wildDex = 10; pet.wildLevel = 4; pet.wildTrainer = (int8_t)i;
+    pet.wildDex2 = 60; pet.wildLevel2 = 4; pet.wildTtl = WILD_TTL_MIN;
+    avanza(700);
+    volcaPantalla((std::string("duo_") + trainerAt(i).spr).c_str());
+  }
+  pet.wildClear();
+  encontroAbre(74, 6, false, classeT("BELLEANDPA"), 60, 6);
+  avanza(300);
+  volcaPantalla("dupla_m2_intro");
+  CHECK(duplaAteEscolherT());
+  avanza(100);
+  volcaPantalla("dupla_m3_escolhe");
+  // quatro GRANDES: quem tapa quem
+  {
+    const int16_t grandes[2][2] = { { 6, 143 }, { 130, 95 } };
+    DuplaUi fica = dp;
+    for (int v = 0; v < 2; v++) {
+      for (uint8_t l = 0; l < 2; l++)
+        for (uint8_t p = 0; p < 2; p++) {
+          Combatant c; c.init(grandes[v ? l : l ^ 1][p], 50);
+          dp.d.time[l][dp.d.campo[l][p]] = c;
+          dpRecarregaSprite(l, p);
+          dp.hpVisto[l][p] = c.hp;
+        }
+      avanza(400);
+      volcaPantalla(v ? "dupla_g2" : "dupla_g1");
+      dp.fase = DF_ALVO; avanza(400);
+      volcaPantalla(v ? "dupla_g2_alvo" : "dupla_g1_alvo");
+      dp.fase = DF_ESCOLHE;
+    }
+    dp = fica;
+    for (uint8_t l = 0; l < 2; l++) for (uint8_t p = 0; p < 2; p++) dpRecarregaSprite(l, p);
+  }
+  for (uint8_t i = 0; i < 4; i++) dp.d.time[1][i].hp = 1;
+  for (uint8_t i = 0; i < dp.d.n[0]; i++) dp.d.time[0][i].hp = dp.d.time[0][i].hpMax = 900;
+  CHECK(duplaAteVitoriaT());
+  avanza(100);
+  volcaPantalla("dupla_m4_vitoria");
+  // o caso cheio: os seis lutaram, quatro premios
+  for (uint8_t i = dp.d.n[0]; i < DU2_TIME; i++) {
+    dp.d.time[0][i] = dp.d.time[0][i & 1]; dp.slotDe[i] = dp.slotDe[i & 1];
+    dp.nvAntes[i] = 9;
+  }
+  dp.d.n[0] = DU2_TIME;
+  for (uint8_t i = 0; i < DU2_TIME; i++) dp.expDe[i] = 1234;
+  for (uint8_t i = 0; i < 4; i++) if (!dp.premio[i]) dp.premio[i] = BALL_ALL[BALL_TIERS];
+  avanza(100);
+  volcaPantalla("dupla_m5_vitoria_cheia");
+  dp.d.n[0] = 2;
+  todoCerradoT();
+}
+
+// As fotos para olhar: TAMA_DUPLA=1 ./build/tamapoke_uitests fotos_da_dupla
+TEST(dupla_tela, fotos_da_dupla) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(3);
+  CHECK(duplaStart(16, 12, 19, 12));
+  avanza(200);
+  volcaPantalla("dupla_1_intro");
+  CHECK(duplaAteEscolherT());
+  avanza(160);
+  volcaPantalla("dupla_2_golpe");
+  dp.fase = DF_ALVO;
+  avanza(160);
+  volcaPantalla("dupla_3_alvo");
+  for (uint8_t v = 0; v < 2; v++) {          // e com um golpe que serve no parceiro
+    dp.vez = v;
+    dp.d.em(0, v)->moves[0] = golpePorNomeT("AFTERYOU");
+    dp.sel[v] = 0;
+    avanza(160);
+    volcaPantalla(v ? "dupla_3_alvo_par_b" : "dupla_3_alvo_par_a");
+  }
+  recogeTodoT();
+}
+
+// ---- a troca na dupla
+#define TOCA_TROCA() onTap(50, 316)       // DP_TROCA_X, DP_TROCA_Y
+#define TOCA_BANCO_ULT() onTap(233, 392)  // a ultima linha da lista
+
+// O cartao aberto, com golpes mansos nos quatro para nada cair pelo meio.
+static bool trocaAbreT(uint8_t companheiros) {
+  duplaTimeT(companheiros);
+  if (!duplaStart(16, 4, 19, 4) || !duplaAteEscolherT()) return false;
+  const uint16_t sp = golpePorNomeT("SPLASH");
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      Combatant &c = *dp.d.em(l, p);
+      c.ability = 0; c.item = 0;
+      c.moves[0] = sp; c.usesLeft[0] = 30; c.nMoves = 1;
+      dp.sel[p] = 0;
+    }
+  bt.b.side[BT_PLAYER] = *dp.d.em(0, 0);
+  return sp != 0;
+}
+
+TEST(dupla_troca_tela, troca_um_e_so_gasta_a_vez_desse) {
+  CHECK(trocaAbreT(3));
+  const int8_t sai = dp.d.campo[0][0], fica = dp.d.campo[0][1];
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_TROCA, "o botao nao abriu a lista");
+  onTap(233, 60);                                   // longe: volta ao cartao
+  CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 0 && !dp.d.escolheu[0][0], "tocar fora nao voltou");
+  TOCA_TROCA();
+  TOCA_BANCO_ULT();
+  CHECK_MSG(dp.d.troca[0][0] == 3, "nao pediu o da ultima linha");
+  CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 1, "o segundo nao teve a sua vez");
+  CHECK_MSG(dp.d.campo[0][0] == sai, "trocou antes de a ronda comecar");
+  onTap(233, 377);
+  bool volta = false, vai = false;
+  int meuGolpe = 0;
+  uint8_t fAntes = 0xFF;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    char s[96];
+    snprintf(s, sizeof(s), T(S_BM_COME_BACK), dexName(dp.d.time[0][sai].dex));
+    if (!strcmp(bt.msg, s)) { volta = true; CHECK_MSG(dp.idxVisto[0][0] == sai, "sumiu antes da frase"); }
+    snprintf(s, sizeof(s), T(S_BM_GO), dexName(dp.d.time[0][3].dex));
+    if (!strcmp(bt.msg, s)) { vai = true; CHECK_MSG(volta, "entrou antes de o outro voltar"); }
+    if (dp.fase == DF_DIZ && fAntes != DF_DIZ && !dp.ac.chama && DU2_LADO(dp.ac.ator) == 0) {
+      meuGolpe++;
+      CHECK_MSG(vai, "um golpe saiu antes da troca");
+    }
+    fAntes = dp.fase;
+    avanza(16);
+  }
+  CHECK_MSG(volta && vai, "a troca passou calada");
+  CHECK_EQ(meuGolpe, 1);                            // so o parceiro
+  CHECK(dp.d.campo[0][0] == 3 && dp.d.campo[0][1] == fica && dp.idxVisto[0][0] == 3);
+  CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 0, "a ronda nao acabou no cartao");
+  // quem saiu e quem entrou enfrentaram o rival: os tres levam a EXP inteira
+  CHECK_EQ((int)dp.viu[0], (1 << sai) | (1 << fica) | (1 << 3));
+  todoCerradoT();
+}
+
+TEST(dupla_troca_tela, quem_o_parceiro_chamou_sai_da_lista) {
+  CHECK(trocaAbreT(2));                             // um so no banco
+  TOCA_TROCA();
+  TOCA_BANCO_ULT();
+  CHECK(dp.vez == 1 && dp.d.troca[0][0] == 2);
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_ESCOLHE && !bt.msg[0], "ha botao de troca sem ninguem para entrar");
+  todoCerradoT();
+  CHECK(trocaAbreT(1));                             // sem banco
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_ESCOLHE && !bt.msg[0], "sem banco nao ha botao");
+  todoCerradoT();
+}
+
+TEST(dupla_troca_tela, preso_nao_troca_diz_porque_e_nao_foge) {
+  CHECK(trocaAbreT(3));
+  dp.d.em(0, 0)->trapped2 = true;
+  bt.b.side[BT_PLAYER].trapped2 = true;
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_ESCOLHE && bt.msg[0], "preso, abriu a lista ou calou-se");
+  avanza(1700);
+  CHECK_MSG(!bt.msg[0], "o recado ficou por cima do cartao");
+  onTap(50, 252);
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "fugiu por um botao que nao se ve");
+  todoCerradoT();
+}
+
+// O Pursuit derruba quem sai: volta!, o golpe, cai a vista, e SO depois
+// entra o outro, sem perguntar outra vez quem.
+TEST(dupla_troca_tela, derrubado_ao_sair_cai_a_vista_e_o_outro_entra) {
+  CHECK(trocaAbreT(3));
+  const uint16_t pu = golpePorNomeT("PURSUIT");
+  CHECK(pu);
+  dp.d.em(1, 0)->moves[0] = pu;
+  dp.d.em(0, 0)->hp = 1;
+  dp.hpVisto[0][0] = 1;
+  TOCA_TROCA();
+  TOCA_BANCO_ULT();
+  onTap(233, 377);
+  int passo = 0;                     // 1 volta, 2 pursuit, 3 cai, 4 entra
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    CHECK_MSG(dp.fase != DF_REPOE, "perguntou quem entra, e ja estava dito");
+    if (dp.fase == DF_REPOE) break;
+    if (passo == 0 && dp.fase == DF_DIZ && dp.ac.chama) passo = 1;
+    if (passo == 1 && dp.fase == DF_IMPACTO && dp.ac.ator == DU2_POS(1, 0)) passo = 2;
+    if (passo == 2 && dp.fase == DF_CAI && dp.caindo == DU2_POS(0, 0)) passo = 3;
+    if (passo == 3 && dp.fase == DF_ENTRA && dp.idxVisto[0][0] == 3) passo = 4;
+    avanza(16);
+  }
+  CHECK_EQ(passo, 4);
+  CHECK(dp.fase == DF_ESCOLHE && dp.d.campo[0][0] == 3);
+  todoCerradoT();
+}
+
+// O rival cai na MESMA ronda em que o outro entrou: quem entrou ja o viu.
+TEST(dupla_troca_tela, quem_entra_ja_conta_para_a_exp_dessa_ronda) {
+  CHECK(trocaAbreT(3));
+  const int8_t r0 = dp.d.campo[1][0];
+  dp.d.em(1, 0)->hp = 1;
+  dp.hpVisto[1][0] = 1;
+  dp.d.em(0, 1)->moves[0] = golpePorNomeT("SWIFT");   // nao falha
+  TOCA_TROCA();
+  TOCA_BANCO_ULT();
+  onTap(233, 377);
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE && dp.fase != DF_VITORIA; i++) avanza(16);
+  CHECK_MSG(dp.d.time[1][r0].fainted(), "premissa: o rival caiu nessa ronda");
+  CHECK_MSG(dp.viu[r0] & (1 << 3), "quem entrou nao conta como tendo lutado");
+  CHECK_MSG(dp.expDe[3] > 0, "e nao levou a EXP inteira");
+  todoCerradoT();
+}
+
+// TAMA_DUPLA=1 ./build/tamapoke_uitests fotos_da_troca
+TEST(dupla_troca_tela, fotos_da_troca) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(3);
+  CHECK(duplaStart(16, 10, 143, 10));
+  CHECK(duplaAteEscolherT());
+  avanza(100); volcaPantalla("tro_0_cartao");
+  TOCA_TROCA(); avanza(100); volcaPantalla("tro_1_lista");
+  onTap(233, 344); avanza(100); volcaPantalla("tro_2_segundo");
+  TOCA_TROCA(); avanza(100); volcaPantalla("tro_3_lista2");
+  onTap(233, 60);
+  for (int i = 0; i < 4; i++) if (dp.fase == DF_ESCOLHE || dp.fase == DF_ALVO) duplaDedoT();
+  for (int i = 0; i < 100 && !(dp.fase == DF_DIZ && dp.ac.chama); i++) avanza(16);
+  avanza(200); volcaPantalla("tro_4_volta");
+  for (int i = 0; i < 200 && dp.fase != DF_SAI; i++) avanza(16);
+  avanza(140); volcaPantalla("tro_5_sai");
+  for (int i = 0; i < 200 && dp.fase != DF_ENTRA; i++) avanza(16);
+  avanza(700); volcaPantalla("tro_6_entra");
+  todoCerradoT();
+  CHECK(trocaAbreT(3));
+  dp.d.em(0, 0)->trapped2 = true;
+  TOCA_TROCA(); avanza(100); volcaPantalla("tro_7_preso");
+  todoCerradoT();
+}
+
+// ---- a bolsa de cura na dupla
+static uint8_t itemIdT(const char *nome) {
+  for (uint8_t i = 1; i < ITEM_COUNT; i++) if (!strcmp(ITEM_TBL[i].name, nome)) return i;
+  return 0;
+}
+static void soEsteItemT(uint8_t id, uint8_t n) {
+  for (uint8_t i = 1; i < ITEM_COUNT; i++) pet.bag[i] = 0;
+  pet.bag[id] = n;
+}
+// A linha de time[0][i] na lista do objeto (as de baixo acabam em y=404).
+static void tocaDoTimeT(uint8_t i) { onTap(233, 404 - (dp.d.n[0] - i) * 40 + 12); }
+static void ateEscolherOuFimT() {
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE && dp.fase != DF_VITORIA; i++) avanza(16);
+}
+
+TEST(dupla_bolsa, a_pocao_cura_antes_dos_golpes_e_gasta_so_a_vez_dele) {
+  CHECK(trocaAbreT(3));
+  const uint8_t po = itemIdT("Potion");
+  CHECK(po);
+  soEsteItemT(po, 2);
+  dp.d.em(0, 1)->hp = 3;                           // cura-se o PARCEIRO
+  dp.hpVisto[0][1] = 3;
+  const uint16_t quer = dp.d.em(0, 1)->hpMax < 23 ? dp.d.em(0, 1)->hpMax : 23;
+  TOCA_BOLSA();
+  CHECK_MSG(dp.fase == DF_BOLSA && bt.bagPocket == 0, "a mochila nao abriu na cura");
+  TOCA_FILA0();
+  CHECK_MSG(dp.fase == DF_ITEM, "nao perguntou em quem");
+  onTap(233, 60);
+  CHECK_MSG(dp.fase == DF_BOLSA && !bt.itemPick, "fora da lista nao voltou a bolsa");
+  TOCA_FILA0();
+  tocaDoTimeT(0);                                  // esse esta inteiro
+  CHECK_MSG(dp.fase == DF_ITEM && !dp.d.escolheu[0][0], "deixou gastar em quem esta inteiro");
+  tocaDoTimeT(1);
+  CHECK_MSG(dp.vez == 1 && dp.fase == DF_ESCOLHE && dp.d.item[0][0] == po, "nao passou a vez");
+  CHECK_EQ((int)pet.bag[po], 2);                   // so se gasta quando se usa
+  onTap(233, 377);
+  bool usou = false;
+  int meu = 0;
+  uint8_t fA = 0xFF;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    if (dp.fase == DF_DIZ && fA != DF_DIZ) {
+      if (dp.ac.item) {
+        usou = true;
+        CHECK_EQ((int)dp.d.em(0, 1)->hp, (int)quer);
+        CHECK_MSG(dp.hpVisto[0][1] == quer, "a barra nao subiu");
+        CHECK_MSG(strstr(bt.msg, itemName(po)), "nao disse o que usou");
+      } else {
+        CHECK_MSG(usou, "um golpe saiu antes da pocao");
+        if (DU2_LADO(dp.ac.ator) == 0) meu++;
+      }
+    }
+    fA = dp.fase;
+    avanza(16);
+  }
+  CHECK_MSG(usou, "a pocao nao se usou");
+  CHECK_EQ(meu, 1);
+  CHECK_EQ((int)pet.bag[po], 1);
+  todoCerradoT();
+}
+
+TEST(dupla_bolsa, o_ultimo_que_o_primeiro_pediu_nao_se_oferece_ao_segundo) {
+  CHECK(trocaAbreT(3));
+  const uint8_t po = itemIdT("Potion");
+  soEsteItemT(po, 1);
+  dp.d.em(0, 0)->hp = dp.d.em(0, 1)->hp = 2;
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(0);
+  CHECK(dp.vez == 1);
+  TOCA_BOLSA(); TOCA_FILA0();
+  CHECK_MSG(dp.fase == DF_BOLSA, "ofereceu duas vezes a mesma pocao");
+  todoCerradoT();
+}
+
+// Quem caiu ANTES da batalha esta na lista, nao entra, e um Revive levanta-o.
+TEST(dupla_bolsa, revive_levanta_quem_ja_vinha_caido_e_ele_pode_entrar) {
+  duplaTimeT(2);
+  const uint8_t re = itemIdT("Revive");
+  CHECK(re);
+  uint8_t s = 0;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) if (pet.team[i].used() && i != pet.mainSlot) s = i;
+  pet.team[s].hpLeft = 0;
+  soEsteItemT(re, 1);
+  CHECK(duplaStart(16, 4, 19, 4) && duplaAteEscolherT());
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      Combatant &c = *dp.d.em(l, p);
+      c.moves[0] = golpePorNomeT("SPLASH"); c.usesLeft[0] = 30; c.nMoves = 1; dp.sel[p] = 0;
+    }
+  bt.b.side[BT_PLAYER] = *dp.d.em(0, 0);
+  CHECK_EQ((int)dp.d.n[0], 3);
+  CHECK_MSG(dp.d.time[0][2].fainted() && dp.slotDe[2] == s, "o caido entrou inteiro");
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "deixou trocar por um caido");
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(2);
+  onTap(233, 377);
+  ateEscolherOuFimT();
+  CHECK_EQ((int)dp.d.time[0][2].hp, (int)(dp.d.time[0][2].hpMax / 2));
+  CHECK_EQ((int)pet.bag[re], 0);
+  TOCA_TROCA();
+  CHECK_MSG(dp.fase == DF_TROCA, "levantado, e nao pode entrar");
+  duplaAborta();
+  CHECK_MSG(pet.team[s].hpLeft > 0, "o Revive nao voltou para o time");
+  todoCerradoT();
+}
+
+// Caiu um meu sem banco (a posicao ficou vazia) e um Revive levanta-o: entra.
+TEST(dupla_bolsa, levantado_volta_a_posicao_que_ficou_vazia) {
+  CHECK(trocaAbreT(1));
+  const uint8_t re = itemIdT("Revive");
+  soEsteItemT(re, 1);
+  dp.d.time[0][1].hp = 0;
+  dp.d.campo[0][1] = -1;
+  dp.idxVisto[0][1] = -1;
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(1);
+  ateEscolherOuFimT();
+  CHECK_MSG(dp.d.campo[0][1] == 1 && dp.idxVisto[0][1] == 1, "ficou de pe e fora da pista");
+  todoCerradoT();
+}
+
+// As X so servem a quem esta em pista.
+TEST(dupla_bolsa, a_x_so_serve_a_quem_luta_e_sobe_dois) {
+  CHECK(trocaAbreT(2));
+  const uint8_t x = itemIdT("X Attack");
+  CHECK(x);
+  soEsteItemT(x, 1);
+  TOCA_BOLSA(); TOCA_FILA0();
+  CHECK(dp.fase == DF_ITEM);
+  tocaDoTimeT(2);
+  CHECK_MSG(dp.fase == DF_ITEM, "uma X no banco");
+  tocaDoTimeT(1);
+  onTap(233, 377);
+  ateEscolherOuFimT();
+  CHECK_EQ((int)dp.d.em(0, 1)->stage[SG_ATK], 2);
+  todoCerradoT();
+}
+
+// A meio de um golpe nao ha menu: segue sozinho, e o outro escolhe.
+TEST(dupla_bolsa, a_recarregar_ou_em_enfado_nao_se_lhe_pergunta) {
+  for (int qual = 0; qual < 2; qual++) {
+    CHECK(trocaAbreT(2));
+    onTap(233, 377); onTap(233, 377);
+    if (qual) dp.d.em(0, 0)->lockTurns = 3;
+    for (int i = 0; i < 4000 && bt.open && dp.fase == DF_ESCOLHE; i++) avanza(16);
+    // a recarga gasta-se na vez dele: repoe-se ate a ronda acabar
+    for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+      if (!qual) dp.d.em(0, 0)->recharging = true;
+      avanza(16);
+    }
+    CHECK_MSG(dp.fase == DF_ESCOLHE && dp.vez == 1 && dp.d.escolheu[0][0],
+              "perguntou o golpe a quem recarrega ou esta em Enfado");
+    if (qual) {
+      TOCA_BOLSA();
+      CHECK_MSG(dpDuasAbas(), "o que segue sozinho tirou a bola ao outro");
+    }
+    todoCerradoT();
+  }
+}
+
+TEST(dupla_bolsa, fotos_da_bolsa) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(3);
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (pet.team[i].used() && pet.team[i].species == 7) pet.team[i].hpLeft = 0;
+  soEsteItemT(itemIdT("Potion"), 5);
+  pet.bag[itemIdT("Revive")] = 2; pet.bag[itemIdT("X Attack")] = 1; pet.bag[BALL_ID[0]] = 8;
+  CHECK(duplaStart(16, 10, 143, 10) && duplaAteEscolherT());
+  dp.d.em(0, 1)->hp = 6; dp.hpVisto[0][1] = 6;
+  avanza(100); volcaPantalla("bol_0_cartao");
+  TOCA_BOLSA(); avanza(100); volcaPantalla("bol_1_cura");
+  TOCA_FILA0(); avanza(100); volcaPantalla("bol_2_pocao");
+  onTap(233, 60); onTap(233, 221); avanza(100); volcaPantalla("bol_3_revive");
+  onTap(233, 60); TOCA_FILA0(); tocaDoTimeT(1);
+  TOCA_BOLSA(); avanza(100); volcaPantalla("bol_4_segundo");
+  onTap(233, 450);
+  for (int i = 0; i < 4; i++) if (dp.fase == DF_ESCOLHE || dp.fase == DF_ALVO) duplaDedoT();
+  for (int i = 0; i < 200 && !(dp.fase == DF_DIZ && dp.ac.item); i++) avanza(16);
+  avanza(300); volcaPantalla("bol_5_usa");
+  todoCerradoT();
+}
+
+// ---- a mega na dupla
+#define TOCA_MEGA_D() onTap(50, 188)      // BMEG_BTN
+static void poeBeedrillT(uint8_t l, uint8_t p) {
+  Combatant &c = *dp.d.em(l, p);
+  c.init(15, 10);
+  c.moves[0] = golpePorNomeT("SPLASH"); c.usesLeft[0] = 30; c.nMoves = 1;
+  c.item = itemIdT("Beedrillite");
+  dp.hpVisto[l][p] = c.hp;
+}
+
+TEST(dupla_mega_tela, marca_desmarca_e_megaevolui_antes_dos_golpes) {
+  CHECK(trocaAbreT(3));
+  TOCA_MEGA_D();
+  CHECK_MSG(!dp.d.mega[0][0], "marcou sem pedra");
+  poeBeedrillT(0, 0);
+  poeBeedrillT(0, 1);
+  bt.b.side[BT_PLAYER] = *dp.d.em(0, 0);
+  TOCA_MEGA_D();
+  CHECK_MSG(dp.d.mega[0][0] && dp.fase == DF_ESCOLHE && dp.vez == 0, "o botao nao marcou");
+  TOCA_MEGA_D();
+  CHECK(!dp.d.mega[0][0]);
+  TOCA_MEGA_D();
+  onTap(233, 377);
+  if (dp.fase == DF_ALVO) duplaDedoT();
+  CHECK_MSG(dp.vez == 1 && dp.fase == DF_ESCOLHE, "o segundo nao teve a sua vez");
+  TOCA_MEGA_D();
+  CHECK_MSG(!dp.d.mega[0][1], "os dois marcaram");
+  onTap(233, 377);
+  if (dp.fase == DF_ALVO) duplaDedoT();
+  bool cena = false, disse = false;
+  uint8_t fA = 0xFF;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    if (dp.fase != fA) {
+      if (dp.fase == DF_MEGA) cena = true;
+      if (dp.fase == DF_DIZ && !dp.ac.mega && dp.ac.ator != DU2_NINGUEM)
+        CHECK_MSG(cena, "um golpe saiu antes da mega");
+      if (dp.fase == DF_DIZ && dp.ac.mega) {
+        disse = strstr(bt.msg, dexName(15)) != nullptr;
+        CHECK_MSG(dp.hpVisto[0][0] == dp.d.em(0, 0)->hp, "a barra nao acompanhou a mega");
+      }
+      fA = dp.fase;
+    }
+    avanza(16);
+  }
+  CHECK_MSG(cena && disse, "a mega nao se contou na tela");
+  CHECK(dp.d.em(0, 0)->isMega());
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "a batalha parou depois da mega");
+  dp.vez = 1;
+  TOCA_MEGA_D();
+  CHECK_MSG(!dp.d.mega[0][1], "uma segunda mega no mesmo combate");
+  todoCerradoT();
+}
+
+TEST(dupla_mega_tela, fotos_da_mega) {
+  if (!getenv("TAMA_DUPLA")) return;
+  duplaTimeT(3);
+  CHECK(duplaStart(16, 10, 143, 10) && duplaAteEscolherT());
+  poeBeedrillT(0, 0);
+  bt.b.side[BT_PLAYER] = *dp.d.em(0, 0);
+  dpRecarregaSprite(0, 0);
+  avanza(100); volcaPantalla("meg_0_cartao");
+  TOCA_MEGA_D(); avanza(100); volcaPantalla("meg_1_marcada");
+  for (int i = 0; i < 4; i++) if (dp.fase == DF_ESCOLHE || dp.fase == DF_ALVO) duplaDedoT();
+  for (int i = 0; i < 300 && dp.fase != DF_MEGA; i++) avanza(16);
+  avanza(500); volcaPantalla("meg_2_meio");
+  avanza(650); volcaPantalla("meg_3_branco");
+  for (int i = 0; i < 100 && dp.fase == DF_MEGA; i++) avanza(16);
+  avanza(700); volcaPantalla("meg_4_mega");
+  todoCerradoT();
+}
+
+// ---- as animacoes do Anil nas quatro posicoes
+// Monta uma ronda em que so `ator` age de verdade, com `golpe` em `alvo`.
+static bool animDuplaT(const char *golpe, uint8_t ator, uint8_t alvo) {
+  if (!trocaAbreT(3)) return false;
+  const uint16_t mv = golpePorNomeT(golpe);
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      Combatant &c = *dp.d.em(l, p);
+      c.hpMax = c.hp = 500;
+      dp.hpVisto[l][p] = 500;
+    }
+  Combatant &a = *dp.d.em(DU2_LADO(ator), DU2_PPOS(ator));
+  a.moves[0] = mv;
+  a.usesLeft[0] = 20;
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++)
+      dp.d.escolhe(l, p, 0, DU2_POS(l, p) == ator ? alvo : (uint8_t)DU2_NINGUEM);
+  dp.d.iniciaRonda();
+  bt.msg[0] = 0;
+  dp.fase = DF_PROX;
+  dp.ate = millis();
+  return mv != 0;
+}
+static bool ateFaseT(uint8_t fase, uint8_t ator) {
+  for (int i = 0; i < 3000 && bt.open; i++) {
+    if (dp.fase == fase && dp.ac.ator == ator) return true;
+    if (dp.fase == DF_FECHA || dp.fase == DF_ESCOLHE) return false;
+    avanza(10, 10);
+  }
+  return false;
+}
+
+// Toca a do LADO de quem usa, dura o que ela dura, e a barra ja caiu.
+TEST(dupla_anim, cada_um_dos_quatro_toca_a_sua) {
+  for (uint8_t ator = 0; ator < 4; ator++) {
+    const uint8_t alvo = DU2_POS(DU2_LADO(ator) ^ 1, ator & 1);
+    btRngSemente(21);
+    CHECK(animDuplaT("FLAMETHROWER", ator, alvo));
+    CHECK(ateFaseT(DF_GOLPE, ator));
+    CHECK_MSG(dp.anim && animMove.move == golpePorNomeT("FLAMETHROWER"), "a animacao nao tocou");
+    CHECK_EQ((int)animMove.rival, (int)(DU2_LADO(ator) == 1));
+    CHECK_MSG(dp.hpVisto[DU2_LADO(alvo)][DU2_PPOS(alvo)] < 500, "a barra esperou pelo fim da animacao");
+    const uint32_t t0 = millis();
+    while (dp.fase == DF_GOLPE) avanza(10, 10);
+    CHECK_MSG(millis() - t0 + 40 >= (uint32_t)animMove.nq * 50, "cortou a animacao");
+    CHECK(!dp.anim);
+    btRngDesliga();
+    todoCerradoT();
+  }
+}
+
+// Onde cai o fogo: a tela muda a volta de QUEM LEVA, nao do outro rival.
+static int mudouPertoT(const std::vector<uint16_t> &a, int cx, int cy) {
+  const uint16_t *fb = gfx->getFramebuffer();
+  int n = 0;
+  for (int y = cy - 24; y < cy + 24; y++)
+    for (int x = cx - 24; x < cx + 24; x++) if (fb[y * 466 + x] != a[y * 466 + x]) n++;
+  return n;
+}
+TEST(dupla_anim, o_efeito_cai_em_quem_leva) {
+  for (uint8_t qual = 0; qual < 2; qual++) {
+    btRngSemente(21);
+    CHECK(animDuplaT("FIREBLAST", DU2_POS(0, 0), DU2_POS(1, qual)));
+    // os bichos fora: so as particulas contam
+    int mais[2] = { 0, 0 };
+    CHECK(ateFaseT(DF_GOLPE, DU2_POS(0, 0)));
+    CHECK(dp.anim);
+    while (dp.fase == DF_GOLPE) {
+      renderBattle();
+      std::vector<uint16_t> com(gfx->getFramebuffer(), gfx->getFramebuffer() + 466 * 466);
+      const bool eraAnim = dp.anim;
+      dp.anim = false;
+      const uint8_t f = dp.fase;
+      dp.fase = DF_IMPACTO;                        // sem estocada nem animacao
+      const uint8_t tr = dp.tremendo;
+      dp.tremendo = DU2_NINGUEM;
+      renderBattle();
+      dp.fase = f; dp.anim = eraAnim; dp.tremendo = tr;
+      const int a = mudouPertoT(com, 296, 124), b = mudouPertoT(com, 370, 142);
+      if (a > mais[0]) mais[0] = a;
+      if (b > mais[1]) mais[1] = b;
+      avanza(50, 10);
+    }
+    CHECK_MSG(mais[qual] > 600 && mais[qual] > mais[qual ^ 1],
+              "o fogo nao caiu em quem leva: " + std::to_string(mais[0]) + " / " + std::to_string(mais[1]));
+    btRngDesliga();
+    todoCerradoT();
+  }
+}
+
+TEST(dupla_anim, o_multigolpe_toca_uma_vez_por_impacto_e_a_barra_desce_aos_poucos) {
+  btRngSemente(4);
+  CHECK(animDuplaT("DOUBLEKICK", DU2_POS(0, 1), DU2_POS(1, 0)));
+  CHECK(ateFaseT(DF_GOLPE, DU2_POS(0, 1)));
+  CHECK_EQ((int)dp.ac.imp[0].r.hits, 2);
+  const uint16_t meio = dp.hpVisto[1][0];
+  CHECK_MSG(dp.golpeN == 0 && meio < 500 && meio > dp.d.em(1, 0)->hp, "a barra caiu toda no primeiro");
+  while (dp.fase == DF_GOLPE && dp.golpeN == 0) avanza(10, 10);
+  CHECK_MSG(dp.fase == DF_GOLPE && dp.golpeN == 1 && dp.anim, "o segundo impacto nao se viu");
+  CHECK_EQ((int)dp.hpVisto[1][0], (int)dp.d.em(1, 0)->hp);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// O Voo: diz-se, toca a carga, some; e na ronda seguinte volta e bate.
+TEST(dupla_anim, quem_voa_some_so_depois_da_carga_e_volta) {
+  btRngSemente(4);
+  CHECK(animDuplaT("FLY", DU2_POS(0, 0), DU2_POS(1, 0)));
+  CHECK(ateFaseT(DF_CARGA, DU2_POS(0, 0)));
+  CHECK_MSG(dp.anim && animMove.hit == 1, "a animacao da carga nao tocou");
+  CHECK_MSG(bt.msg[0] != 0, "a carga calada");
+  renderBattle();
+  CHECK_MSG(!dp.escSome[0][0], "sumiu antes da carga acabar");
+  while (dp.fase == DF_CARGA) avanza(10, 10);
+  avanza(400);
+  CHECK_MSG(dp.escSome[0][0] && dp.esc[0][0] == HID_SKY, "ficou no chao enquanto voa");
+  for (int i = 0; i < 4000 && bt.open && !(dp.fase == DF_GOLPE && dp.ac.ator == 0); i++) {
+    if (dp.fase == DF_ESCOLHE) onTap(233, 377);
+    avanza(16);
+  }
+  CHECK(dp.fase == DF_GOLPE && dp.ac.ator == 0);
+  CHECK_MSG(!dp.escSome[0][0], "bateu escondido");
+  btRngDesliga();
+  todoCerradoT();
+}
+
+TEST(dupla_anim, um_golpe_que_falhou_nao_toca) {
+  for (uint32_t s = 1; s < 200; s++) {
+    btRngSemente(s);
+    CHECK(animDuplaT("FIREBLAST", DU2_POS(0, 0), DU2_POS(1, 0)));
+    dp.d.em(0, 0)->stage[SG_ACC] = -6;
+    const bool ok = ateFaseT(DF_GOLPE, DU2_POS(0, 0));
+    const bool falhou = ok && dp.ac.imp[0].r.missed;
+    if (falhou) CHECK_MSG(!dp.anim, "fogo em quem nao levou");
+    btRngDesliga();
+    todoCerradoT();
+    if (falhou) return;
+  }
+  CHECK_MSG(false, "montaje: nunca falhou");
+}
+
+TEST(dupla_anim, fotos) {
+  if (!getenv("TAMA_DUPLA")) return;
+  static const struct { const char *g; uint8_t a, t; } F[] = {
+    { "FLAMETHROWER", 0, 3 }, { "FLAMETHROWER", 3, 0 }, { "THUNDERBOLT", 1, 2 },
+    { "EARTHQUAKE", 0, 2 }, { "SURF", 1, 2 }, { "TACKLE", 0, 3 },
+    { "SWORDSDANCE", 1, 1 }, { "HYPERBEAM", 2, 1 }, { "ROCKSLIDE", 3, 0 }, { "SURF", 2, 0 }, { "SEISMICTOSS", 0, 3 }, { "ECHOEDVOICE", 1, 2 }, { "NIGHTDAZE", 1, 2 }, { "SLUDGEWAVE", 0, 2 },
+  };
+  for (const auto &x : F) {
+    btRngSemente(21);
+    CHECK(animDuplaT(x.g, x.a, x.t));
+    if (ateFaseT(DF_GOLPE, x.a) && dp.anim)
+      for (int k = 1; k <= 4; k++) {
+        while (dp.fase == DF_GOLPE && (millis() - dp.animAt) < (uint32_t)animMove.nq * 10 * k) avanza(10, 10);
+        if (dp.fase != DF_GOLPE) break;
+        char n[64];
+        snprintf(n, sizeof(n), "dan_%s_%u_%d", x.g, (unsigned)x.a, k);
+        volcaPantalla(n);
+      }
+    btRngDesliga();
+    todoCerradoT();
+  }
+}
+
+// Duas pocoes no mesmo: a segunda ja nao serve, e fica na mochila.
+TEST(dupla_bolsa, a_que_ja_nao_serve_nao_se_gasta) {
+  CHECK(trocaAbreT(3));
+  const uint8_t po = itemIdT("Potion");
+  soEsteItemT(po, 2);
+  dp.d.em(0, 0)->hp = dp.d.em(0, 0)->hpMax - 1;
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(0);
+  CHECK(dp.vez == 1);
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(0);
+  ateEscolherOuFimT();
+  CHECK_EQ((int)dp.d.em(0, 0)->hp, (int)dp.d.em(0, 0)->hpMax);
+  CHECK_EQ((int)pet.bag[po], 1);
+  todoCerradoT();
+}
+
+TEST(dupla_bolsa, com_embargo_em_pista_nao_entra_nada) {
+  CHECK(trocaAbreT(3));
+  const uint8_t po = itemIdT("Potion");
+  soEsteItemT(po, 2);
+  dp.d.em(0, 1)->hp = 1;
+  dp.d.em(0, 1)->embargoTurns = 3;
+  TOCA_BOLSA(); TOCA_FILA0(); tocaDoTimeT(1);
+  CHECK_MSG(dp.fase == DF_ITEM && !dp.d.escolheu[0][0], "curou quem esta com Embargo");
+  dp.d.em(0, 1)->embargoTurns = 0;
+  tocaDoTimeT(1);
+  CHECK(dp.d.escolheu[0][0]);
+  todoCerradoT();
+}
+
+// O Mega Metagross tem mais PS (80 -> 95 de base): a barra sobe com a cena.
+TEST(dupla_mega_tela, a_barra_acompanha_a_vida_da_mega) {
+  CHECK(trocaAbreT(3));
+  Combatant &c = *dp.d.em(0, 0);
+  c.init(376, 30);
+  c.ability = 0;
+  c.moves[0] = golpePorNomeT("SPLASH"); c.usesLeft[0] = 30; c.nMoves = 1;
+  for (uint8_t i = 1; i < ITEM_COUNT; i++)
+    if (ITEM_TBL[i].fx == IT_MEGA && megaFormOf(376, ITEM_TBL[i].arg, c.form) >= 0) c.item = i;
+  const uint16_t antes = c.hp;
+  dp.hpVisto[0][0] = antes;
+  CHECK(dp.d.marcaMega(0, 0));
+  onTap(233, 377); onTap(233, 377);
+  for (int i = 0; i < 3000 && dp.fase != DF_MEGA; i++) avanza(16);
+  CHECK(dp.fase == DF_MEGA);
+  CHECK_MSG(dp.hpVisto[0][0] == antes, "a barra mudou antes da cena");
+  while (dp.fase == DF_MEGA) avanza(16);
+  CHECK(c.hp > antes);
+  CHECK_EQ((int)dp.hpVisto[0][0], (int)c.hp);
+  todoCerradoT();
+}
+
+// A onda do Surf nao se desloca: as pecas encaixam como no 1x1.
+TEST(dupla_anim, o_surf_fica_inteiro_e_o_fogo_desloca_se) {
+  btRngSemente(21);
+  CHECK(animDuplaT("SURF", DU2_POS(0, 1), DU2_POS(1, 0)));
+  CHECK(ateFaseT(DF_GOLPE, DU2_POS(0, 1)));
+  CHECK_MSG(dp.anim && dp.animTela, "o Surf partiu-se em pecas");
+  todoCerradoT();
+  CHECK(animDuplaT("FLAMETHROWER", DU2_POS(0, 1), DU2_POS(1, 0)));
+  CHECK(ateFaseT(DF_GOLPE, DU2_POS(0, 1)));
+  CHECK(dp.anim && !dp.animTela);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// ---- as frases da ronda
+TEST(dupla_frases_tela, a_queimadura_e_o_veneno_dizem_se_um_de_cada_vez) {
+  CHECK(animDuplaT("SPLASH", DU2_POS(0, 0), DU2_NINGUEM));
+  dp.d.em(0, 0)->status = ST_BURN;
+  dp.d.em(1, 1)->status = ST_POISON;
+  dp.d.b.weather = WE_RAIN;
+  dp.d.b.weatherTurns = 4;
+  for (int i = 0; i < 4000 && dp.fase != DF_EVENTO; i++) avanza(16);
+  CHECK(dp.fase == DF_EVENTO);
+  std::vector<std::string> f;
+  int so = 0;
+  while (dp.fase == DF_EVENTO) {
+    if (bt.msg[0] && (f.empty() || f.back() != bt.msg)) f.push_back(bt.msg);
+    if (dp.hpVisto[0][0] < 500 && dp.hpVisto[1][1] == 500) so++;
+    avanza(16);
+  }
+  CHECK_EQ((int)f.size(), 3);
+  if (f.size() == 3) {
+    CHECK(f[0] == T(S_BM_RAIN_GOES_ON));
+    CHECK(f[1].find(T(S_BM_ITS_BURN)) != std::string::npos);
+    CHECK(f[2].find(T(S_BM_POISON)) != std::string::npos);
+  }
+  CHECK_MSG(so > 20, "as duas barras desceram juntas");
+  CHECK(dp.d.nEv == 0 && dp.evI == 0);
+  ateEscolherOuFimT();
+  CHECK(dp.fase == DF_ESCOLHE && !bt.msg[0]);
+  todoCerradoT();
+}
+
+// Quem entra com um Surge: a frase e a animacao do terreno, e segue.
+TEST(dupla_frases_tela, quem_entra_com_habilidade_diz_o_e_o_terreno_anima_se) {
+  CHECK(trocaAbreT(3));
+  uint16_t h = 0;
+  for (uint16_t i = 1; i < ABIL_COUNT; i++)
+    if (abilAt(i).fx == AB_SET_TERRAIN && abilAt(i).arg == TR_ELEC) h = i;
+  CHECK(h);
+  dp.d.time[0][3].ability = h;
+  TOCA_TROCA(); TOCA_BANCO_ULT();
+  onTap(233, 377);
+  bool disse = false, animou = false;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    if (dp.fase == DF_ENTRA && strstr(bt.msg, abilName(h))) disse = true;
+    if (dp.animEv && dp.anim && dp.animDe == DU2_POS(0, 0)) { animou = true; renderBattle(); }
+    avanza(16);
+  }
+  CHECK_MSG(disse, "a habilidade entrou calada");
+  CHECK_MSG(animou, "o terreno nao se animou");
+  CHECK(dp.fase == DF_ESCOLHE && !dp.anim);
+  todoCerradoT();
+}
+
+// ---- os golpes de troca, na tela
+TEST(dupla_relevo_tela, ida_e_volta_pergunta_quem_entra_e_a_ronda_segue) {
+  btRngSemente(21);
+  CHECK(animDuplaT("UTURN", DU2_POS(0, 1), DU2_POS(1, 0)));
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_REPOE; i++) avanza(16);
+  CHECK_MSG(dp.fase == DF_REPOE && dp.relevo && dp.repoe == 1, "nao perguntou quem entra");
+  if (dp.fase != DF_REPOE) { todoCerradoT(); return; }
+  onTap(233, 60);
+  CHECK(dp.fase == DF_REPOE);
+  avanza(100);
+  onTap(233, 392);                                 // o ultimo do banco
+  CHECK(dp.fase != DF_REPOE);
+  bool volta = false, fechou = false;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    if (dp.ac.chama) volta = true;
+    if (dp.fase == DF_FECHA || dp.fase == DF_EVENTO) fechou = true;
+    avanza(16);
+  }
+  CHECK(volta);
+  CHECK_MSG(dp.fase == DF_ESCOLHE && !dp.relevo, "a ronda nao seguiu");
+  (void)fechou;
+  CHECK(dp.d.campo[0][1] == 3 && dp.idxVisto[0][1] == 3);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+TEST(dupla_relevo_tela, o_rugido_do_rival_arrasta_e_diz_quem_veio) {
+  btRngSemente(21);
+  CHECK(animDuplaT("ROAR", DU2_POS(1, 0), DU2_POS(0, 0)));
+  bool disse = false;
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) {
+    if (dp.fase == DF_ENTRA) {
+      char q[96];
+      snprintf(q, sizeof(q), T(S_BM_WAS_DRAGGED_OUT), dexName(dp.d.em(0, 0)->dex));
+      if (!strcmp(q, bt.msg)) disse = true;
+    }
+    avanza(16);
+  }
+  CHECK_MSG(disse, "entrou calado");
+  CHECK(dp.fase == DF_ESCOLHE && dp.d.campo[0][0] >= 2 && dp.idxVisto[0][0] == dp.d.campo[0][0]);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// Espantar o ultimo selvagem fecha a batalha: nem vitoria nem derrota.
+TEST(dupla_relevo_tela, espantar_o_ultimo_selvagem_fecha_sem_premio) {
+  CHECK(trocaAbreT(3));
+  dpUmRivalT();
+  Combatant &a = *dp.d.em(0, 0);
+  a.moves[0] = golpePorNomeT("ROAR"); a.usesLeft[0] = 20; a.level = 50;
+  const uint32_t ganhas = pet.wins;
+  dp.d.escolhe(0, 0, 0, DU2_POS(1, dp.d.vivo(1, 0) ? 0 : 1));
+  dp.d.escolhe(0, 1, 0, DU2_NINGUEM);
+  dp.d.iniciaRonda();
+  bt.msg[0] = 0; dp.fase = DF_PROX; dp.ate = millis();
+  bool vitoria = false;
+  for (int i = 0; i < 4000 && bt.open; i++) {
+    if (dp.fase == DF_VITORIA || strstr(bt.msg, T(S_BM_YOU_LOST))) vitoria = true;
+    avanza(16);
+  }
+  CHECK_MSG(!bt.open, "a batalha ficou aberta");
+  CHECK_MSG(!vitoria, "deu o combate por ganho ou perdido");
+  CHECK_EQ((int)pet.wins, (int)ganhas);
+  todoCerradoT();
+}
+
+// ============================================== o 1x1 tambem troca (leva 92)
+// Ate aqui so a batalha entre placas lia o pedido do motor: num combate
+// normal, Ida e Volta batia e ficava.
+static uint8_t meioTurnoT(const char *meu, const char *dele, bool euPrimeiro, int treinador = -1) {
+  preparaElMundoT();
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot) pet.team[i] = StoredMon{};
+  CHECK_EQ((int)pet.catchMon(19, 10, false, 0), (int)CATCH_TEAM);
+  uint8_t hueco = 0xFF;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot && pet.team[i].used()) hueco = i;
+  battleStart(16, 10, -1, false, treinador);
+  for (int i = 0; i < 600 && bt.phase != BP_CHOOSE; i++) avanza(16);
+  CHECK_MSG(bt.phase == BP_CHOOSE, "premissa: nao chegou a escolher");
+  Combatant &yo = bt.b.side[BT_PLAYER], &el = bt.b.side[BT_FOE];
+  yo.moves[0] = golpePorNomeT(meu); yo.usesLeft[0] = 20; yo.nMoves = 1;
+  el.moves[0] = golpePorNomeT(dele); el.usesLeft[0] = 20; el.nMoves = 1;
+  yo.ability = el.ability = 0;
+  yo.item = el.item = IT_NONE;
+  yo.hpMax = yo.hp = 900;
+  el.hpMax = el.hp = 900;
+  yo.level = el.level = 20;
+  yo.stage[SG_SPE] = euPrimeiro ? 6 : -6;
+  bt.sel = 0;
+  return hueco;
+}
+static bool esperaListaT(int voltas = 1500) {
+  for (int i = 0; i < voltas && bt.open && bt.phase != BP_PARTY; i++) avanza(16);
+  return bt.phase == BP_PARTY && bt.mustSwitch;
+}
+static void tocaGolpeT() { toca(233, (BT_CARD_Y0_T + BT_CARD_Y1_T) / 2); }
+static void tocaDoTime1x1T(uint8_t i) {
+  CHECK_MSG(btPartyTap(96, BPTY_Y_T + i * BPTY_H_T + 15), "a lista nao pegou o toque");
+}
+
+TEST(relevo_1x1, os_golpes_que_trocam_abrem_a_lista_e_a_ronda_segue) {
+  static const char *GOLPES[] = { "UTURN", "PARTINGSHOT", "CHILLYRECEPTION", "BATONPASS" };
+  for (const char *g : GOLPES) {
+    btRngSemente(5);
+    const uint8_t hueco = meioTurnoT(g, "SWIFT", true);
+    bt.b.side[BT_PLAYER].stage[SG_DEF] = 3;
+    tocaGolpeT();
+    CHECK_MSG(esperaListaT(), std::string(g) + ": nao perguntou quem entra");
+    CHECK_MSG(bt.secondPending, "premissa: o rival ainda nao agiu");
+    btPartyTap(5, 5);
+    CHECK_MSG(bt.phase == BP_PARTY, "deixou fechar a lista sem escolher");
+    CHECK_EQ((int)bt.b.side[BT_FOE].lastMove, 0xFFFF);
+    tocaDoTime1x1T(hueco);
+    CHECK_EQ((int)bt.mySlot, (int)hueco);
+    CHECK_EQ((int)bt.b.side[BT_PLAYER].stage[SG_DEF], !strcmp(g, "BATONPASS") ? 3 : 0);
+    CHECK_MSG(!bt.mustSwitch && !bt.relevoGolpe, "o pedido ficou aceso");
+    // o rival age UMA vez, em quem entrou, e volta a escolha
+    bt.b.side[BT_PLAYER].hpMax = bt.b.side[BT_PLAYER].hp = 500;
+    const uint8_t pp = bt.b.side[BT_FOE].usesLeft[0];
+    for (int i = 0; i < 1500 && bt.phase != BP_CHOOSE; i++) avanza(16);
+    CHECK_MSG(bt.phase == BP_CHOOSE, "a ronda nao acabou");
+    CHECK_EQ((int)bt.b.side[BT_FOE].usesLeft[0], pp - 1);
+    CHECK_MSG(bt.b.side[BT_PLAYER].hp < 500, "o rival perdeu a vez");
+    btRngDesliga();
+    todoCerradoT();
+  }
+}
+
+// O rival ja agiu: so falta o fim do turno. E ninguem leva golpe a mais.
+TEST(relevo_1x1, se_o_rival_ja_agiu_quem_entra_nao_leva_nada) {
+  btRngSemente(5);
+  const uint8_t hueco = meioTurnoT("UTURN", "SWIFT", false);
+  tocaGolpeT();
+  CHECK(esperaListaT());
+  CHECK(!bt.secondPending);
+  tocaDoTime1x1T(hueco);
+  const uint16_t hp = bt.b.side[BT_PLAYER].hp;
+  for (int i = 0; i < 1500 && bt.phase != BP_CHOOSE; i++) avanza(16);
+  CHECK(bt.phase == BP_CHOOSE);
+  CHECK_EQ((int)bt.b.side[BT_PLAYER].hp, (int)hp);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// Sem banco: bate, e mais nada.
+TEST(relevo_1x1, sem_banco_nao_pergunta) {
+  btRngSemente(5);
+  const uint8_t hueco = meioTurnoT("UTURN", "SPLASH", true);
+  pet.team[hueco].hpLeft = 0;
+  bt.b.playerReserves = false;
+  tocaGolpeT();
+  bool lista = false, saiu = false;
+  for (int i = 0; i < 1500; i++) {
+    avanza(16);
+    if (bt.phase == BP_PARTY) lista = true;
+    if (bt.phase != BP_CHOOSE) saiu = true;
+    else if (saiu) break;
+  }
+  CHECK(saiu && !lista && bt.phase == BP_CHOOSE);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// Huida: quem recuou por medo perde o golpe que ainda ia dar.
+TEST(relevo_1x1, a_huida_tira_o_meu_e_a_vez_dele_perde_se) {
+  btRngSemente(5);
+  const uint8_t hueco = meioTurnoT("SWIFT", "SWIFT", false);
+  for (uint16_t a = 1; a < ABIL_COUNT; a++)
+    if (abilAt(a).fx == AB_WIMP_OUT) { bt.b.side[BT_PLAYER].ability = a; break; }
+  CHECK(bt.b.side[BT_PLAYER].abil() == AB_WIMP_OUT);
+  bt.b.side[BT_PLAYER].hp = 451;
+  tocaGolpeT();
+  CHECK(esperaListaT());
+  CHECK_MSG(!bt.secondPending, "quem entra ia agir com o golpe do outro");
+  tocaDoTime1x1T(hueco);
+  for (int i = 0; i < 1500 && bt.phase != BP_CHOOSE; i++) avanza(16);
+  CHECK(bt.phase == BP_CHOOSE);
+  CHECK_EQ((int)bt.b.side[BT_FOE].hp, 900);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// O Rugido de um treinador arrasta o meu para o banco.
+TEST(relevo_1x1, o_rugido_do_treinador_arrasta) {
+  btRngSemente(5);
+  const uint8_t hueco = meioTurnoT("SPLASH", "ROAR", true, 1);
+  CHECK(bt.b.isTrainer);
+  tocaGolpeT();
+  bool disse = false;
+  for (int i = 0; i < 2000; i++) {
+    avanza(16);
+    char q[sizeof(bt.msg)];
+    snprintf(q, sizeof(q), T(S_BM_WAS_DRAGGED_OUT), dexName(19));
+    if (!strcmp(bt.msg, q)) disse = true;
+    if (bt.mySlot == hueco && bt.phase == BP_CHOOSE) break;
+  }
+  CHECK_EQ((int)bt.mySlot, (int)hueco);
+  CHECK_MSG(disse, "entrou calado");
+  CHECK(bt.phase == BP_CHOOSE && !bt.b.arrastado[BT_PLAYER]);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// Tombei o bicho de um treinador com Ida e Volta: entra o seguinte dele e a
+// lista abre na mesma, sem golpe de graca para ninguem.
+TEST(relevo_1x1, tombar_o_do_treinador_ainda_deixa_sair) {
+  btRngSemente(5);
+  const uint8_t hueco = meioTurnoT("UTURN", "SPLASH", true, 1);
+  CHECK(bt.foesLeft > 1);
+  bt.b.side[BT_FOE].hp = 1;
+  tocaGolpeT();
+  CHECK_MSG(esperaListaT(), "o relevo perdeu-se com a queda");
+  CHECK(!bt.b.side[BT_FOE].fainted());
+  tocaDoTime1x1T(hueco);
+  const uint16_t hp = bt.b.side[BT_PLAYER].hp;
+  for (int i = 0; i < 1500 && bt.phase != BP_CHOOSE; i++) avanza(16);
+  CHECK(bt.phase == BP_CHOOSE && bt.mySlot == hueco);
+  CHECK_EQ((int)bt.b.side[BT_PLAYER].hp, (int)hp);
+  btRngDesliga();
+  todoCerradoT();
+}
+
+// O que a caixa diz no fim do turno. Um paralisado na areia era "ferido pelo
+// veneno", e a quem tem Cura Veneno dizia-se que o veneno o feriu.
+TEST(fim_de_turno_1x1, a_culpa_e_de_quem_e) {
+  for (int caso = 0; caso < 3; caso++) {
+    btRngSemente(5);
+    meioTurnoT("SPLASH", "SPLASH", true);
+    Combatant &yo = bt.b.side[BT_PLAYER];
+    yo.hp = 400;
+    yo.status = caso == 0 ? ST_PARALYSIS : ST_POISON;
+    if (caso == 0) { bt.b.weather = WE_SAND; bt.b.weatherTurns = 5; }
+    if (caso == 2)
+      for (uint16_t a = 1; a < ABIL_COUNT; a++)
+        if (abilAt(a).fx == AB_POISON_HEAL) { yo.ability = a; break; }
+    char certa[96], errada[96];
+    const char *n = dexName(yo.pareceDex());
+    snprintf(errada, sizeof(errada), T(S_BM_IS_HURT_BY), n, T(S_BM_POISON));
+    if (caso == 0) snprintf(certa, sizeof(certa), T(S_BM_IS_HURT_BY), n, T(S_BM_THE_SANDSTORM));
+    else if (caso == 1) snprintf(certa, sizeof(certa), "%s", errada);
+    else snprintf(certa, sizeof(certa), T(S_BM_RESTORED_HP_2), n);
+    tocaGolpeT();
+    bool viCerta = false, viErrada = false;
+    for (int i = 0; i < 1500; i++) {
+      avanza(16);
+      if (!strcmp(bt.msg, certa)) viCerta = true;
+      if (caso != 1 && !strcmp(bt.msg, errada)) viErrada = true;
+      if (viCerta && bt.phase == BP_CHOOSE) break;
+    }
+    CHECK_MSG(viCerta, "caso " + std::to_string(caso) + ": faltou \"" + certa + "\"");
+    CHECK_MSG(!viErrada, "caso " + std::to_string(caso) + ": disse \"" + errada + "\"");
+    CHECK(caso == 2 ? yo.hp > 400 : yo.hp < 400);
+    btRngDesliga();
+    todoCerradoT();
+  }
+}
+
+// ============================================== os avisos do golpe (leva 92)
+// No 1x1 contam-se a habilidade que saltou, o clima, a cura, o objeto e o
+// recuo. Na dupla so se dizia a eficacia e o estado.
+static uint8_t alvoNaDuplaT = DU2_POS(1, 0);      // em quem o meu da esquerda o usa
+static bool dizNaDuplaT(const char *golpe, const std::string &frase,
+                        void (*poe)(Combatant &eu, Combatant &par, Combatant &riv)) {
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  for (int i = 0; i < 3000 && dp.fase != DF_ESCOLHE; i++) avanza(16);
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "premissa: chegou a minha vez");
+  for (uint8_t q = 0; q < 4; q++) {
+    Combatant *c = dp.d.em(DU2_LADO(q), DU2_PPOS(q));
+    c->ability = 0;
+    c->item = IT_NONE;
+    c->moves[0] = golpePorNomeT("SPLASH");
+    c->usesLeft[0] = 20;
+    c->nMoves = 1;
+    c->hpMax = c->hp = 400;
+  }
+  Combatant &eu = *dp.d.em(0, 0);
+  eu.moves[0] = golpePorNomeT(golpe);
+  eu.stage[SG_SPE] = eu.stage[SG_ACC] = 6;
+  if (poe) poe(eu, *dp.d.em(0, 1), *dp.d.em(1, 0));
+  for (uint8_t q = 0; q < 4; q++)
+    dp.d.escolhe(DU2_LADO(q), DU2_PPOS(q), 0, q == 0 ? alvoNaDuplaT : (uint8_t)DU2_NINGUEM);
+  dp.d.iniciaRonda();
+  bt.msg[0] = 0; dp.fase = DF_PROX; dp.ate = millis();
+  bool disse = false;
+  int vezes = 0;
+  std::string ultima, tudo;
+  for (int i = 0; i < 3000 && bt.open && dp.fase != DF_FECHA; i++) {
+    if (ultima != bt.msg) {
+      ultima = bt.msg;
+      tudo += " | " + ultima;
+      if (ultima == frase) { disse = true; vezes++; }
+    }
+    avanza(16);
+  }
+  CHECK_MSG(disse, "faltou \"" + frase + "\":" + tudo);
+  CHECK_MSG(vezes <= 1, "disse duas vezes \"" + frase + "\":" + tudo);
+  recogeTodoT();
+  return disse;
+}
+static std::string fraseT(StrId id, const char *a) {
+  char q[128];
+  snprintf(q, sizeof(q), T(id), a);
+  return q;
+}
+static uint16_t abilDeT(const char *nome) {
+  for (uint16_t i = 1; i < ABIL_COUNT; i++) if (!strcmp(abilAt(i).name, nome)) return i;
+  return 0;
+}
+
+TEST(dupla_avisos, o_que_o_golpe_fez_diz_se_como_no_1x1) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  const std::string eu = dexName(dp.d.em(0, 0)->pareceDex()), par = dexName(dp.d.em(0, 1)->pareceDex()),
+                    riv = dexName(dp.d.em(1, 0)->pareceDex());
+  CHECK_MSG(eu != par, "premissa: os meus dois tem nomes diferentes");
+  recogeTodoT();
+  dizNaDuplaT("RAINDANCE", T(S_BM_IT_STARTED_TO_RAIN), nullptr);
+  dizNaDuplaT("RECOVER", fraseT(S_BM_REGAINED_HEALTH, eu.c_str()),
+              [](Combatant &e, Combatant &, Combatant &) { e.hp = 100; });
+  dizNaDuplaT("DOUBLEEDGE", fraseT(S_BM_TOOK_RECOIL, eu.c_str()), nullptr);
+  // os de apoio ao parceiro dizem o nome DELE
+  dizNaDuplaT("LIFEDEW", fraseT(S_BM_REGAINED_HEALTH, par.c_str()),
+              [](Combatant &, Combatant &p, Combatant &) { p.hp = 100; });
+  char q[128];
+  snprintf(q, sizeof(q), T(S_BM_STAT_UP), par.c_str(), T(S_BM_SP_DEF));
+  dizNaDuplaT("AROMATICMIST", q, nullptr);
+  // a habilidade do outro rival que o cobre
+  snprintf(q, sizeof(q), T(S_BM_ABILITY), riv.c_str(), abilName(abilDeT("Queenly Majesty")));
+  dizNaDuplaT("QUICKATTACK", q, [](Combatant &, Combatant &, Combatant &r) {
+    r.ability = abilDeT("Queenly Majesty"); });
+  btRngDesliga();
+}
+
+// A Vastaguardia tem a frase dela, e nao "X protegeu-se".
+TEST(dupla_avisos, a_vastaguardia_diz_se) {
+  btRngSemente(5);
+  dizNaDuplaT("RAZORLEAF", T(S_BM_WIDE_GUARD), [](Combatant &, Combatant &, Combatant &r) {
+    r.moves[0] = golpePorNomeT("SPLASH");
+    dp.d.b.vastaGuarda[1] = true; });
+  btRngDesliga();
+}
+
+// Roubado a um selvagem: vai para a bolsa (no 1x1 ja ia).
+TEST(dupla_avisos, o_roubado_a_um_selvagem_vai_para_a_bolsa) {
+  btRngSemente(5);
+  uint8_t restos = 0;
+  for (uint8_t i = 1; i < ITEM_COUNT; i++) if (ITEM_TBL[i].fx == IT_LEFTOVERS) restos = i;
+  arranca();
+  const uint8_t tinha = pet.bag[restos];
+  static uint8_t sRestos; sRestos = restos;
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  char q[128];
+  snprintf(q, sizeof(q), T(S_BM_STOLE), dexName(dp.d.em(0, 0)->pareceDex()), itemName(restos));
+  recogeTodoT();
+  dizNaDuplaT("THIEF", q, [](Combatant &, Combatant &, Combatant &r) {
+    r.item = sRestos;
+    pet.bag[sRestos] = 0; });                        // (o time de teste enche a bolsa)
+  CHECK_EQ((int)pet.bag[restos], 1);
+  pet.bag[restos] = tinha;
+  btRngDesliga();
+}
+
+// ------------------------------------------------ os golpes novos na tela
+static std::string frase2T(StrId id, const char *a, const char *b) {
+  char q[128];
+  snprintf(q, sizeof(q), T(id), a, b);
+  return q;
+}
+
+TEST(dupla_novos, cada_um_diz_o_que_fez) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  const std::string eu = dexName(dp.d.em(0, 0)->pareceDex()), par = dexName(dp.d.em(0, 1)->pareceDex()),
+                    riv = dexName(dp.d.em(1, 0)->pareceDex());
+  recogeTodoT();
+  dizNaDuplaT("CRAFTYSHIELD", T(S_BM_CRAFTY_SHIELD), nullptr);
+  dizNaDuplaT("MATBLOCK", fraseT(S_BM_MAT_UP, eu.c_str()),
+              [](Combatant &e, Combatant &, Combatant &) { e.turnsOut = 0; });
+  dizNaDuplaT("DRAGONCHEER", fraseT(S_BM_IS_FIRED_UP, par.c_str()), nullptr);
+  dizNaDuplaT("QUASH", fraseT(S_BM_MOVE_POSTPONED, riv.c_str()), [](Combatant &, Combatant &, Combatant &r) {
+    r.stage[SG_SPE] = 3; });
+  dizNaDuplaT("ALLYSWITCH", frase2T(S_BM_SWITCHED_PLACES, eu.c_str(), par.c_str()), nullptr);
+  alvoNaDuplaT = DU2_POS(0, 1);
+  dizNaDuplaT("AFTERYOU", fraseT(S_BM_TOOK_THE_OFFER, par.c_str()), nullptr);
+  dizNaDuplaT("INSTRUCT", fraseT(S_BM_FOLLOWED_ORDERS, par.c_str()), [](Combatant &e, Combatant &p, Combatant &) {
+    e.stage[SG_SPE] = -6;
+    p.stage[SG_SPE] = 6;
+    p.moves[0] = golpePorNomeT("TACKLE"); });
+  dizNaDuplaT("HEALPULSE", fraseT(S_BM_REGAINED_HEALTH, par.c_str()),
+              [](Combatant &, Combatant &p, Combatant &) { p.hp = 100; });
+  alvoNaDuplaT = DU2_POS(1, 0);
+  // parados pelos escudos: a frase do escudo, e nao "X protegeu-se"
+  dizNaDuplaT("TACKLE", T(S_BM_MAT_BLOCKED), [](Combatant &, Combatant &, Combatant &) {
+    dp.d.b.tatame[1] = true; });
+  dizNaDuplaT("SCARYFACE", T(S_BM_CRAFTY_SHIELD), [](Combatant &, Combatant &, Combatant &) {
+    dp.d.b.trucoGuarda[1] = true; });
+  btRngDesliga();
+}
+
+TEST(dupla_novos, os_votos_contam_a_espera_o_golpe_e_o_campo) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  const std::string eu = dexName(dp.d.em(0, 0)->pareceDex()), par = dexName(dp.d.em(0, 1)->pareceDex()),
+                    riv = dexName(dp.d.em(1, 1)->pareceDex());   // (o parceiro bate no da frente dele)
+  recogeTodoT();
+  auto agua = [](Combatant &, Combatant &p, Combatant &) {
+    p.moves[0] = golpePorNomeT("WATERPLEDGE");
+    p.stage[SG_ACC] = 6; };
+  auto erva = [](Combatant &, Combatant &p, Combatant &) {
+    p.moves[0] = golpePorNomeT("GRASSPLEDGE");
+    p.stage[SG_ACC] = 6; };
+  dizNaDuplaT("FIREPLEDGE", frase2T(S_BM_WAITING_FOR, eu.c_str(), par.c_str()), agua);
+  dizNaDuplaT("FIREPLEDGE", T(S_BM_COMBINED_MOVE), agua);
+  dizNaDuplaT("FIREPLEDGE", T(S_BM_RAINBOW), agua);
+  dizNaDuplaT("FIREPLEDGE", fraseT(S_BM_SEA_OF_FIRE, riv.c_str()), erva);
+  dizNaDuplaT("WATERPLEDGE", fraseT(S_BM_SWAMP, riv.c_str()), erva);
+  btRngDesliga();
+}
+
+TEST(dupla_novos, os_campos_que_acabam_e_as_chamas_dizem_se) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  const std::string riv = dexName(dp.d.em(1, 0)->pareceDex());
+  struct { uint8_t tipo, quem, arg; std::string f; } E[] = {
+    { DE_LADOFIM, DU2_NINGUEM, 0, T(S_BM_RAINBOW_GONE) },
+    { DE_LADOFIM, DU2_NINGUEM, 1, T(S_BM_SEA_GONE) },
+    { DE_LADOFIM, DU2_NINGUEM, 2, T(S_BM_SWAMP_GONE) },
+    { DE_DANO, DU2_POS(1, 0), DC_MAR, frase2T(S_BM_IS_HURT_BY, riv.c_str(), T(S_BM_THE_SEA_OF_FIRE)) },
+    { DE_DANO, DU2_POS(1, 0), DC_OUTRO, frase2T(S_BM_IS_HURT_BY, riv.c_str(), T(S_BM_THE_WEATHER)) },
+  };
+  for (auto &e : E) {
+    dp.d.limpaEventos();
+    dp.evI = 0;
+    dp.d.ev[0] = DuplaEvento();
+    dp.d.ev[0].tipo = e.tipo;
+    dp.d.ev[0].quem = e.quem;
+    dp.d.ev[0].arg = e.arg;
+    for (uint8_t q = 0; q < 4; q++) dp.d.ev[0].hp[q] = dp.d.em(DU2_LADO(q), DU2_PPOS(q))->hp;
+    dp.d.nEv = 1;
+    dp.fase = DF_EVENTO;
+    dp.ate = millis();
+    avanza(16);
+    avanza(16);
+    CHECK_MSG(e.f == bt.msg, "queria \"" + e.f + "\" e disse \"" + bt.msg + "\"");
+  }
+  recogeTodoT();
+}
+
+// Cede Paso: os dois rivais E o parceiro se podem tocar; o Tackle, so os rivais.
+TEST(dupla_novos, o_parceiro_toca_se_quando_o_golpe_lhe_serve) {
+  for (int um = 0; um < 2; um++)
+    for (int vez = 0; vez < 2; vez++) {
+      duplaTimeT(1);
+      CHECK(duplaStart(16, 10, 19, 10));
+      CHECK(duplaAteEscolherT());
+      for (uint8_t p = 0; p < 2; p++) {
+        Combatant &c = *dp.d.em(0, p);
+        c.moves[0] = golpePorNomeT("AFTERYOU");
+        c.usesLeft[0] = 15;
+        c.nMoves = 1;
+        dp.sel[p] = 0;
+      }
+      if (um) dpUmRivalT();
+      if (vez) {                                  // o primeiro ja escolheu
+        dp.d.escolhe(0, 0, 0, DU2_POS(1, 1));
+        dp.vez = 1;
+      }
+      bt.b.side[BT_PLAYER] = *dp.d.em(0, (uint8_t)vez);
+      onTap(233, 377);
+      CHECK_MSG(dp.fase == DF_ALVO, "com um rival so tambem se pergunta: ha o parceiro");
+      avanza(16);
+      const int px = vez ? 128 : 218, py = 250;
+      onTap(px, 178 - 10);                        // 10 px acima: nem escolhe nem fecha
+      CHECK_MSG(dp.fase == DF_ALVO && !dp.d.escolheu[0][vez], "errar o parceiro por 10 px");
+      onTap(px, py);
+      CHECK_EQ((int)dp.d.alvo[0][vez], (int)DU2_POS(0, vez ^ 1));
+      CHECK(dp.fase != DF_ALVO);
+      recogeTodoT();
+    }
+  duplaTimeT(1);
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  Combatant &c = *dp.d.em(0, 0);
+  c.moves[0] = golpePorNomeT("TACKLE");
+  c.usesLeft[0] = 15;
+  bt.b.side[BT_PLAYER] = c;
+  dp.sel[0] = 0;
+  onTap(233, 377);
+  CHECK(dp.fase == DF_ALVO);
+  onTap(218, 300);
+  CHECK_MSG(dp.fase == DF_ESCOLHE && !dp.d.escolheu[0][0], "o Tackle mirou o parceiro");
+  recogeTodoT();
+}
+
+// Cambio de Banda: cada um leva consigo a vida e o desenho.
+TEST(dupla_novos, quem_troca_de_lugar_leva_tudo_consigo) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(16, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  for (uint8_t q = 0; q < 4; q++) {
+    Combatant *c = dp.d.em(DU2_LADO(q), DU2_PPOS(q));
+    c->moves[0] = golpePorNomeT("SPLASH");
+    c->usesLeft[0] = 20;
+    c->nMoves = 1;
+    c->item = IT_NONE;
+    c->ability = 0;
+  }
+  dp.d.em(0, 0)->moves[0] = golpePorNomeT("ALLYSWITCH");
+  dp.hpVisto[0][0] = dp.d.em(0, 0)->hp = 7;
+  dp.hpVisto[0][1] = dp.d.em(0, 1)->hp = 11;
+  dp.sel[0] = 0;
+  dp.sel[1] = 3;
+  const int8_t a = dp.idxVisto[0][0], b = dp.idxVisto[0][1];
+  for (uint8_t q = 0; q < 4; q++) dp.d.escolhe(DU2_LADO(q), DU2_PPOS(q), 0, DU2_NINGUEM);
+  dp.d.iniciaRonda();
+  dp.fase = DF_PROX;
+  dp.ate = millis();
+  bool antes = false;
+  for (int i = 0; i < 3000 && dp.fase != DF_FECHA; i++) {
+    avanza(16);
+    if (dp.d.campo[0][0] == b && dp.idxVisto[0][0] == a) antes = true;   // a tela ainda nao contou
+    for (uint8_t p = 0; p < 2; p++) {
+      CHECK_EQ((int)dp.hpVisto[0][p], dp.idxVisto[0][p] == a ? 7 : 11);
+      CHECK_EQ((int)dpDesenhoDe(0, p), (int)dp.idxVisto[0][p]);
+    }
+  }
+  CHECK_MSG(antes, "a tela trocou-os antes da frase");
+  CHECK(dp.idxVisto[0][0] == b && dp.idxVisto[0][1] == a);
+  CHECK(dp.sel[0] == 3 && dp.sel[1] == 0);
+  CHECK(dp.d.campo[0][0] == b && dp.d.campo[0][1] == a);
+  recogeTodoT();
+  btRngDesliga();
+}
+
+TEST(dupla_novos, fotos_dos_novos) {
+  if (!getenv("TAMA_DUPLA")) return;
+  struct { const char *nome, *meu, *par; } F[] = { { "voto", "FIREPLEDGE", "WATERPLEDGE" },
+                                                   { "chama", "FIREPLEDGE", "GRASSPLEDGE" },
+                                                   { "banda", "ALLYSWITCH", "SPLASH" },
+                                                   { "deco", "DECORATE", "SPLASH" } };
+  for (auto &x : F) {
+    btRngSemente(5);
+    duplaTimeT(2);
+    CHECK(duplaStart(16, 10, 19, 10));
+    CHECK(duplaAteEscolherT());
+    for (uint8_t q = 0; q < 4; q++) {
+      Combatant *c = dp.d.em(DU2_LADO(q), DU2_PPOS(q));
+      c->moves[0] = golpePorNomeT(q == 0 ? x.meu : q == 1 ? x.par : "SPLASH");
+      c->usesLeft[0] = 20;
+      c->nMoves = 1;
+      c->ability = 0;
+      c->hpMax = c->hp = 400;
+    }
+    dp.d.em(0, 0)->stage[SG_SPE] = 6;
+    for (uint8_t q = 0; q < 4; q++)
+      dp.d.escolhe(DU2_LADO(q), DU2_PPOS(q), 0, q == 0 && !strcmp(x.nome, "deco") ? DU2_POS(0, 1) : DU2_POS(1, 0));
+    dp.d.iniciaRonda();
+    dp.fase = DF_PROX;
+    dp.ate = millis();
+    int k = 0;
+    uint32_t ult = 0;
+    for (int i = 0; i < 2000 && dp.fase != DF_FECHA && k < 24; i++) {
+      avanza(16);
+      const bool ve = dp.fase == DF_GOLPE || dp.fase == DF_CARGA || dp.fase == DF_IMPACTO;
+      if (ve && millis() - ult >= (dp.fase == DF_GOLPE ? 160u : 220u)) {
+        ult = millis();
+        volcaPantalla((std::string("novo_") + x.nome + "_" + (k < 10 ? "0" : "") + std::to_string(k)).c_str());
+        k++;
+      }
+    }
+    recogeTodoT();
+    btRngDesliga();
+  }
+}
+
+// A Ilusao na tela: o desenho e o nome do outro ate o golpe CHEGAR.
+TEST(dupla_novos, a_ilusao_ve_se_e_cai_com_o_golpe) {
+  btRngSemente(5);
+  duplaTimeT(2);
+  CHECK(duplaStart(571, 10, 19, 10));
+  CHECK(duplaAteEscolherT());
+  for (uint8_t q = 0; q < 4; q++) {
+    Combatant *c = dp.d.em(DU2_LADO(q), DU2_PPOS(q));
+    c->moves[0] = golpePorNomeT(q == 0 ? "TACKLE" : "SPLASH");
+    c->usesLeft[0] = 20;
+    c->nMoves = 1;
+    c->item = IT_NONE;
+    if (q != 2) c->ability = 0;
+    c->hpMax = c->hp = 400;
+  }
+  Combatant &z = *dp.d.em(1, 0);
+  CHECK_MSG(z.dex == 571, "premissa");
+  z.ability = abilDeT("Illusion");          // (o sorteio pode dar-lhe outra)
+  z.ilusDex = 19;
+  z.illusion = true;
+  dpRecarregaSprite(1, 0);
+  CHECK_EQ((int)dpEspecieNaTela(1, 0), 19);
+  dp.d.em(0, 0)->stage[SG_SPE] = dp.d.em(0, 0)->stage[SG_ACC] = 6;
+  for (uint8_t q = 0; q < 4; q++) dp.d.escolhe(DU2_LADO(q), DU2_PPOS(q), 0, DU2_POS(1, 0));
+  dp.d.iniciaRonda();
+  dp.fase = DF_PROX;
+  dp.ate = millis();
+  bool mentiu = false, caiu = false;
+  for (int i = 0; i < 3000 && dp.fase != DF_FECHA; i++) {
+    avanza(16);
+    if (!z.illusion && (dp.fase == DF_DIZ || dp.fase == DF_GOLPE) && dp.ac.ator == DU2_POS(0, 0)) {
+      mentiu = true;                         // a logica ja sabe; a tela ainda nao
+      CHECK_EQ((int)dpEspecieNaTela(1, 0), 19);
+    }
+    if (dp.fase == DF_IMPACTO && dp.ac.ator == DU2_POS(0, 0)) {
+      caiu = true;
+      CHECK_EQ((int)dpEspecieNaTela(1, 0), 571);
+    }
+  }
+  CHECK(mentiu && caiu);
+  recogeTodoT();
+  btRngDesliga();
+}
+
+// E quem entra com ela anuncia-se com o nome do outro, e ve-se o outro.
+TEST(dupla_novos, a_ilusao_anuncia_o_nome_do_outro) {
+  int viu = 0;
+  // outro teste pode ja te-lo visto ou registado: aqui comeca por ver
+  uint8_t &sv = pet.dexSeen[570 >> 3], &rg = pet.dexReg[570 >> 3];
+  const uint8_t sv0 = sv, rg0 = rg, bit = (uint8_t)(1 << (570 & 7));
+  sv &= (uint8_t)~bit;
+  rg &= (uint8_t)~bit;
+  for (int s = 1; s < 12 && !viu; s++) {
+    btRngSemente(s);
+    duplaTimeT(2);
+    sv &= (uint8_t)~bit;
+    CHECK(duplaStart(571, 10, 19, 10));
+    if (dp.d.em(1, 0)->illusion) {
+      viu++;
+      CHECK(strstr(bt.msg, dexName(19)) && !strstr(bt.msg, dexName(571)));
+      CHECK_EQ((int)dpEspecieNaTela(1, 0), 19);
+      CHECK(!pet.isSeen(571));
+    }
+    recogeTodoT();
+  }
+  btRngDesliga();
+  CHECK_MSG(viu, "premissa: nenhum Zoroark trouxe a Ilusao");
+  sv |= sv0 & bit;
+  rg |= rg0 & bit;
 }

@@ -730,6 +730,24 @@
   "PERISHSONG": "Wer diesen Gesang hört und nicht innerhalb von 3 Runden ausgewechselt wird, wird besiegt.",
   "SUBSTITUTE": "Opfert eigene KP, um einen Delegator zu erzeugen, der Treffer abfängt.",
   "TRICKROOM": "Erzeugt 5 Runden lang einen seltsamen Raum, in dem langsame Pokémon zuerst handeln.",
-  "WISH": "Ein Wunsch, der in der nächsten Runde die Hälfte der max. KP auffüllt."
+  "WISH": "Ein Wunsch, der in der nächsten Runde die Hälfte der max. KP auffüllt.",
+  "FOLLOWME": "Zieht die Aufmerksamkeit auf sich, sodass alle Gegner nur den Anwender angreifen.",
+  "HELPINGHAND": "Der Anwender hilft einem Partner und verstärkt dessen Attacke.",
+  "RAGEPOWDER": "Verstreut reizenden Staub, der Aufmerksamkeit und Angriffe der Gegner auf sich zieht.",
+  "WIDEGUARD": "Schützt das Team vor Attacken mit mehreren Zielen. Kann bei wiederholtem Einsatz fehlschlagen.",
+  "AFTERYOU": "Das Ziel handelt direkt nach dem Anwender, egal wie schnell es ist.",
+  "ALLYSWITCH": "Der Anwender tauscht mit seinem Partner den Platz. Kann bei wiederholtem Einsatz fehlschlagen.",
+  "COACHING": "Gibt dem Partner Anweisungen und erhöht dessen Angriff und Verteidigung.",
+  "CRAFTYSHIELD": "Schützt das Team in dieser Runde vor Status-Attacken, aber nicht vor Schaden.",
+  "DECORATE": "Schmückt das Ziel und erhöht dessen Angriff und Spezial-Angriff stark.",
+  "DRAGONCHEER": "Ein Ruf, der die Volltrefferquote des Partners erhöht, bei Drachen noch stärker.",
+  "FIREPLEDGE": "Feuersäulen. Mit Pflanzsäulen des Partners entsteht ein Feuermeer und die Stärke steigt.",
+  "GEARUP": "Erhöht Angriff und Spezial-Angriff von Mitstreitern mit Plus oder Minus.",
+  "GRASSPLEDGE": "Blättersäulen. Mit Wassersäulen des Partners entsteht ein Sumpf und die Stärke steigt.",
+  "INSTRUCT": "Das Ziel wiederholt sofort die Attacke, die es zuletzt eingesetzt hat.",
+  "MAGNETICFLUX": "Erhöht Verteidigung und Spezial-Verteidigung von Mitstreitern mit Plus oder Minus.",
+  "MATBLOCK": "Eine Matte schützt das Team vor Schadensattacken. Wirkt nur in der ersten Runde.",
+  "QUASH": "Das Ziel handelt in dieser Runde als Letztes.",
+  "WATERPLEDGE": "Wassersäulen. Mit Feuersäulen des Partners entsteht ein Regenbogen und die Stärke steigt."
  }
 }

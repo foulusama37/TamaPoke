@@ -166,6 +166,11 @@
 #define WILD_CHANCE_PCT 30   // con la que empieza el sorteo
 #define WILD_CHANCE_STEP 12  // cuanto sube por minuto de espera
 #define WILD_CHANCE_MAX 85   // techo: que siga habiendo algo de sorpresa
+// LEVA 92: de cada 100 avisos, quantos sao DUAS pessoas (trainerDuo); e de cada
+// 100 buscas no matinho que PODEM ser dupla (ver Pet::hunt), quantas o sao.
+// O Anil usa 30% na sua erva de dupla, mas la ela e so um tipo de terreno.
+#define DUPLA_TREINADOR_PCT 10
+#define DUPLA_MATO_PCT 10
 #define WILD_TTL_MIN 8       // lo que espera el bicho antes de irse
 // RECOGIDA: 1 entre tantos por minuto DESPIERTO. Con 240 sale algo
 // cada cuatro horas de vigilia; en una vida de tres dias son un
@@ -591,6 +596,12 @@ public:
   // -1 = es un salvaje de la hierba; 0..TRAINER_COUNT-1 = te reta ese
   // entrenador. Cambia el aviso, el nivel, el premio y que no se captura.
   int8_t wildTrainer = -1;
+  // LEVA 92, a DUPLA: o segundo do encontro (0 = e um encontro normal). Com
+  // wildTrainer >= 0 sao os dois bichos da frente de uma classe de duas
+  // pessoas (trainerDuo).
+  int16_t wildDex2 = 0;
+  uint16_t wildLevel2 = 0;
+  bool wildShiny2 = false;
   uint8_t wildTtl = 0;       // minutos que aguanta el aviso (0 = no hay nadie)
   uint8_t wildGap = 0;       // minutos hasta que pueda salir el siguiente
   uint8_t wildWait = 0;      // minutos sorteando sin suerte: sube la probabilidad
@@ -749,6 +760,7 @@ public:
   uint8_t mainSlot = 0;
 
   uint8_t teamCount() const;
+  uint8_t teamDePe() const;      // quantos podem lutar agora (a dupla pede dois)
   uint8_t bankCount() const;
   void storeActive();                  // vuelca el Pet a su hueco del equipo
   StoredMon fotoTitular() const;       // o mesmo registro, sem tocar em nada
@@ -852,6 +864,9 @@ public:
   // entera y no cobra aqui). 0xFF = el principal, que es quien pelea
   // mientras no se releve a nadie.
   void teamShareExp(uint32_t total, uint8_t peleo = 0xFF);
+  // O mesmo com VARIOS em pista (a dupla): `pelearam` e a mascara dos huecos
+  // que ja levaram a parte inteira.
+  void teamShareExpMask(uint32_t total, uint8_t pelearam);
   static uint16_t levelOf(const StoredMon &m);
 
   void rollAbility();                // sortea la del individuo (al eclosionar)
@@ -1111,6 +1126,7 @@ public:
   }
   void wildClear() {
     wildDex = 0; wildTtl = 0; wildShiny = false; wildTrainer = -1;
+    wildDex2 = 0; wildLevel2 = 0; wildShiny2 = false;
     wildGap = WILD_GAP_MIN;
     wildWait = 0;
   }

@@ -566,6 +566,15 @@ uint8_t Pet::teamCount() const {
   return n;
 }
 
+uint8_t Pet::teamDePe() const {
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++) {
+    if (i == mainSlot) { if (!isEgg() && canBattle()) n++; }
+    else if (team[i].used() && team[i].hpLeft > 0) n++;
+  }
+  return n;
+}
+
 uint8_t Pet::bankCount() const {
   uint8_t n = 0;
   for (uint8_t i = 0; i < BANK_SLOTS; i++) if (bank[i].used()) n++;
@@ -1340,16 +1349,20 @@ void Pet::teamShareExp(uint32_t total, uint8_t peleo) {
   // parte entera y por tanto no cobra aqui. Por omision es el
   // principal, que es quien pelea mientras no se releve a nadie.
   if (peleo >= TEAM_SLOTS) peleo = mainSlot;
+  teamShareExpMask(total, (uint8_t)(1u << peleo));
+}
+
+void Pet::teamShareExpMask(uint32_t total, uint8_t pelearam) {
   uint32_t parte = total / 4;
   if (!parte) parte = 1;
   uint32_t tope = expForLevel(LEVEL_CAP);
   for (uint8_t i = 0; i < TEAM_SLOTS; i++) {
-    if (i == peleo || !team[i].used()) continue;
+    if ((pelearam & (1u << i)) || !team[i].used()) continue;
     team[i].exp = (team[i].exp > tope - parte) ? tope : team[i].exp + parte;
   }
   // Y si el que peleo era un suplente, el PRINCIPAL tambien cobra su
   // parte: su experiencia vive en el Pet, no en team[mainSlot].
-  if (peleo != mainSlot && !isEgg()) gainExp(parte);
+  if (!(pelearam & (1u << mainSlot)) && !isEgg()) gainExp(parte);
 }
 
 // -------------------------------------------------------------------- EVs
@@ -1403,6 +1416,22 @@ bool Pet::hunt(uint8_t hour, uint32_t now) {
   wildLevel = wildLevelFor(d);
   wildShiny = (random(WILD_SHINY_ODDS) == 0);
   wildTrainer = -1;
+  wildDex2 = 0;
+  // DOIS no matinho (leva 92). So se captura o ultimo que ficar de pe (a
+  // bola nao mira com dois, como no Anil), entao no maximo UM e novo: com
+  // dois novos perdia-se um a forca. E nunca com um lendario ou o que se
+  // esta cacando: um Terremoto do parceiro levava-o. Um shiny SIM pode vir
+  // (o dono, 2026-12-15), e cada um dos dois tira a sua sorte.
+  wildShiny2 = false;
+  if (d != cacaDex && DEX_TBL[d].rarity != R_LEGENDARIO &&
+      teamDePe() >= 2 && random(100) < DUPLA_MATO_PCT) {
+    int16_t d2 = pickWildSpecies(hour, true);   // true = sem lendario
+    if (d2 > 0 && d2 != cacaDex && (isRegistered(d) || isRegistered(d2))) {
+      wildDex2 = d2;
+      wildLevel2 = wildLevelFor(d2);
+      wildShiny2 = (random(WILD_SHINY_ODDS) == 0);
+    }
+  }
   wildTtl = WILD_TTL_MIN;
   wildWait = 0;
   huntUntil = now + HUNT_COOLDOWN_MS;
@@ -1568,7 +1597,10 @@ void Pet::rollWild(uint8_t hour) {
   // Leva 82: primeiro QUEM e, depois o bicho dos tipos dele. Se a regiao
   // nao tem nenhum desses tipos ali, sai um qualquer e o battleStart o
   // troca por um do tipo certo (gymTrainerSpecies vive no battle_ui).
-  const uint8_t tr = (uint8_t)random(TRAINER_COUNT);
+  // Leva 92: de vez em quando, uma das classes de DUAS pessoas, que
+  // desafiam em dupla. Com menos de dois de pe nao ha dupla: nao saem.
+  const bool duo = teamDePe() >= 2 && random(100) < DUPLA_TREINADOR_PCT;
+  const uint8_t tr = trainerSorteia(duo, (uint32_t)random(TRAINER_COUNT * 64L));
   int16_t d = pickTrainerSpecies(tr, hour);
   if (d <= 0) d = pickWildSpecies(hour, true);
   // El contador se borra cuando SALE uno de verdad, no al ganar el
@@ -1589,6 +1621,13 @@ void Pet::rollWild(uint8_t hour) {
   // salen varios seguidos y tu vas gastando PS y PP por el camino.
   wildTrainer = (int8_t)tr;
   wildShiny = false;     // el bicho de un entrenador es suyo, no un hallazgo
+  wildDex2 = 0;
+  if (duo) {
+    int16_t d2 = pickTrainerSpecies(tr, hour);
+    if (d2 <= 0) d2 = pickWildSpecies(hour, true);
+    wildDex2 = d2 > 0 ? d2 : d;
+    wildLevel2 = wildLevelFor(wildDex2);
+  }
   wildTtl = WILD_TTL_MIN;
 }
 

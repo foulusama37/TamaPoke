@@ -70,9 +70,15 @@ def main():
     # el orden alfabetico, y una MT nueva en medio renumeraba todas las de
     # detras: la partida guardada pasaba a tener otras, y la unica defensa
     # era tirarlas todas (ver Pet::load). Lo nuevo va AL FINAL.
-    fijas = [l.strip() for l in io.open(os.path.join(os.path.dirname(
+    # "#@piso": o que esta antes e o piso do save (TM_COUNT_FIJO); o que
+    # esta depois entrou mais tarde e tambem nao muda de numero.
+    lin = [l.strip() for l in io.open(os.path.join(os.path.dirname(
         os.path.abspath(__file__)), "orden_mts.txt"), encoding="utf-8")
-        if l.strip() and not l.startswith("#")]
+        if l.strip()]
+    fijas = [l for l in lin if not l.startswith("#")]
+    piso = len(fijas)
+    if "#@piso" in lin:
+        piso = sum(1 for l in lin[:lin.index("#@piso")] if not l.startswith("#"))
     perdidas = [k for k in fijas if k not in idx]
     if perdidas:
         raise SystemExit("orden_mts.txt nombra MT cuyo golpe ya no esta en "
@@ -104,7 +110,7 @@ def main():
         f"#define TM_BYTES {bytesPorEspecie}",
         "// Las primeras TM_COUNT_FIJO tienen el numero congelado: una partida",
         "// guardada con entre TM_COUNT_FIJO y TM_COUNT MT se lee tal cual.",
-        f"#define TM_COUNT_FIJO {len(fijas)}",
+        f"#define TM_COUNT_FIJO {piso}",
         "",
         "// Con cuantos golpes tenia la tabla cuando se hizo esto. TM_MOVE",
         "// guarda INDICES, asi que si moves.h crece y esto no se rehace,",

@@ -361,7 +361,9 @@ extern SdTira fitasSd;       // /por/fitas.bin, grupo 0, indice = conquista
 //
 // Duas assinaturas: a entrada diz o SEU indice, e a firma do cabecalho tem
 // de ser a da tabela do firmware (trainerFirma) —— um cartao de outra
-// versao, com uma classe inserida no meio, desenharia a vizinha. Sem
+// versao, com uma classe inserida no meio, desenharia a vizinha. Aceita-se
+// tambem a firma do COMECO da tabela (leva 92): um cartao com menos classes
+// serve para as que tem. Sem
 // cartao ou com firma errada, get() da nullptr e quem pinta usa a reserva.
 struct SdTreinador {
   int16_t idx = -1;        // carregado; -1 = nenhum

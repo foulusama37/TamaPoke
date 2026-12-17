@@ -730,6 +730,24 @@
   "PERISHSONG": "Se un Pokémon sente questo canto e non viene sostituito entro 3 turni, va KO.",
   "SUBSTITUTE": "Usa parte dei propri PS per creare un sostituto che fa da esca.",
   "TRICKROOM": "Crea uno spazio strano dove per 5 turni i Pokémon lenti si muovono per primi.",
-  "WISH": "Esprime un desiderio che ripristina metà dei PS massimi al turno successivo."
+  "WISH": "Esprime un desiderio che ripristina metà dei PS massimi al turno successivo.",
+  "FOLLOWME": "Attira l'attenzione: tutti gli avversari mirano solo a chi la usa.",
+  "HELPINGHAND": "Chi la usa aiuta un alleato aumentando la potenza del suo attacco.",
+  "RAGEPOWDER": "Sparge una polvere irritante che attira l'attenzione e gli attacchi degli avversari.",
+  "WIDEGUARD": "Protegge la squadra dalle mosse che colpiscono più bersagli. Può fallire se usata più volte di fila.",
+  "AFTERYOU": "Il bersaglio agisce subito dopo chi la usa, qualunque sia la sua velocità.",
+  "ALLYSWITCH": "Chi la usa scambia il posto con l'alleato. Può fallire se usata di seguito.",
+  "COACHING": "Dà istruzioni all'alleato e ne aumenta l'Attacco e la Difesa.",
+  "CRAFTYSHIELD": "In questo turno protegge la squadra dalle mosse di stato, ma non dai danni.",
+  "DECORATE": "Decora il bersaglio e ne aumenta di molto l'Attacco e l'Attacco Speciale.",
+  "DRAGONCHEER": "Un grido che aumenta i brutti colpi dell'alleato, ancora di più se è di tipo Drago.",
+  "FIREPLEDGE": "Colonne di fuoco. Con Erbapatto dell'alleato crea un mare di fuoco ed è più potente.",
+  "GEARUP": "Aumenta l'Attacco e l'Attacco Speciale degli alleati con Più o Meno.",
+  "GRASSPLEDGE": "Colonne di foglie. Con Acquapatto dell'alleato crea una palude ed è più potente.",
+  "INSTRUCT": "Il bersaglio ripete subito l'ultima mossa che ha usato.",
+  "MAGNETICFLUX": "Aumenta la Difesa e la Difesa Speciale degli alleati con Più o Meno.",
+  "MATBLOCK": "Alza un tatami che protegge la squadra dai danni. Solo nel primo turno in campo.",
+  "QUASH": "In questo turno il bersaglio agisce per ultimo.",
+  "WATERPLEDGE": "Colonne d'acqua. Con Fiammapatto dell'alleato crea un arcobaleno ed è più potente."
  }
 }

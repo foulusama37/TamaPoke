@@ -14,6 +14,7 @@
 //    hace en vez de algo que se mira.
 
 #include "battle_ui.h"
+#include "dupla_ui.h"
 
 // lista de la bolsa en combate: mismas filas que la ficha
 #define BBAG_ROWS 4
@@ -48,6 +49,10 @@
 // forma de bajar, quien llevara media docena de pociones no llegaba nunca
 // a sus bolas.
 static uint8_t btBagQtd(uint8_t id) {
+  if (bt.dupla) {               // o que o outro ja pediu nao se oferece duas vezes
+    const uint8_t r = dpReservado(id);
+    return pet.bag[id] > r ? (uint8_t)(pet.bag[id] - r) : 0;
+  }
   return bt.pvp ? pvpBolsa[id] : pet.bag[id];   // entre placas: a copia
 }
 
@@ -444,6 +449,9 @@ void btMegaFx(uint32_t now) {
   const bool mio = (bt.megaSide == btAbajo());
   const int cx = mio ? 145 : BT_FOE_CX;
   const int cy = (mio ? BT_GROUND_MINE - 70 : BT_GROUND_FOE - 50);
+  btMegaAneis(u, cx, cy);
+}
+void btMegaAneis(float u, int cx, int cy) {
   for (int k = 0; k < 3; k++) {
     float p = u * 2.2f - (float)k * 0.45f;
     if (p <= 0.0f || p >= 1.0f) continue;
@@ -604,7 +612,17 @@ void btRenderBag() {
     setCur(72 + (316 - textW(et, 2)) / 2, BTAB_Y + 7);
     printT(et);
   }
-  for (uint8_t t = 0; t < 2 && !bt.pvp; t++) {
+  if (bt.dupla && !dpDuasAbas()) {
+    // Na dupla (leva 92), de treinador ou ja com uma escolha feita: so a cura.
+    char et[32];
+    snprintf(et, sizeof(et), "%s %u", T(S_CURA), (unsigned)btBagCountPocket(BP_BATTLE));
+    gfx->fillRoundRect(72, BTAB_Y, 316, BTAB_H, 8, UI_INK);
+    gfx->setTextColor(UI_WHITE);
+    setSize(2);
+    setCur(72 + (316 - textW(et, 2)) / 2, BTAB_Y + 7);
+    printT(et);
+  }
+  for (uint8_t t = 0; t < 2 && !bt.pvp && (!bt.dupla || dpDuasAbas()); t++) {
     int tx = 72 + t * 162;
     bool act = (bt.bagPocket == t);
     gfx->fillRoundRect(tx, BTAB_Y, 154, BTAB_H, 8, act ? UI_INK : UI_TRACK);
@@ -799,6 +817,7 @@ static void btBallMissed() {
   sfxPlay(SFX_DENY);
   bt.phase = BP_MSG;
   bt.until = millis() + 900;
+  if (bt.dupla) return;        // leva 92: a ronda da dupla e do duplaTick
   // Igual que "It broke free!": el turno lo gasto el jugador.
   bt.acting = BT_PLAYER;
   bt.secondPending = true;
@@ -858,6 +877,7 @@ static void btResolveCatch() {
     // bolas seria gratis y la escasez dejaria de importar.
     bt.phase = BP_MSG;
     bt.until = millis() + 900;
+    if (bt.dupla) return;      // leva 92: a ronda da dupla e do duplaTick
     // `acting` TIENE que quedar en BT_PLAYER: quien reparte el golpe
     // pendiente es `btLaunch(bt.acting ^ 1, ...)`, y sin tocarlo se queda
     // con el del turno anterior. Si el ultimo en moverse habia sido el
@@ -900,7 +920,14 @@ float btSuckProgress(uint32_t now) {
 // aqui y no suelta en la llamada porque el centrado de abajo la necesita.
 #define CAPT_BALL_ESCALA 1
 
+static void btDrawBallEm(uint32_t now, int xAlvo, int chaoAlvo, int alto);
 void btDrawBall(uint32_t now) {
+  btDrawBallEm(now, CAPT_BALL_X, BT_GROUND_FOE, btAltoDibujado[BT_FOE]);
+}
+
+// A mesma bola contra um alvo em qualquer sitio (na dupla os rivais pisam
+// noutro lado): centro, chao e altura pintada dele.
+static void btDrawBallEm(uint32_t now, int xAlvo, int chaoAlvo, int altoAlvo) {
   uint8_t tier = ballArte(bt.ballId);
 
   // La bola apunta al CUERPO del bicho, no a una altura fija. CAPT_BALL_Y
@@ -912,16 +939,15 @@ void btDrawBall(uint32_t now) {
   // (el mismo numero que usa la chapa de PS para no taparlo), asi que la
   // mitad por encima del suelo es su medio. Si todavia no hay medida, se
   // usa la constante de siempre.
-  int alto = btAltoDibujado[BT_FOE];
-  int y = alto > 0 ? (BT_GROUND_FOE - alto / 2) : CAPT_BALL_Y;
-  int x = CAPT_BALL_X;
+  int y = altoAlvo > 0 ? (chaoAlvo - altoAlvo / 2) : CAPT_BALL_Y;
+  int x = xAlvo;
   const Art *bola = ART_BALL[tier][0];
 
   if (bt.phase == BP_THROW) {
     float u = 1.0f - (float)((int32_t)bt.until - (int32_t)now) / 700.0f;
     if (u < 0) u = 0;
     if (u > 1) u = 1;
-    x = (int)(150 + u * (CAPT_BALL_X - 150));
+    x = (int)(150 + u * (xAlvo - 150));
     y = (int)(300 - u * (300 - y) - sinf(u * (float)PI) * 70.0f);
     // GIRANDO: las ocho celdas de la hoja son la misma bola rotada. Antes se
     // usaba solo la primera y la bola llegaba volando tiesa.
@@ -961,12 +987,12 @@ void btDrawBall(uint32_t now) {
   // ao do rival (178), e quanto mais alto a bola, menor a sombra: e o que
   // faz a bola parecer estar NO AR e nao pintada por cima do cenario.
   {
-    int chao = BT_GROUND_FOE;
+    int chao = chaoAlvo;
     if (bt.phase == BP_THROW) {
       float u = 1.0f - (float)((int32_t)bt.until - (int32_t)now) / 700.0f;
       if (u < 0) u = 0;
       if (u > 1) u = 1;
-      chao = (int)(BT_GROUND_MINE + u * (BT_GROUND_FOE - BT_GROUND_MINE));
+      chao = (int)(BT_GROUND_MINE + u * (chaoAlvo - BT_GROUND_MINE));
     }
     int alto = chao - y;
     if (alto < 0) alto = 0;
@@ -1046,7 +1072,7 @@ bool btCaptureTap(int16_t x, int16_t y) {
     // Las PESTANAS: toda la cabecera del panel, mitad y mitad. Dibujadas
     // miden 28 px de alto (2,7 mm); tocarlas es de aqui a la primera fila.
     if (y >= BPAN_Y0 && y < BBAG_Y - 4 && x >= BPAN_X0 && x <= BPAN_X1) {
-      if (bt.pvp) return true;      // entre placas ha uma pestana so
+      if (bt.pvp || (bt.dupla && !dpDuasAbas())) return true;   // ai ha uma pestana so
       bt.bagPocket = (uint8_t)(x < 233 ? 0 : 1);
       bt.bagScroll = 0;
       sfxPlay(SFX_TAP);
@@ -1072,8 +1098,10 @@ bool btCaptureTap(int16_t x, int16_t y) {
         // El bicho de un lider o de un entrenador es SUYO: no se le tira
         // una bola encima, igual que en los juegos.
         if (bt.gym >= 0 || bt.trainer >= 0) { sfxPlay(SFX_DENY); return true; }
+        if (bt.dupla && !dpPodeMirar()) return true;
         btThrowBall(id);
-      } else if (ITEM_TBL[id].use == IU_POKEMON) {
+      } else if (ITEM_TBL[id].use == IU_POKEMON || bt.dupla) {
+        // (na dupla, tambem as X: ha dois em pista)
         // HAY QUE ELEGIR A CUAL. Lo dice el PBS del Anil en `BattleUse`
         // (OnPokemon), y es lo que faltaba para que un Revivir sirviera
         // de algo: antes la bolsa lo aplicaba todo al de pista, que por

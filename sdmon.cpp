@@ -1,4 +1,5 @@
 #include <math.h>
+#include "trainers.h"
 #include "sdmon.h"
 #include "female.h"   // hasFemale()
 #include "pin_config.h"
@@ -361,7 +362,10 @@ bool SdTreinador::load(uint8_t i, uint32_t firma) {
   bool ok = f && f.read(cab, 12) == 12 && memcmp(cab, "TPTR", 4) == 0 && cab[4] == 1 &&
             i < cab[5];
   if (ok) memcpy(&fi, cab + 8, 4);
-  ok = ok && fi == firma && f.seek(12 + 4UL * i) && f.read((uint8_t *)&off, 4) == 4 && off &&
+  // Um cartao de ANTES, com menos classes, vale para as que tem: as novas
+  // entram sempre no fim, e a firma dele e a das cab[5] primeiras.
+  ok = ok && (fi == firma || (cab[5] < TRAINER_COUNT && fi == trainerFirma(cab[5]))) &&
+       f.seek(12 + 4UL * i) && f.read((uint8_t *)&off, 4) == 4 && off &&
        f.seek(off) && f.read(e, 8) == 8;
   if (ok) { memcpy(&np, e + 4, 2); memcpy(&nr, e + 6, 2); }
   // A assinatura da entrada: o SEU indice.

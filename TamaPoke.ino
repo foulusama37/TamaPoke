@@ -22,6 +22,7 @@
 #include "quiz.h"      // el cuestionario del Profesor
 #include "battle.h"
 #include "battle_ui.h"
+#include "dupla_ui.h"
 #include "pet.h"
 #include "troca.h"
 #include "troca_radio.h"
@@ -526,6 +527,9 @@ int16_t determDex = 0;
 uint16_t determLv = 0;
 bool determShiny = false;
 int8_t determTrainer = -1;
+int16_t determDex2 = 0;       // leva 92: o segundo, se saiu uma dupla
+uint16_t determLv2 = 0;
+bool determShiny2 = false;
 // Escolha do inicial. NAO e mais so a primeira partida: chegar numa
 // regiao nova abre a mesma tela, e os tres tem que ser os DELA ——
 // era uma tabela fixa com os de Kanto, entao Johto ofereceria
@@ -613,6 +617,7 @@ static inline int16_t starterDex(uint8_t i) {
 // 30 y no 27: dentro va la hierba del Anil, que a su tamano mide 47
 // de ancho y pedia un pelin mas de bola.
 #define WILD_MARK_R 30
+#define WILD_DUO_DX 27        // quanto mais largo e o alvo de duas pessoas (leva 92)
 // boton-CTA de despedida (mas ancho: lleva el nombre + frase)
 #define FAR_BTN_W 408
 #define FAR_BTN_H 58
@@ -853,7 +858,8 @@ void loop() {
     if (determDex > 0) {
       int16_t d = determDex;
       determDex = 0;
-      battleStart(d, determLv, -1, determShiny, determTrainer);
+      encontroAbre(d, determLv, determShiny, determTrainer,
+                   determDex2, determLv2, determShiny2);
     }
   }
 
@@ -1219,6 +1225,17 @@ void handleSerial() {
       Serial.printf("especie #%d %s\n", n, DEX_TBL[n].name);
     }
     Serial.println("DONE");
+  } else if (line.startsWith("DUPLA ")) {
+    // DUPLA <dexA> <nvA> <dexB> <nvB>  - dois selvagens contra os dois
+    // primeiros do time (leva 92).
+    int v[4] = { 0, 0, 0, 0 };
+    sscanf(line.c_str() + 6, "%d %d %d %d", &v[0], &v[1], &v[2], &v[3]);
+    if (v[1] <= 0) v[1] = (int)pet.level();
+    if (v[3] <= 0) v[3] = v[1];
+    bool ok = duplaStart((int16_t)v[0], (uint16_t)v[1], (int16_t)v[2], (uint16_t)v[3]);
+    Serial.printf("dupla contra #%d nv%d e #%d nv%d: %s\n", v[0], v[1], v[2], v[3],
+                  ok ? "aberta" : "NAO abriu");
+    if (!ok) Serial.printf("  ovo=%d podeLutar=%d dePe=%u aberto=%d\n", (int)pet.isEgg(), (int)pet.canBattle(), (unsigned)duplaMeusDePe(), (int)bt.open);
   } else if (line.startsWith("FIGHT ")) {
     // FIGHT <dex> [nivel]  - lanza un combate contra ese salvaje. Mientras no
     // haya encuentros de verdad, esta es la unica puerta de entrada, y sirve
@@ -1708,10 +1725,19 @@ void handleSerial() {
     pet.wildShiny = (resto.indexOf('S') >= 0) || (random(WILD_SHINY_ODDS) == 0);
     // una "T" al final fuerza que sea un entrenador
     if (resto.indexOf('T') >= 0) {
-      pet.wildTrainer = (int8_t)random(TRAINER_COUNT);
+      pet.wildTrainer = (int8_t)trainerSorteia(false, (uint32_t)random(1000));
       pet.wildShiny = false;
     } else {
       pet.wildTrainer = -1;
+    }
+    // um "D" (leva 92): em dupla. Com T, uma classe de duas pessoas.
+    pet.wildDex2 = 0;
+    pet.wildShiny2 = false;
+    if (resto.indexOf('D') >= 0) {
+      pet.wildDex2 = pet.pickWildSpecies(hora, true);
+      pet.wildLevel2 = pet.wildLevelFor(pet.wildDex2);
+      if (pet.wildTrainer >= 0)
+        pet.wildTrainer = (int8_t)trainerSorteia(true, (uint32_t)random(1000));
     }
     pet.wildTtl = WILD_TTL_MIN;
     Serial.printf("salvaje: %s%s Nv.%u (techo BST %u, %u insignias)\n",
@@ -2588,13 +2614,19 @@ void onTap(int16_t x, int16_t y) {
   // mirando en ese momento.
   if (pet.wildWaiting()) {
     int dx = x - WILD_MARK_X, dy = y - WILD_MARK_Y;
+    // duas pessoas ocupam o dobro da largura: vale a mais perto das duas
+    if (pet.wildTrainer >= 0 && trainerDuo((uint8_t)pet.wildTrainer))
+      dx = abs(dx) > WILD_DUO_DX ? abs(dx) - WILD_DUO_DX : 0;
     if (dx * dx + dy * dy <= (WILD_MARK_R + 10) * (WILD_MARK_R + 10)) {
       int16_t d = pet.wildDex;
       uint16_t nv = pet.wildLevel;
       bool sh = pet.wildShiny;   // hay que cogerlo ANTES de limpiar el aviso
       int8_t tr = pet.wildTrainer;
+      int16_t d2 = pet.wildDex2;
+      uint16_t nv2 = pet.wildLevel2;
+      bool sh2 = pet.wildShiny2;
       pet.wildClear();
-      battleStart(d, nv, -1, sh, tr);
+      encontroAbre(d, nv, sh, tr, d2, nv2, sh2);
       return;
     }
   }
@@ -2650,6 +2682,9 @@ void onTap(int16_t x, int16_t y) {
           determLv = pet.wildLevel;
           determShiny = pet.wildShiny;
           determTrainer = pet.wildTrainer;
+          determDex2 = pet.wildDex2;
+          determLv2 = pet.wildLevel2;
+          determShiny2 = pet.wildShiny2;
           pet.wildClear();
           determUntil = ahora + DETERM_MS;
         } else {

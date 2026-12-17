@@ -4133,6 +4133,8 @@ TEST(gimnasio, cada_casa_tiene_sus_tres_caras_y_no_se_salen_de_la_tabla) {
                   " nao usa o tipo do ginasio");
       }
       // Y los tres de una misma casa son TRES caras distintas.
+      for (uint8_t i = 0; i < GYM_TRAINERS; i++)
+        CHECK_MSG(!trainerDuo(t[i]), std::string(trainerAt(t[i]).name) + " sao dois: nao cabem na casa");
       CHECK_MSG(t[0] != t[1] && t[1] != t[2] && t[0] != t[2],
                 std::string("a casa de ") + g.leader + " repite cara");
     }
@@ -7375,6 +7377,10 @@ TEST(treinadores82, a_tabela_e_assinada_e_os_oito_de_antes_seguem_no_lugar) {
                            "SCIENTIST", "HIKER", "FISHERMAN", "ROCKET" };
   for (uint8_t i = 0; i < 8; i++) CHECK_EQ(std::string(trainerAt(i).name), std::string(antes[i]));
   CHECK_MSG(TRAINER_COUNT >= 100, "eram para ser ~106 classes");
+  // A firma publicada na leva 82 (cartoes ate a v1.58): as 106 de entao tem
+  // de continuar as mesmas e no mesmo lugar, ou o cartao de quem atualiza so
+  // o firmware deixa de servir para todas. Classe nova: SO no fim.
+  CHECK_EQ(trainerFirma(106), 0x437B5E5Cu);
   CHECK_MSG(TRAINER_COUNT <= 127, "Pet::wildTrainer e int8_t");
   for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
     CHECK_MSG(trainerAt(i).tipos != 0, std::string(trainerAt(i).name) + " sem tipo");
@@ -7383,7 +7389,7 @@ TEST(treinadores82, a_tabela_e_assinada_e_os_oito_de_antes_seguem_no_lugar) {
   // Cada tipo tem classes que cheguem para uma casa de ginasio (3 caras).
   for (uint8_t t = 1; t < T_COUNT; t++) {
     int n = 0;
-    for (uint8_t i = 0; i < TRAINER_COUNT; i++) if (trainerAt(i).tipos & TB(t)) n++;
+    for (uint8_t i = 0; i < TRAINER_COUNT; i++) if (!trainerDuo(i) && (trainerAt(i).tipos & TB(t))) n++;
     CHECK_MSG(n >= 4, "tipo " + std::to_string(t) + " so tem " + std::to_string(n) + " classes");
   }
 }
@@ -7429,5 +7435,114 @@ TEST(treinadores82, as_classes_variam) {
     p.rollWild(12);
     if (p.wildTrainer >= 0 && !visto[p.wildTrainer]) { visto[p.wildTrainer] = true; n++; }
   }
-  CHECK_MSG(n >= TRAINER_COUNT * 9 / 10, "so apareceram " + std::to_string(n) + " classes");
+  int sozinhas = 0;      // com um so de pe, as de duas pessoas nao saem
+  for (uint8_t i = 0; i < TRAINER_COUNT; i++) {
+    if (!trainerDuo(i)) sozinhas++;
+    else CHECK_MSG(!visto[i], std::string(trainerAt(i).name) + " com um so de pe");
+  }
+  CHECK_MSG(n >= sozinhas * 9 / 10, "so apareceram " + std::to_string(n) + " classes");
+}
+
+// ---------------------------------------------------------- leva 92: a dupla
+// Os testes do sorteio: quando o encontro PODE vir em dupla.
+static void duplaPetT(Pet &p, bool comParceiro) {
+  makePet(p, 4);
+  setStats(p, 90, 90, 90, 90);
+  setLevel(p, 30);
+  p.badges = 4;
+  if (comParceiro) ponSuplente(p, 7, 20);
+  p.hpSync();
+}
+
+// Quem ve duas pessoas sabe que e dupla, e quem ve uma sabe que nao e.
+TEST(dupla_sorteio, duas_pessoas_no_aviso_e_sempre_dupla_e_uma_nunca) {
+  randomSeed(9290);
+  for (int com = 0; com < 2; com++) {
+    Pet p;
+    duplaPetT(p, com == 1);
+    CHECK_EQ((int)p.teamDePe(), com + 1);
+    int avisos = 0, duplas = 0, classes = 0, vistas = 0, doTipo = 0;
+    bool visto[TRAINER_COUNT] = { false };
+    for (int i = 0; i < 12000; i++) {
+      p.wildClear();
+      p.wildGap = 0;
+      p.rollWild(12);
+      if (p.wildDex <= 0) continue;
+      avisos++;
+      const uint8_t tr = (uint8_t)p.wildTrainer;
+      CHECK_MSG(trainerDuo(tr) == (p.wildDex2 > 0),
+                std::string(trainerAt(tr).name) + (p.wildDex2 ? ": uma pessoa em dupla" : ": duas pessoas sem dupla"));
+      if (!p.wildDex2) continue;
+      duplas++;
+      CHECK(p.wildLevel2 >= 1);
+      if (trainerUsa(tr, p.wildDex2)) doTipo++;
+      if (!visto[tr]) { visto[tr] = true; vistas++; }
+    }
+    for (uint8_t i = 0; i < TRAINER_COUNT; i++) if (trainerDuo(i)) classes++;
+    printf("    dePe=%d: %d duplas em %d avisos, %d de %d classes%c", com + 1, duplas, avisos, vistas, classes, 10);
+    CHECK_MSG(avisos > 400, "premissa: sairam avisos");
+    CHECK_EQ(classes, 15);
+    if (!com) { CHECK_EQ(duplas, 0); continue; }
+    CHECK_EQ(vistas, classes);
+    CHECK_MSG(doTipo * 100 >= duplas * 70, "o segundo nao e dos tipos da classe");
+    CHECK_MSG(duplas * 100 >= avisos * 7 && duplas * 100 <= avisos * 13, "longe dos 10% pedidos");
+  }
+}
+
+TEST(dupla_sorteio, o_matinho_traz_no_maximo_um_bicho_novo) {
+  randomSeed(9291);
+  Pet p;
+  duplaPetT(p, true);
+  // com a Pokedex vazia: nunca dois
+  int vistos = 0, duplas = 0;
+  memset(p.dexReg, 0, sizeof(p.dexReg));
+  for (int i = 0; i < 1500; i++) {
+    p.wildClear();
+    if (!p.hunt(12, 1000)) continue;
+    vistos++;
+    if (p.wildDex2) duplas++;
+  }
+  CHECK_MSG(vistos > 1000, "premissa: a busca acha");
+  CHECK_EQ(duplas, 0);
+  // com METADE dela: um novo pode vir, ao lado de um conhecido (captura-se
+  // o ultimo que ficar de pe). Dois novos, nunca: perdia-se um a forca.
+  for (size_t i = 0; i < sizeof(p.dexReg); i++) p.dexReg[i] = 0x55;
+  int comNovo = 0, duplasMeio = 0;
+  for (int i = 0; i < 8000; i++) {
+    p.wildClear();
+    if (!p.hunt(12, 1000) || !p.wildDex2) continue;
+    duplasMeio++;
+    const bool a = p.isRegistered(p.wildDex), b = p.isRegistered(p.wildDex2);
+    CHECK_MSG(a || b, "dois novos na mesma dupla");
+    if (a != b) comNovo++;
+  }
+  printf("    meia Pokedex: %d duplas, %d com um novo%c", duplasMeio, comNovo, 10);
+  CHECK_MSG(comNovo > 50, "nunca veio um novo em dupla");
+  // com ela cheia: alguns, e nunca com um lendario ou o cacado
+  memset(p.dexReg, 0xFF, sizeof(p.dexReg));
+  vistos = duplas = 0;
+  for (int i = 0; i < 4000; i++) {
+    p.wildClear();
+    if (!p.hunt(12, 1000)) continue;
+    vistos++;
+    if (!p.wildDex2) continue;
+    duplas++;
+    CHECK(p.wildTrainer < 0);
+    CHECK(DEX_TBL[p.wildDex].rarity != R_LEGENDARIO && DEX_TBL[p.wildDex2].rarity != R_LEGENDARIO);
+  }
+  printf("    matinho: %d duplas em %d%c", duplas, vistos, 10);
+  CHECK_MSG(duplas * 100 >= vistos * 7 && duplas * 100 <= vistos * 13, "longe dos 10% pedidos");
+  // o que se esta cacando vem sempre sozinho
+  p.wildClear();
+  CHECK(p.hunt(12, 1000));
+  p.cacaDex = p.wildDex;
+  int caca = 0;
+  for (int i = 0; i < 4000; i++) {
+    p.wildClear();
+    if (!p.hunt(12, 1000)) continue;
+    if (p.wildDex != p.cacaDex && p.wildDex2 != p.cacaDex) continue;
+    caca++;
+    CHECK_MSG(p.wildDex2 == 0, "o cacado saiu numa dupla: nao se podia capturar");
+  }
+  CHECK_MSG(caca > 50, "premissa: o cacado apareceu");
 }

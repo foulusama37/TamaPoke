@@ -34,16 +34,16 @@ TEST = os.path.join(RAIZ, "test")
 COV = os.path.join(TEST, "build", "cov")
 
 # Los ficheros con logica de efectos y de donde sale cada familia.
-FUENTES = ["battle.cpp", "pet.cpp"]
+FUENTES = ["battle.cpp", "pet.cpp", "dupla.cpp"]   # leva 92: a dupla decide a Compiescolta
 
 # Todo lo que se escribio a mano, para poder decir CUANTO esta bajo
 # prueba y cuanto no. La pregunta "¿lo probaste todo?" merece un numero,
 # no una impresion.
-TODO_EL_CODIGO = ["pet.cpp", "battle.cpp", "i18n.cpp", "sdmon.cpp",
+TODO_EL_CODIGO = ["pet.cpp", "battle.cpp", "dupla.cpp", "i18n.cpp", "sdmon.cpp",
                   "audio.cpp", "rtcbat.cpp", "TamaPoke.ino",
                   "battle_ui.ino", "capture.ino", "intro.ino"]
 # Los que entran en la bateria (ver test/Makefile).
-EN_LA_BATERIA = ["pet.cpp", "battle.cpp", "i18n.cpp", "sdmon.cpp",
+EN_LA_BATERIA = ["pet.cpp", "battle.cpp", "dupla.cpp", "i18n.cpp", "sdmon.cpp",
                  "TamaPoke.ino", "battle_ui.ino", "capture.ino",
                  "intro.ino"]
 # Los cuatro .ino se compilan PEGADOS en un solo fichero, como hace el

@@ -149,11 +149,13 @@ SABOTAJES = [
     # TODOS, y entonces no es un golpe que no hace nada: es un bicho que
     # no puede pelear. Quitando el efecto, el golpe vuelve a caerse.
     ("auditoria.py", "battle_ui.ino",
-     "            case FX_TRANSFORM:", "            case FX_TRANSFORM_NO:",
+     # leva 92: o switch saiu do battleTick para btSideFxMsg() (recuo 4);
+     # o "//" separa este case do de btFxEsDeEstado, que e igual
+     "    case FX_TRANSFORM:\n      //", "    case FX_TRANSFORM_NO:\n      //",
      "sin que la pantalla", "una transformacion que no se cuenta en pantalla"),
 
     ("auditoria.py", "battle_ui.ino",
-     "            case FX_SKETCH:", "            case FX_SKETCH_NO:",
+     "    case FX_SKETCH:", "    case FX_SKETCH_NO:",
      "sin que la pantalla", "un Esquema que no se cuenta en pantalla"),
 ]
 

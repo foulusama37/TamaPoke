@@ -734,4 +734,22 @@ MOVE_NAMES_RU = {
     'ZAPCANNON': 'ГРОХОТ ПУШЕК',  # GO
     'ZENHEADBUTT': 'УДАР ГОЛОВ. ДЗЕН',  # GO/curto
     'ZINGZAP': 'ДЗИНЬ-ГРОМ',  # PR
+    'FOLLOWME': 'ЗА МНОЙ',  # proprio (leva 92)
+    'HELPINGHAND': 'РУКА ПОМОЩИ',  # proprio (leva 92)
+    'RAGEPOWDER': 'ПЫЛЬЦА ЯРОСТИ',  # proprio (leva 92)
+    'WIDEGUARD': 'ШИРОКИЙ ЩИТ',  # proprio (leva 92), par do СКОРЫЙ ЩИТ
+    'AFTERYOU': 'ПОСЛЕ ВАС',  # proprio (leva 92)
+    'ALLYSWITCH': 'СМЕНА МЕСТ',  # proprio (leva 92)
+    'COACHING': 'НАСТАВЛЕНИЕ',  # proprio (leva 92)
+    'CRAFTYSHIELD': 'ХИТРЫЙ ЩИТ',  # proprio (leva 92)
+    'DECORATE': 'УКРАШЕНИЕ',  # proprio (leva 92)
+    'DRAGONCHEER': 'ДРАКОНИЙ КЛИЧ',  # proprio (leva 92)
+    'FIREPLEDGE': 'ОГНЕННЫЙ ОБЕТ',  # proprio (leva 92)
+    'GEARUP': 'НОВАЯ ПЕРЕДАЧА',  # proprio (leva 92)
+    'GRASSPLEDGE': 'ТРАВЯНОЙ ОБЕТ',  # proprio (leva 92)
+    'INSTRUCT': 'ПРИКАЗ',  # proprio (leva 92)
+    'MAGNETICFLUX': 'МАГНИТНЫЙ ПОТОК',  # proprio (leva 92)
+    'MATBLOCK': 'ЩИТ ТАТАМИ',  # proprio (leva 92)
+    'QUASH': 'В КОНЕЦ',  # proprio (leva 92)
+    'WATERPLEDGE': 'ВОДНЫЙ ОБЕТ',  # proprio (leva 92)
 }

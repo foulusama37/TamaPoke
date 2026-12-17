@@ -39801,14 +39801,14 @@ static const FxAnim FX_SUP[5] = {
 // acaba de lanzar. En flash queda solo quien TIENE uno.
 // Los de TIPO y los de apoyo si se quedan aqui: son 23 y
 // hacen que el combate nunca se quede sin efecto sin SD.
-#define FX_MOVE_COUNT 731
+#define FX_MOVE_COUNT 749
 static const uint8_t FX_HAS_OWN[] = {
   254, 251, 173, 237, 239, 254, 181, 251, 251, 191, 251, 167, 191, 212, 255, 255,
   247, 255, 223, 255, 255, 255, 231, 149, 255, 191, 255, 127, 222, 255, 127, 87,
   237, 255, 255, 247, 255, 255, 255, 255, 235, 239, 254, 255, 251, 15, 189, 215,
   253, 157, 253, 219, 127, 254, 255, 255, 223, 255, 249, 255, 79, 255, 253, 255,
   191, 235, 125, 247, 255, 251, 255, 253, 247, 255, 251, 253, 239, 255, 186, 255,
-  220, 159, 255, 30, 239, 238, 255, 255, 191, 239, 255, 5,
+  220, 159, 255, 30, 239, 238, 255, 255, 191, 239, 255, 125, 254, 23,
 };
 static inline bool fxHasOwn(uint16_t mv) {
   return mv < FX_MOVE_COUNT && (FX_HAS_OWN[mv >> 3] & (1 << (mv & 7)));

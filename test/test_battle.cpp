@@ -2485,7 +2485,12 @@ TEST(multiturno, el_estado_extra_cabe_en_pocos_bytes) {
   // de la ILUSION (ilusDex u16, ilusForm, ilusShiny), que la pone quien
   // conoce el equipo antes de sacarlo. Son del bicho en pista; dos
   // Combatant en RAM = 12 bytes.
-  CHECK_MSG(sizeof(Combatant) <= 172,
+  // 172 -> 176 (2026-12-14, leva 92): a DUPLA. `refuerzo` (o golpe do
+  // ajudado sai x1,5), `senuelo` (a ordem em que chamou a atencao: o menor
+  // manda) e `polvoIra` (o senuelo e de po). Duram UMA ronda e sao do bicho
+  // em campo, nao do lado: dois do mesmo lado podem ter cada um o seu. Tres
+  // bytes, quatro com o recheio; a dupla guarda 12 Combatant = 48 bytes.
+  CHECK_MSG(sizeof(Combatant) <= 176,
             "Combatant ocupa " + std::to_string(sizeof(Combatant)) +
             " bytes: si de verdad hace falta, sube el tope aqui y "
             "escribe por que");
@@ -13956,4 +13961,146 @@ TEST(leva84, o_clima_que_acaba_avisa_no_turno_em_que_acaba) {
   CHECK_EQ((int)b.weather, (int)WE_NONE);
   b.endTurn(0); b.endTurn(1);
   CHECK_EQ((int)b.climaFim, (int)WE_NONE);
+}
+
+// leva 92: a ronda em que se entra por relevo nao e a primeira (Anil,
+// turnCount). Por um caido entra-se entre rondas, e ai nada muda.
+TEST(relevo, sorpresa_vale_na_ronda_seguinte_a_entrar) {
+  for (int como = 0; como < 2; como++) {         // 0 = a gusto, 1 = pelo caido
+    for (uint8_t lado = 0; lado < 2; lado++) {
+      randomSeed(5);
+      Combatant a = make(6, 50), f = make(143, 50);
+      a.ability = f.ability = 0;
+      Battle b;
+      b.playerReserves = b.foeReserves = true;
+      b.start(a, f);
+      Combatant n = make(6, 50);
+      n.ability = 0;
+      soloGolpe(n, "FAKEOUT");
+      if (como == 1) { b.endTurn(0); b.endTurn(1); b.side[lado].hp = 0; }
+      b.sendOut(lado, n, como == 0);
+      if (como == 0) { b.endTurn(0); b.endTurn(1); }
+      HitResult r = b.useMove(lado, 0);
+      CHECK_MSG(!r.failed && r.damage > 0, "a primeira ronda de verdade, e Sorpresa falhou");
+      b.endTurn(0); b.endTurn(1);
+      r = b.useMove(lado, 0);
+      CHECK_MSG(r.failed, "Sorpresa valeu duas rondas");
+    }
+  }
+}
+TEST(relevo, impulso_espera_e_inicio_lento_nao) {
+  Combatant a = make(6, 50), f = make(143, 50);
+  Battle b;
+  b.start(a, f);
+  Combatant n = make(6, 50);
+  n.ability = abilPorEfecto(AB_SPEED_BOOST);
+  b.sendOut(BT_PLAYER, n, true);
+  b.endTurn(BT_PLAYER);
+  CHECK_EQ((int)b.side[BT_PLAYER].stage[SG_SPE], 0);
+  b.endTurn(BT_PLAYER);
+  CHECK_EQ((int)b.side[BT_PLAYER].stage[SG_SPE], 1);
+  n.ability = abilPorEfecto(AB_SLOW_START);
+  b.sendOut(BT_PLAYER, n, true);
+  b.endTurn(BT_PLAYER);
+  CHECK_EQ((int)b.side[BT_PLAYER].turnsOut, 1);
+}
+
+// ULTIMA PALABRA e FRIA ACOGIDA tambem tiram quem as usa (leva 92). Anil:
+// LowerTargetAtkSpAtk1SwitchOutUser e SwitchOutUserStartHailWeather.
+TEST(relevo, ultima_palabra_baixa_os_dois_ataques_e_pede_relevo) {
+  for (int caso = 0; caso < 4; caso++) {
+    Combatant a = make(143, 60);
+    soloGolpe(a, caso == 3 ? "NOBLEROAR" : "PARTINGSHOT");
+    Combatant d = blancoLiso();
+    Battle b;
+    b.start(a, d);
+    b.playerReserves = caso != 1;
+    if (caso == 2)                         // ja no fundo: nao baixa nada, e fica
+      b.side[BT_FOE].stage[SG_ATK] = b.side[BT_FOE].stage[SG_SPA] = -6;
+    b.useMove(BT_PLAYER, 0);
+    const int espera = caso == 2 ? -6 : -1;
+    CHECK_EQ((int)b.side[BT_FOE].stage[SG_ATK], espera);
+    CHECK_EQ((int)b.side[BT_FOE].stage[SG_SPA], espera);
+    CHECK_MSG(b.querTrocar[BT_PLAYER] == (caso == 0), "caso " + std::to_string(caso));
+    CHECK(!b.querTrocar[BT_FOE]);
+  }
+}
+
+// Com UM dos dois ja no fundo, o outro baixa e quem usou sai na mesma.
+TEST(relevo, ultima_palabra_com_um_ataque_no_fundo_ainda_sai) {
+  for (int q = 0; q < 2; q++) {
+    Combatant a = make(143, 60);
+    soloGolpe(a, "PARTINGSHOT");
+    Combatant d = blancoLiso();
+    Battle b;
+    b.start(a, d);
+    b.playerReserves = true;
+    b.side[BT_FOE].stage[q ? SG_ATK : SG_SPA] = -6;
+    HitResult r = b.useMove(BT_PLAYER, 0);
+    CHECK(b.querTrocar[BT_PLAYER]);
+    CHECK_EQ((int)r.stageWhich, (int)(q ? SG_SPA : SG_ATK));
+    CHECK_EQ((int)r.stageDelta, -1);
+  }
+}
+
+// Com Espelho Magico do outro lado, quem sai e quem a devolveu.
+TEST(relevo, ultima_palabra_devolvida_tira_quem_devolveu) {
+  Combatant a = make(143, 60);
+  soloGolpe(a, "PARTINGSHOT");
+  Combatant d = blancoLiso();
+  d.ability = habPorFx(AB_MAGIC_BOUNCE);
+  Battle b;
+  b.start(a, d);
+  b.playerReserves = b.foeReserves = true;
+  b.useMove(BT_PLAYER, 0);
+  CHECK_EQ((int)b.side[BT_PLAYER].stage[SG_ATK], -1);
+  CHECK(b.querTrocar[BT_FOE] && !b.querTrocar[BT_PLAYER]);
+}
+
+TEST(relevo, fria_acogida_faz_nevar_e_pede_relevo) {
+  for (int caso = 0; caso < 4; caso++) {
+    Combatant a = make(143, 60);
+    soloGolpe(a, caso == 3 ? "SNOWSCAPE" : "CHILLYRECEPTION");
+    Battle b;
+    b.start(a, blancoLiso());
+    b.playerReserves = caso != 1;
+    if (caso == 2) { b.weather = WE_HAIL; b.weatherTurns = 3; }   // ja neva: falha
+    HitResult r = b.useMove(BT_PLAYER, 0);
+    CHECK_EQ((int)b.weather, (int)WE_HAIL);
+    CHECK_EQ(r.failed, caso == 2);
+    CHECK_MSG(b.querTrocar[BT_PLAYER] == (caso == 0), "caso " + std::to_string(caso));
+  }
+}
+
+// Tombar o bicho de um treinador com Ida e Volta nao tira o direito de sair;
+// contra um salvaje o combate acabou mesmo.
+TEST(relevo, ida_e_volta_que_tomba_so_pede_contra_um_treinador) {
+  for (int tr = 0; tr < 2; tr++) {
+    Combatant a = make(6, 80);
+    soloGolpe(a, "UTURN");
+    Battle b;
+    b.start(a, blancoLiso());
+    b.isTrainer = tr;
+    b.playerReserves = true;
+    b.side[BT_FOE].hp = 1;
+    b.useMove(BT_PLAYER, 0);
+    CHECK(b.over && b.side[BT_FOE].fainted());
+    CHECK_EQ(b.querTrocar[BT_PLAYER], tr == 1);
+  }
+}
+
+TEST(golpe_perdido, cura_selvatica_tambem_tira_o_estado) {
+  for (int q = 0; q < 3; q++) {
+    Combatant a = make(143, 60);
+    soloGolpe(a, q == 2 ? "LIFEDEW" : "JUNGLEHEALING");
+    Battle b;
+    b.start(a, blancoLiso());
+    Combatant &c = b.side[BT_PLAYER];
+    c.status = ST_BURN;
+    if (q != 1) c.hp = c.hpMax / 2;
+    HitResult r = b.useMove(BT_PLAYER, 0);
+    CHECK(!r.failed);
+    CHECK_EQ((int)c.status, (int)(q == 2 ? ST_BURN : ST_NONE));
+    CHECK_EQ((int)c.hp, q == 1 ? (int)c.hpMax : c.hpMax / 2 + c.hpMax / 4);
+  }
 }

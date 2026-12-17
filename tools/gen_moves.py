@@ -296,6 +296,9 @@ def efecto(code):
         return 'FX_PURSUIT'
     if 'SwitchOutUserDamagingMove' in c:
         return 'FX_UTURN'
+    # ULTIMA PALABRA: las dos bajadas van en su sx; lo de irse, en el fx.
+    if c == 'LowerTargetAtkSpAtk1SwitchOutUser':
+        return 'FX_UTURN'
     if 'FailsIfUserHasUnusedMove' in c:
         return 'FX_LAST_RESORT'
     if 'PowerHigherWithConsecutiveUseOnUserSide' in c:
@@ -327,6 +330,30 @@ def efecto(code):
         return 'FX_MAGNET_RISE'
     if 'ProtectUserSideFromPriorityMoves' in c:
         return 'FX_QUICK_GUARD'
+    # --- a dupla (leva 92) ---
+    if c == 'PowerUpAllyMove':
+        return 'FX_HELPING_HAND'
+    if c == 'RedirectAllMovesToUser':
+        return 'FX_FOLLOW_ME'
+    if c == 'ProtectUserSideFromMultiTargetDamagingMoves':
+        return 'FX_WIDE_GUARD'
+    EXATOS_DUPLA = {
+        'RaiseAlliesAtkDef1': 'FX_COACHING',
+        'RaiseAlliesCriticalHitRate1DragonTypes2': 'FX_DRAGON_CHEER',
+        'RaisePlusMinusUserAndAlliesAtkSpAtk1': 'FX_PLUSMINUS',
+        'RaisePlusMinusUserAndAlliesDefSpDef1': 'FX_PLUSMINUS',
+        'ProtectUserSideFromStatusMoves': 'FX_CRAFTY_SHIELD',
+        'ProtectUserSideFromDamagingMovesIfUserFirstTurn': 'FX_MAT_BLOCK',
+        'TargetActsNext': 'FX_AFTER_YOU',
+        'TargetActsLast': 'FX_QUASH',
+        'TargetUsesItsLastUsedMoveAgain': 'FX_INSTRUCT',
+        'UserSwapsPositionsWithAlly': 'FX_ALLY_SWITCH',
+        'FirePledge': 'FX_PLEDGE',
+        'WaterPledge': 'FX_PLEDGE',
+        'GrassPledge': 'FX_PLEDGE',
+    }
+    if c in EXATOS_DUPLA:
+        return EXATOS_DUPLA[c]
     # --- la tanda que el RELEVO hizo posible ---
     # Todos estos estaban FUERA de la tabla y no por capricho: un golpe
     # que pone una trampa en el lado del rival no significa nada si nadie
@@ -812,6 +839,15 @@ def estado(code):
     # como un Rayo Confuso y perdia el +2 —— que es la mitad que lo hace
     # una jugada y no un regalo.
     EXACTOS = {
+        # Cura Selvatica e Plegaria Lunar: alem do quarto de vida, o estado.
+        'HealUserAndAlliesQuarterOfTotalHPCureStatus': 'SX_HEAL_STATUS',
+        # FRIA ACOGIDA: el granizo va en su fx; que ademas se vaya, aqui.
+        'SwitchOutUserStartHailWeather': 'SX_SWITCH_OUT',
+        # leva 92, os de dupla: a quem sobe decide-o o seu FX.
+        'RaiseAlliesAtkDef1': 'SX_RAISE_ATKDEF',
+        'RaisePlusMinusUserAndAlliesAtkSpAtk1': 'SX_RAISE_ATKSPA',
+        'RaisePlusMinusUserAndAlliesDefSpDef1': 'SX_RAISE_DEFSPD',
+        'RaiseTargetAtkSpAtk2': 'SX_OTHER2_ATKSPA',
         # Escama Disparo: o preco/premio vem DEPOIS de todos os impactos
         # (pbEffectAfterAllHits), sem EffectChance. Antes nao fazia nada.
         'HitTwoToFiveTimesRaiseUserSpd1LowerUserDef1': 'SX_SELF_SCALE',
@@ -952,7 +988,10 @@ MV_FLAGS = [('Contact', 'MV_CONTACT'), ('Punching', 'MV_PUNCH'),
             # e o que ele apaga). O `chance` da tabela nao serve: o gerador
             # poe 100 nos golpes de auto-baixa (Overheat, Close Combat), que
             # no Anil NAO tem efeito adicional.
-            ('<EffectChance>', 'MV_ADDL')]
+            ('<EffectChance>', 'MV_ADDL'),
+            # Tambem nao e do campo Flags: `canMagicCoat?` da classe do golpe
+            # nos scripts do Anil. So estes voltam com o Espelho Magico.
+            ('<MagicCoat>', 'MV_MAGIC')]
 
 # El campo `flags` de MoveEntry es de ANCHO FIJO, asi que la bandera
 # numero 9 no 'no entra': entra y se pierde el bit de arriba, en
@@ -964,16 +1003,76 @@ assert len(MV_FLAGS) <= 16, (
     % len(MV_FLAGS))
 
 
+def _volta_com_espelho():
+    """Os FunctionCode cujo `canMagicCoat?` e true, com a heranca das classes."""
+    import glob
+    import re
+    pai, diz = {}, {}
+    raiz = os.path.join(PBS, '..', 'Data', 'Scripts', '030_Move')
+    for f in sorted(glob.glob(os.path.join(raiz, '*.rb'))):
+        cls = None
+        for lin in io.open(f, encoding='utf-8'):
+            m = re.match(r'\s*class Battle::Move::(\w+)(?:\s*<\s*Battle::Move(?:::(\w+))?)?', lin)
+            if m:
+                cls = m.group(1)
+                if m.group(2):
+                    pai[cls] = m.group(2)
+                continue
+            m = re.search(r'def canMagicCoat\?\s*;?\s*(?:return\s+)?(true|false)', lin)
+            if m and cls:
+                diz[cls] = m.group(1) == 'true'
+    ret = set()
+    for c in set(pai) | set(diz):
+        x = c
+        while x and x not in diz:
+            x = pai.get(x)
+        if x and diz[x]:
+            ret.add(c)
+    assert len(ret) > 30, 'so %d classes com canMagicCoat?: mudou o formato' % len(ret)
+    return ret
+
+
+_ESPELHO = None
+
+
 def banderas(d):
+    global _ESPELHO
+    if _ESPELHO is None:
+        _ESPELHO = _volta_com_espelho()
     """El byte de banderas de un golpe, leido del campo Flags del PBS."""
     suyas = {x.strip() for x in d.get('Flags', '').split(',') if x.strip()}
     v = 0
     for i, (pbs, _c) in enumerate(MV_FLAGS):
         if pbs in suyas:
             v |= 1 << i
+        if (pbs == '<MagicCoat>' and d.get('Category') == 'Status' and
+                d.get('FunctionCode', '').split(',')[0] in _ESPELHO):
+            v |= 1 << i
         if pbs == '<EffectChance>' and int(d.get('EffectChance', 0) or 0) > 0:
             v |= 1 << i
     return v
+
+
+# O Target do PBS -> MA_* do firmware (leva 92). Um Target que nao esteja
+# aqui PARA o gerador: um alvo novo cairia calado em "um so".
+ALVO_C = {
+    'NearOther': 'UM',
+    'Other': 'UM_LONGE',
+    'NearFoe': 'RIVAL',
+    'RandomNearFoe': 'RIVAL_SORTE',
+    'AllNearFoes': 'RIVAIS',
+    'AllNearOthers': 'TODOS',
+    'NearAlly': 'PARCEIRO',
+    'UserOrNearAlly': 'EU_OU_PARCEIRO',
+    'User': 'EU',
+    'UserAndAllies': 'MEU_TIME',
+    'AllAllies': 'PARCEIROS',
+    'UserSide': 'MEU_LADO',
+    'FoeSide': 'LADO_RIVAL',
+    'BothSides': 'CAMPO',
+    'AllBattlers': 'TODOS_CAMPO',
+    'None': 'NADA',
+}
 
 
 def main():
@@ -1020,6 +1119,11 @@ def main():
                               # turno y el rival no se movia nunca.
                               ch=chance_de(d),
                               fl=banderas(d),
+                              # O ALVO (leva 92, batalha em dupla): quem o
+                              # golpe pode acertar. No 1 contra 1 nao muda
+                              # nada; na dupla decide se o jogador escolhe
+                              # o alvo, se pega nos dois rivais, no parceiro...
+                              alvo=d.get('Target', 'NearOther').strip(),
                               desc=d.get('Description', '').strip())
 
     aprende = collections.defaultdict(list)
@@ -1059,9 +1163,16 @@ def main():
     # vecino, y la unica defensa era tirar los movesets elegidos. Ahora
     # las filas de tools/orden_golpes.txt no se mueven nunca y lo nuevo
     # va AL FINAL (por nombre entre si).
-    fijos = [l.strip() for l in io.open(
+    # '#@piso' parte a lista em duas: o que esta ANTES e a tabela com que
+    # se congelou (o piso que Pet::load aceita num save); o que esta DEPOIS
+    # entrou mais tarde e tambem nao se move. Sem a marca, o piso e tudo.
+    _lin = [l.strip() for l in io.open(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), 'orden_golpes.txt'),
-        encoding='utf-8') if l.strip() and not l.startswith('#')]
+        encoding='utf-8') if l.strip()]
+    fijos = [l for l in _lin if not l.startswith('#')]
+    _piso = len(fijos)
+    if '#@piso' in _lin:
+        _piso = sum(1 for l in _lin[:_lin.index('#@piso')] if not l.startswith('#'))
     assert fijos[0] == 'STRUGGLE', 'la fila 0 de orden_golpes.txt es STRUGGLE'
     perdidos = [mv for mv in fijos if mv not in crudos and mv != 'STRUGGLE']
     if perdidos:
@@ -1077,11 +1188,12 @@ def main():
         print('  %d golpes nuevos, al final de la tabla: %s'
               % (len(nuevos), ', '.join(nuevos)))
     tabla = fijos + nuevos                 # indice 0 = el recurso de siempre
-    MOVE_COUNT_FIJO = len(fijos)
+    MOVE_COUNT_FIJO = _piso
     idx = {mv: i for i, mv in enumerate(tabla)}
     # Forcejeo toca: es darse de cabezazos contra el rival.
     crudos['STRUGGLE'] = dict(tipo='NORMAL', cat='Physical', pot=50, pp=1, acc=100,
-                              fx='FX_NONE', sx='SX_NONE', ch=0, fl=1, prio=0)
+                              fx='FX_NONE', sx='SX_NONE', ch=0, fl=1, prio=0,
+                              alvo='RandomNearFoe')
 
     # Y se CUENTAN, para que el dia que alguien vuelva a aplanar el cero
     # salga en el resumen en vez de en una partida.
@@ -1089,6 +1201,19 @@ def main():
     assert nunca > 100, (
         'solo %d golpes marcados "nunca falla" y el PBS trae 219: alguien '
         'convirtio el cero de Accuracy en 100 otra vez' % nunca)
+
+    # O ALVO (leva 92): todo Target tem de ter nome, e uns golpes
+    # conhecidos tem de cair onde se sabe. Se o campo deixar de ser lido,
+    # tudo vira MA_UM e a dupla erraria calada (Terremoto num rival so).
+    for mv in tabla:
+        assert crudos[mv].get('alvo', 'NearOther') in ALVO_C, (
+            '%s: Target %r sem MA_* no ALVO_C' % (mv, crudos[mv].get('alvo')))
+    for mv, esp in (('EARTHQUAKE', 'AllNearOthers'), ('SURF', 'AllNearOthers'),
+                    ('ROCKSLIDE', 'AllNearFoes'), ('HELPINGHAND', 'NearAlly'),
+                    ('PROTECT', 'User'), ('TACKLE', 'NearOther'),
+                    ('OUTRAGE', 'RandomNearFoe'), ('STEALTHROCK', 'FoeSide')):
+        if mv in crudos:
+            assert crudos[mv]['alvo'] == esp, (mv, crudos[mv]['alvo'], esp)
 
     huerfanos = [d for d in range(1, N_DEX + 1) if not aprende[d]]
     for d in huerfanos:
@@ -1110,6 +1235,28 @@ def main():
            '  uint8_t acc;       // precision, 0..100\n'
            '  int8_t prio;       // escalon de prioridad del PBS (-7..+5)\n'
            '  uint16_t flags;    // MV_*: las banderas del PBS que usamos\n'
+           '  uint8_t alvo;      // MA_*: o Target do PBS (batalha em dupla)\n'
+           '};\n\n'
+           '// O ALVO do golpe, o campo Target do PBS tal qual (leva 92). So a\n'
+           '// batalha em dupla le isto: no 1 contra 1 o alvo e sempre o outro.\n'
+           'enum : uint8_t {\n'
+           '  MA_UM,              // um so, a escolher (o padrao)\n'
+           '  MA_UM_LONGE,        // um so, qualquer um (na dupla = UM)\n'
+           '  MA_RIVAL,           // um rival, a escolher\n'
+           '  MA_RIVAL_SORTE,     // um rival sorteado (Outrage, Forcejeo)\n'
+           '  MA_RIVAIS,          // os dois rivais (dano x0,75 se acertar os dois)\n'
+           '  MA_TODOS,           // todos menos ele: rivais E parceiro (Terremoto)\n'
+           '  MA_PARCEIRO,        // so o parceiro (Mano Amiga)\n'
+           '  MA_EU_OU_PARCEIRO,  // ele ou o parceiro (Acupresion)\n'
+           '  MA_EU,              // ele mesmo\n'
+           '  MA_MEU_TIME,        // ele e o parceiro\n'
+           '  MA_PARCEIROS,       // os do lado dele\n'
+           '  MA_MEU_LADO,        // o lado dele (Reflexo, Viento Afin)\n'
+           '  MA_LADO_RIVAL,      // o lado rival (Puas)\n'
+           '  MA_CAMPO,           // o campo (clima, Espacio Raro)\n'
+           '  MA_TODOS_CAMPO,     // todos os que estao em pista\n'
+           '  MA_NADA,            // sem alvo (Contraataque decide sozinho)\n'
+           '  MA_COUNT\n'
            '};\n\n',
            '// Banderas del golpe (campo Flags del PBS). CONTACT se sacaba\n'
            '// antes de "es fisico", y no es lo mismo: Rayo Burbuja es\n'
@@ -1165,6 +1312,19 @@ def main():
            '  FX_ATTRACT,       // enamorado: la mitad de las veces no se mueve\n'
            '  FX_MAGNET_RISE,   // levita 5 turnos: tierra no le entra\n'
            '  FX_QUICK_GUARD,   // este turno, nada de golpes de prioridad\n'
+           '  FX_HELPING_HAND,  // dupla: o golpe do parceiro sai x1,5 nesta ronda\n'
+           '  FX_FOLLOW_ME,     // dupla: os golpes de um alvo dos rivais vem para ele\n'
+           '  FX_WIDE_GUARD,    // dupla: esta ronda, nada de golpes de mais de um alvo\n'
+           '  FX_COACHING,      // dupla: +1 ataque e defesa, so ao parceiro\n'
+           '  FX_DRAGON_CHEER,  // dupla: o parceiro acerta mais criticos (dragao, mais ainda)\n'
+           '  FX_PLUSMINUS,     // so a quem tem Mas ou Menos (Pinon Auxiliar, Aura Magnetica)\n'
+           '  FX_CRAFTY_SHIELD, // esta ronda, nada de golpes de apoio contra o lado dele\n'
+           '  FX_MAT_BLOCK,     // esta ronda, nada de golpes de dano (so ao entrar)\n'
+           '  FX_AFTER_YOU,     // dupla: o alvo age ja a seguir\n'
+           '  FX_QUASH,         // dupla: o alvo age por ultimo\n'
+           '  FX_INSTRUCT,      // dupla: o alvo repete ja o seu ultimo golpe\n'
+           '  FX_ALLY_SWITCH,   // dupla: troca de lugar com o parceiro\n'
+           '  FX_PLEDGE,        // os tres Votos: dois juntos, um golpe a dobrar e um campo\n'
            '  // --- lo que el banquillo hizo posible ---\n'
            '  FX_BATON,         // se cambia Y le pasa los stats al siguiente\n'
            '  FX_TAILWIND,      // su bando va al doble de velocidad 4 turnos\n'
@@ -1442,6 +1602,9 @@ def main():
            '  SX_CONFUSE_ATK2,       // Contoneo: le sube el ataque Y le marea\n'
            '  SX_CONFUSE_SPA1,       // Camelo: le sube el at.esp Y le marea\n'
            '  SX_SELF_SCALE,         // Escama Disparo: el que pega +1 Vel y -1 Def\n'
+           '  SX_SWITCH_OUT,         // Fria Acogida: el que lo usa se va (lo lee FX_W_HAIL)\n'
+           '  SX_HEAL_STATUS,        // Cura Selvatica: y el estado (lo lee FX_HEAL_QUARTER)\n'
+           '  SX_OTHER2_ATKSPA,      // Decoracion: AO ALVO, ataque e at.esp +2\n'
            '};\n\n',
            f'#define MOVE_COUNT {len(tabla)}\n',
            '// Las primeras MOVE_COUNT_FIJO filas tienen la orden congelada\n',
@@ -1463,7 +1626,7 @@ def main():
                    f'{1 if m["cat"] == "Physical" else 0}, {m["fx"]}, '
                    f'{m["sx"]}, {m["ch"] if m["ch"] else (100 if m["sx"] != "SX_NONE" else 0)}, '
                    f'{min(100, m["acc"])}, '
-                   f'{m.get("prio", 0)}, {nom} }},\n')
+                   f'{m.get("prio", 0)}, {nom}, MA_{ALVO_C[m.get("alvo", "NearOther")]} }},\n')
     # El ayudante va DETRAS de la tabla: delante no compila, porque
     # nombra MOVE_TBL y MOVE_COUNT.
     out.append('};\n\n'

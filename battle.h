@@ -157,6 +157,11 @@ struct Combatant {
   uint8_t statusTurns = 0;    // cuanto queda de sueno; vueltas de toxico
   uint8_t confuseTurns = 0;   // 0 = no confundido
   bool flinched = false;      // dura solo este turno
+  // DUPLA (leva 92). Os tres duram a ronda (endTurn os apaga).
+  bool refuerzo = false;      // Refuerzo do parceiro: o golpe dele sai x1,5
+  uint8_t senuelo = 0;        // Senuelo / Polvo Ira: >0 puxa os golpes (o menor manda)
+  bool polvoIra = false;      // o senuelo e de po: planta e Funda nao o seguem
+  bool cambio = false;        // Cambio de Banda nesta ronda: nao corta a cadeia do Protect
   // { 0 } y no una lista de ceros: la lista tenia SEIS cuando SG_COUNT ya
   // era siete, y aunque aqui el relleno del compilador daba lo correcto, en
   // las dos tablas de nombres el mismo despiste imprimia "<null>".
@@ -650,6 +655,12 @@ struct HitResult {
   uint8_t terrainSet = TR_NONE;  // ...o el suelo
   bool noDamage = false;      // golpe de apoyo: no pega, solo hace su efecto
   bool blockedByProtect = false;  // el rival se protegio y no entro nada
+  bool vasta = false;         // ...o que o parou foi a Vastaguardia do bando
+  uint8_t escudo = 0;         // ...ou 1 = Truco Defensa, 2 = o tatami
+  bool espera = false;        // um Voto que espera pelo do parceiro
+  uint8_t combo = 0;          // Voto combinado: o tipo do golpe que saiu
+  bool noParceiro = false;    // dupla: um golpe de apoio, e quem o recebeu foi o
+                              // PARCEIRO (os `stageSelf` e `healed` sao dele)
   bool failed = false;        // el golpe no se pudo hacer (Protect encadenado...)
   uint8_t sideFx = 0;         // FX_* de pantalla/estado que se acaba de poner
   uint16_t drained = 0;       // lo que chupo la semilla al cerrar el turno
@@ -673,6 +684,9 @@ struct HitResult {
   uint16_t abilFired = 0;
   bool abilOfDef = false;     // true = la del que RECIBE el golpe
 };
+
+// A piedra mega DESSE bicho: nao se tira, nao se troca, nao se da.
+bool objetoIntocable(const Combatant &c, uint8_t item);
 
 struct Battle {
   Combatant side[2];
@@ -706,6 +720,11 @@ struct Battle {
   // Alguna trampa le cobro al ultimo que entro, para que la pantalla lo
   // pueda contar. Lo pone sendOut y lo lee quien maneja el banquillo.
   uint8_t hazardHit = 0;
+  // Este lado estreou bicho A MEIO da ronda (relevo a gusto, Ida e Volta,
+  // Rugido): a ronda em que entra nao conta como a sua primeira, e
+  // Sorpresa ainda vale na seguinte (turnCount do Anil, que so sobe ao
+  // abrir a fase de ataque). Quem entra por um caido entra entre rondas.
+  bool entrouMeio[2] = { false, false };
   // Los dos "deportes": mientras duran, el fuego (o lo electrico) pega
   // la mitad. Son del CAMPO, no de un bando: alcanzan a los dos.
   uint8_t waterSport = 0, mudSport = 0;
@@ -719,6 +738,44 @@ struct Battle {
   // ANTICIPO: ESTE turno, a ese bando no le entran los golpes de
   // prioridad. Dura un turno, asi que se apaga al cerrarlo.
   bool quickGuard[2] = { false, false };
+  // VASTAGUARDIA (leva 92): esta ronda, ao bando nao entram os golpes que
+  // pegam em mais de um. E de bando, como o Anticipo.
+  bool vastaGuarda[2] = { false, false };
+  uint8_t senueloN = 0;       // quantos Senuelos ja sairam nesta ronda
+  // TRUCO DEFENSA e ESCUDO TATAMI: como a Vastaguardia, do bando e so nesta
+  // ronda. Um para os golpes de apoio, o outro para os de dano.
+  bool trucoGuarda[2] = { false, false };
+  bool tatame[2] = { false, false };
+  // Os VOTOS combinados (so na dupla; os relogios correm em fechaRonda):
+  // arco-iris (o dobro de efeitos secundarios), mar de chamas (1/8 a quem nao
+  // e de fogo) e pantano (metade da velocidade).
+  uint8_t arcoIris[2] = { 0, 0 }, marFogo[2] = { 0, 0 }, pantano[2] = { 0, 0 };
+  uint8_t votoCombo = 0;      // este Voto junta-se ao do parceiro: o tipo que sai
+  bool votoEspera = false;    // este Voto espera pelo do parceiro
+  bool podeVez = false;       // Cede Paso, Ultimo Lugar, Mandato, Cambio: da?
+  bool ultimoAgir = false;    // ninguem mais age depois dele nesta ronda
+  bool iaParceiro = false;    // a IA escolhe para quem tem parceiro de pe
+  bool ultimoDaRonda(uint8_t from) const {
+    return emDupla ? ultimoAgir : movedThisTurn[from ^ 1];
+  }
+  // Postos pelo controle da dupla em volta de CADA useMove:
+  bool alvoAliado = false;    // quem esta em side[from ^ 1] e o PARCEIRO
+  // O parceiro de quem pega e o de quem leva, para as habilidades que ajudam
+  // o outro (Bateria, Mas/Menos, auras...). nullptr = nao ha (o 1x1).
+  const Combatant *amigo[2] = { nullptr, nullptr };
+  void ajudaDosAmigos(uint8_t from, uint16_t mv, HitResult &h);
+  // Um golpe de apoio chamado com o PARCEIRO em side[from ^ 1]: o efeito e dele.
+  bool apoiaParceiro(uint16_t mv) const {
+    return alvoAliado && mv < MOVE_COUNT && MOVE_TBL[mv].power == 0 &&
+           (MOVE_TBL[mv].alvo == MA_PARCEIRO || MOVE_TBL[mv].alvo == MA_MEU_TIME ||
+            MOVE_TBL[mv].alvo == MA_PARCEIROS);
+  }
+  bool amigoGuarda = false;   // o parceiro do alvo tem Compiescolta: x3/4
+  // O tipo com que o golpe sai de verdade (Piel Feerica, Meteorobola...).
+  uint8_t tipoDoGolpe(uint8_t from, uint16_t mv);
+  // So a parte da habilidade de entrada que vai CONTRA o rival
+  // (Intimidacion, Iluminacion): na dupla repete-se para o segundo.
+  void entradaContraOutro(uint8_t quien);
   uint8_t relayBoost[2] = { 0, 0 };
   // ...y si el que se retira deja al siguiente CURADO (Cura).
   bool relayCure[2] = { false, false };
@@ -884,6 +941,18 @@ struct Battle {
   // lado e um time de verdade, e cair nao acaba nada enquanto houver
   // banco. Desligado (o jogo de sempre), tudo fica como era.
   bool foeReserves = false;
+  // DUPLA (leva 92): as reservas ficam sempre ligadas (cair nao acaba nada),
+  // e quem sabe se ha MESMO alguem no banco e o controle. `alvoSozinho`: o
+  // selvagem que leva e o unico de pe (so assim o Rugido o espanta).
+  bool emDupla = false;
+  bool semBanco[2] = { false, false };
+  bool alvoSozinho = false;
+  bool temQuemEntre(uint8_t lado) const {
+    return temReservas(lado) && !(lado <= 1 && semBanco[lado]);
+  }
+  // Rugido e Cola Dragon ARRASTAM (entra outro) ou espantam? Na dupla, um
+  // selvagem que ruge arrasta o meu, como no Anil (target.wild? e falso).
+  bool arrastaOAlvo(uint8_t from) const { return isTrainer || (emDupla && from == BT_FOE); }
   bool temReservas(uint8_t lado) const {
     return lado == BT_PLAYER ? playerReserves
          : lado == BT_FOE ? foeReserves : false;
@@ -896,6 +965,12 @@ struct Battle {
   // O motor nao saca ninguem: quem tem o banco le, saca e apaga.
   bool querTrocar[2] = { false, false };
   bool arrastado[2] = { false, false };
+  // O unico sitio que pede o relevo. `wantsSwitch` acende mesmo sem banco (e
+  // o aviso do motor); querTrocar, so se ha quem entre.
+  void pedeRelevo(uint8_t lado) {
+    if (lado == BT_PLAYER) wantsSwitch = true;
+    if (lado <= 1 && temQuemEntre(lado)) querTrocar[lado] = true;
+  }
 
   // Alguien se ha caido. Pasa por aqui TODO el juego (son ocho sitios), para
   // que la regla de "solo se acaba si no queda nadie" viva en un unico lugar.
@@ -935,6 +1010,21 @@ struct Battle {
   // golpe elegido) pasa 0xFF y la velocidad decide como siempre.
   bool movesFirst(uint8_t a, uint8_t slotA = 0xFF,
                   uint8_t slotB = 0xFF) const;
+  // A velocidade efetiva de quem esta em side[a] (clima, Viento Afin,
+  // Liviano, Acometida). E a mesma conta do movesFirst; a dupla a usa para
+  // ordenar os quatro.
+  uint32_t velocidade(uint8_t a) const;
+  // BATALHA EM DUPLA (leva 92). O motor continua 1 contra 1: o controle da
+  // dupla (dupla.cpp) poe em side[0]/side[1] quem pega e quem leva, a cada
+  // acao. Estes dois so ele liga; no jogo de sempre ficam false.
+  //   espalhado: o golpe vai em mais de um alvo, dano a 3/4.
+  //   soBicho:   o endTurn deste e do SEGUNDO bicho do lado: fecha so o
+  //              que e dele, sem descontar de novo o que e do lado/campo.
+  //   outroAlvo: e o 2o (3o) alvo do MESMO golpe: nao tira de novo o dado
+  //              de paralisia/sono/confusao e nao gasta PP outra vez.
+  bool espalhado = false;
+  bool soBicho = false;
+  bool outroAlvo = false;
   // EL HUECO QUE VA A SALIR DE VERDAD. Se pide un golpe y pueden salir
   // otro cuatro cosas distintas: Outrage ata (lockTurns), Encore obliga
   // a repetir, la Choice encadena y un golpe a medio cargar se suelta.

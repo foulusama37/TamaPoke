@@ -361,6 +361,38 @@ def sec_golpes():
     print(f"  avisos: {len(ponen)} efectos que el motor marca, "
           f"{len(ponen & cuenta)} contados por la pantalla")
 
+    # A ORDEM CONGELADA. gen_moves.py/gen_tms.py poem no fim, POR NOME, o que
+    # nao esta em orden_golpes.txt/orden_mts.txt. Enquanto um golpe publicado
+    # fica fora da lista, o proximo golpe novo entra no meio e empurra os
+    # vizinhos: o save, as caixas, os gNNN.raw passam a apontar outro golpe.
+    # Foi assim que a v1.58 saiu com 6 golpes e 3 MT soltos, e na leva 92 o
+    # Follow Me ia tomar a linha do Heal Block. Regra: entrou na tabela,
+    # entra na lista.
+    def _orden(nome):
+        return [l.strip() for l in lee("tools/" + nome).splitlines()
+                if l.strip() and not l.startswith("#")]
+    mh = lee("moves.h")
+    ini = mh.index("static const MoveEntry MOVE_TBL[MOVE_COUNT] = {")
+    tabela = re.findall(r'^\s*\{ "([A-Z0-9]+)",', mh[ini:mh.index("\n};", ini)], re.M)
+    og = _orden("orden_golpes.txt")
+    if tabela[:len(og)] != og:
+        mal("golpes", "MOVE_TBL nao comeca por orden_golpes.txt: regenere moves.h")
+    soltos = tabela[len(og):]
+    if soltos:
+        mal("golpes", f"{len(soltos)} golpes fora de orden_golpes.txt (ponha-os "
+                      f"no fim da lista, nesta ordem): {' '.join(soltos)}")
+    th = lee("tms.h")
+    ti = th.index("TM_MOVE[TM_COUNT]")
+    mts = [tabela[int(x)] for x in re.findall(r"\d+", th[th.index("{", ti):th.index("};", ti)])
+           if int(x) < len(tabela)]
+    om = _orden("orden_mts.txt")
+    if mts[:len(om)] != om:
+        mal("golpes", "TM_MOVE nao comeca por orden_mts.txt: regenere tms.h")
+    elif mts[len(om):]:
+        mal("golpes", f"{len(mts) - len(om)} MT fora de orden_mts.txt (ponha-as "
+                      f"no fim da lista, nesta ordem): {' '.join(mts[len(om):])}")
+    print(f"  orden congelada: {len(og)} golpes y {len(om)} MT, ninguno suelto")
+
     # el EFECTO de cada golpe: que el que tiene hoja propia la tenga de
     # verdad en /fx/fx.bin, y que el tope del bitmap no deje golpes fuera
     art = lee("art.h")

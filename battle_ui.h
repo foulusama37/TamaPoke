@@ -95,6 +95,7 @@ extern SombraModo gSombra;
 // La MEGA en el Anil se pone BLANCA mientras cambia y vuelve del blanco
 // ya transformada. Cuanto blanco lleva ahora el lado `lado`, 0..1.
 float btMegaBlanco(uint8_t lado, uint32_t now);
+void btMegaAneis(float u, int cx, int cy);   // os aneis e o selo, onde se peca
 
 struct TintaModo {
   bool on = false;
@@ -176,6 +177,9 @@ struct BattleUi {
   uint16_t cargaHpPend = 0;    // o hpPend do golpe, guardado durante a frase
   bool cargaAnimOk = false;    // a animacao do golpe estava pronta
   bool open = false;
+  // BATALHA EM DUPLA (leva 92): o combate de verdade esta em dp.d
+  // (dupla_ui.h) e `b` vira so um espelho para as frases e o cartao.
+  bool dupla = false;
   Battle b;
   uint8_t phase = BP_INTRO;
   uint32_t until = 0;      // fin de la fase actual
@@ -305,6 +309,7 @@ struct BattleUi {
   // `BattleUse`, y viaja en ItemEntry::use (IU_*).
   uint8_t itemPick = 0;
   bool mustSwitch = false;  // cayo el tuyo y queda banquillo: no se cancela
+  bool relevoGolpe = false; // o relevo quem o pediu foi um GOLPE: a ronda segue
   HitResult last;
   // MULTIGOLPE en pantalla: que impacto va, y cuanto dano del golpe queda
   // todavia por ENSENAR en la barra (el motor ya lo resto todo de golpe).
