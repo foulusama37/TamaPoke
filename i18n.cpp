@@ -462,6 +462,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "El pantano ha desaparecido.",  // S_BM_SWAMP_GONE
      "el mar de llamas",  // S_BM_THE_SEA_OF_FIRE
      "TOPE Nv.%u: gana el pr\242ximo gimnasio",  // S_AV_TETO_FMT
+     "\255Es s\243per eficaz contra %s!",  // S_BM_SUPER_EM
+     "No es muy eficaz contra %s",  // S_BM_POUCO_EM
   },
   // ---------------- EN ----------------
   {
@@ -917,6 +919,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "The swamp disappeared.",  // S_BM_SWAMP_GONE
      "the sea of fire",  // S_BM_THE_SEA_OF_FIRE
      "CAP Lv.%u: beat the next gym",  // S_AV_TETO_FMT
+     "It's super effective on %s!",  // S_BM_SUPER_EM
+     "It's not very effective on %s",  // S_BM_POUCO_EM
   },
   // ---------------- FR ----------------
   {
@@ -1372,6 +1376,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "Le mar\202cage a disparu.",  // S_BM_SWAMP_GONE
      "la mer de feu",  // S_BM_THE_SEA_OF_FIRE
      "MAX Niv.%u: bats la prochaine ar\212ne",  // S_AV_TETO_FMT
+     "C'est super efficace sur %s !",  // S_BM_SUPER_EM
+     "Ce n'est pas tr\212s efficace sur %s...",  // S_BM_POUCO_EM
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1832,6 +1838,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "Der Sumpf ist verschwunden.",  // S_BM_SWAMP_GONE
      "dem Feuermeer",  // S_BM_THE_SEA_OF_FIRE
      "MAX Lv.%u: besiege die n\204chste Arena",  // S_AV_TETO_FMT
+     "Das ist sehr effektiv gegen %s!",  // S_BM_SUPER_EM
+     "Das ist nicht sehr effektiv gegen %s...",  // S_BM_POUCO_EM
   },
   // ---------------- IT ----------------
   {
@@ -2287,6 +2295,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "La palude \212 svanita.",  // S_BM_SWAMP_GONE
      "dal mare di fuoco",  // S_BM_THE_SEA_OF_FIRE
      "MAX Lv.%u: vinci la prossima palestra",  // S_AV_TETO_FMT
+     "E' superefficace su %s!",  // S_BM_SUPER_EM
+     "Non \212 molto efficace su %s...",  // S_BM_POUCO_EM
   },
   // ---------------- PT ----------------
   {
@@ -2739,6 +2749,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "O p\203ntano sumiu.",  // S_BM_SWAMP_GONE
      "o mar de chamas",  // S_BM_THE_SEA_OF_FIRE
      "TETO Nv.%u: ven\207a o pr\242ximo gin\240sio",  // S_AV_TETO_FMT
+     "\220 super eficaz em %s!",  // S_BM_SUPER_EM
+     "N\260o \202 muito eficaz em %s",  // S_BM_POUCO_EM
   },
   // ---------------- JA ----------------
   {
@@ -3217,6 +3229,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "しつげんが きえた。",  // S_BM_SWAMP_GONE
      "ひのうみ",  // S_BM_THE_SEA_OF_FIRE
      "上限 Lv.%u: つぎの ジムに かとう！",  // S_AV_TETO_FMT
+     "%sに こうかは ばつぐんだ！",  // S_BM_SUPER_EM
+     "%sに こうかは いまひとつの ようだ",  // S_BM_POUCO_EM
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3677,6 +3691,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "습지가 사라졌다.",  // S_BM_SWAMP_GONE
      "불바다",  // S_BM_THE_SEA_OF_FIRE
      "상한 Lv.%u: 다음 체육관을 이기자!",  // S_AV_TETO_FMT
+     "%s에게 효과가 굉장했다!",  // S_BM_SUPER_EM
+     "%s에게 효과가 별로인 듯하다...",  // S_BM_POUCO_EM
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -4225,6 +4241,8 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "\201\256\253\256\342\256 \250\341\347\245\247\253\256.",  // S_BM_SWAMP_GONE
      "\254\256\340\245 \256\243\255\357",  // S_BM_THE_SEA_OF_FIRE
      "\217\220\205\204\205\213 \223\340.%u: \257\256\241\245\244\250\342\245 \341\253\245\244\343\356\351\250\251 \341\342\240\244\250\256\255",  // S_AV_TETO_FMT
+     "\221\343\257\245\340\355\344\344\245\252\342\250\242\255\256 \257\340\256\342\250\242 %s!",  // S_BM_SUPER_EM
+     "\215\245 \256\347\245\255\354 \355\344\344\245\252\342\250\242\255\256 \257\340\256\342\250\242 %s",  // S_BM_POUCO_EM
   },
 };
 

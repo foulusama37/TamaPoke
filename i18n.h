@@ -266,6 +266,8 @@ enum StrId : uint16_t {
   S_BM_RAINBOW_GONE, S_BM_SEA_GONE, S_BM_SWAMP_GONE,
   S_BM_THE_SEA_OF_FIRE,
   S_AV_TETO_FMT,       // o resumo da aventura: quem esta no teto nao ganha
+  // leva 93: golpe que pega mais de um alvo diz EM QUEM foi eficaz
+  S_BM_SUPER_EM, S_BM_POUCO_EM,
   STR_COUNT
 };
 

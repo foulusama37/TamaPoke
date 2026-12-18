@@ -12274,6 +12274,67 @@ TEST(dupla_tela, o_senuelo_diz_a_sua_frase) {
   recogeTodoT();
 }
 
+// Um golpe que pega os dois rivais dizia "E super eficaz!" duas vezes sem
+// dizer EM QUEM (o dono, 18/12). Com mais de um alvo a frase leva o nome;
+// com um alvo so continua a de sempre.
+static void eficazEmQuemT(const char *golpe, bool varios) {
+  // com TAMA_DUPLA sai a foto da frase, em portugues
+  const bool foto = getenv("TAMA_DUPLA") != nullptr;
+  const Lang langAntes = gLang;
+  duplaTimeT(2);
+  if (foto) { setLang(LANG_PT); applyLangFont(); }
+  CHECK(duplaStart(16, 8, 21, 8));           // PIDGEY e SPEAROW: a pedra e super eficaz nos dois
+  uint16_t mv = golpePorNomeT(golpe);
+  CHECK_MSG(mv != 0, std::string("premissa: falta na tabela ") + golpe);
+  Combatant *eu = dp.d.em(0, 0);
+  if (!eu || !mv) { recogeTodoT(); return; }
+  eu->moves[0] = mv;
+  eu->usesLeft[0] = 20;
+  if (eu->nMoves < 1) eu->nMoves = 1;
+  bool viu = false;
+  int antes = -1;
+  // os quatro aguentam: a premissa e os dois rivais de pe quando a pedra cai
+  for (uint8_t q = 0; q < 4; q++) {
+    Combatant *c = dp.d.em(DU2_LADO(q), DU2_PPOS(q));
+    if (c) { c->hpMax = 600; c->hp = 600; }
+    dp.hpVisto[DU2_LADO(q)][DU2_PPOS(q)] = 600;
+  }
+  for (int i = 0; i < 40000 && bt.open && !viu; i++) {
+    if (duplaDedoT()) continue;
+    int agora = dp.fase == DF_IMPACTO ? (int)dp.impI : -1;
+    // (so o primeiro tique de cada impacto: depois a cola de avisos troca a frase)
+    if (agora >= 0 && agora != antes && dp.ac.mv == mv && dp.ac.ator == DU2_POS(0, 0)) {
+      const DuplaImpacto &im = dp.ac.imp[dp.impI];
+      if (im.r.effect > 100 && im.r.damage && !im.r.missed && im.r.hits <= 1) {
+        CHECK_MSG((dp.ac.n > 1) == varios, "premissa: o golpe nao pegou quantos se esperava");
+        const Combatant *al = dp.d.em(DU2_LADO(im.alvo), DU2_PPOS(im.alvo));
+        char espera[128];
+        if (varios) snprintf(espera, sizeof(espera), T(S_BM_SUPER_EM), al ? dexName(al->pareceDex()) : "");
+        else        snprintf(espera, sizeof(espera), "%s", T(S_BM_IT_SUPER_EFFECTIVE));
+        CHECK_MSG(strcmp(bt.msg, espera) == 0,
+                  std::string("esperava \"") + espera + "\" e a caixa disse \"" + bt.msg + "\"");
+        if (varios) CHECK_MSG(al && strstr(bt.msg, dexName(al->pareceDex())) != nullptr,
+                              "a frase nao diz em quem foi eficaz");
+        viu = true;
+        if (foto) { avanza(120); volcaPantalla(varios ? "dupla_eficaz_em" : "dupla_eficaz_um"); }
+      }
+    }
+    antes = agora;
+    avanza(16);
+  }
+  CHECK_MSG(viu, std::string("premissa: nunca se contou um impacto super eficaz de ") + golpe);
+  if (foto) { setLang(langAntes); applyLangFont(); }
+  recogeTodoT();
+}
+
+TEST(dupla_tela, o_golpe_que_pega_os_dois_diz_em_quem_foi_eficaz) {
+  eficazEmQuemT("ROCKSLIDE", true);
+}
+
+TEST(dupla_tela, com_um_alvo_so_a_frase_da_eficacia_nao_leva_nome) {
+  eficazEmQuemT("ROCKTHROW", false);
+}
+
 TEST(dupla_tela, joga_se_ate_o_fim_e_o_que_sobrou_volta_ao_time) {
   duplaTimeT(3);
   btRngSemente(9201);

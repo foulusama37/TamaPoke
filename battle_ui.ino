@@ -1071,7 +1071,9 @@ static void battleClose() {
 // ---------------------------------------------------------------- fases
 // Texto de la efectividad, con el mismo criterio que los juegos: solo se
 // comenta cuando NO es neutro, porque si no el combate es un muro de texto.
-static void btEffectMsg(const HitResult &r, const char *quien) {
+// `varios`: o golpe pegou mais de um alvo (dupla). Ai a frase diz EM QUEM
+// foi eficaz, como nos jogos; com um alvo so, o nome sobra.
+static void btEffectMsg(const HitResult &r, const char *quien, bool varios = false) {
   // Los tres golpes que hacen algo RARO van los primeros: lo que han hecho
   // no se parece a "muy eficaz" y se perderia detras de esa frase.
   //
@@ -1119,6 +1121,8 @@ static void btEffectMsg(const HitResult &r, const char *quien) {
     return;
   }
   if (r.effect == 0)       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IT_DOESN_T_AFFECT), quien);
+  else if (r.effect > 100 && varios) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SUPER_EM), quien);
+  else if (r.effect < 100 && varios) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_POUCO_EM), quien);
   else if (r.effect > 100) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IT_SUPER_EFFECTIVE));
   else if (r.effect < 100) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_IT_NOT_VERY_EFFECTIVE));
   else if (r.crit)         snprintf(bt.msg, sizeof(bt.msg), T(S_BM_A_CRITICAL_HIT));

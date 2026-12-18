@@ -736,7 +736,7 @@ static void dpImpacto() {
     if (r.damage) dp.tremendo = im.alvo;
     // o golpe desfez-lhe a Ilusion: ve-se quem e
     if (alvo && dpDisfarce(tl, tp) && !alvo->illusion) dpCarregaSprite(tl, tp);
-    btEffectMsg(r, nAlvo);
+    btEffectMsg(r, nAlvo, dp.ac.n > 1);   // pegou mais de um: diz em quem
   }
   dp.fase = DF_IMPACTO;
   dpDiz(bt.msg[0] ? 850 : (r.damage ? 420 : 0));
