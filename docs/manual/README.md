@@ -175,7 +175,7 @@ leaves at farewell weaker.
 **Daily streak.** The first care action each day counts. It gives:
 
 - +4 bond and +120 EXP;
-- a Poké Ball;
+- a Poké Ball and, 1 time in 4, a special ball too;
 - a Great Ball every 7 days in a row, and an Ultra Ball every 30;
 - celebrations at 3, 7, 30 and 100 days.
 
@@ -225,6 +225,9 @@ battle costs 8 energy. The grass button waits 60 seconds between searches.
 - **Mega** (upper left): appears when it holds its own Mega Stone. Once per
   battle.
 
+A fainted Pokémon stays down until the battle ends: only a **Revive** brings it
+back during the fight.
+
 **Catching.** Throw a ball from the bag. While the ball wobbles, **tap the
 screen**: each tap helps a little. The odds also go up when the wild Pokémon is
 weak, asleep or frozen, and with better balls. The catch joins your team, or the
@@ -259,6 +262,7 @@ alert shows two people). You need at least two Pokémon standing in your team.
 <p align="center">
 <img src="img/en_dupla_golpe.png" width="250" alt="Double battle">
 <img src="img/en_dupla_alvo.png" width="250" alt="Picking the target">
+<img src="img/en_dupla_troca.png" width="250" alt="Switching one of the two">
 </p>
 
 - Your **first two** Pokémon go in. The yellow arrow shows whose turn it is to
@@ -266,11 +270,18 @@ alert shows two people). You need at least two Pokémon standing in your team.
 - Pick one's move and **tap the foe** it should hit; then do the same for the
   other. Moves that hit both foes, or everyone, don't ask for a target. Some
   support moves can be aimed at your partner.
+- When a move hits more than one target, the message says who it was effective
+  on: "It's super effective on PIDGEY!" (v1.60).
+- **Switching, the bag and Mega** use the same buttons. Switching or using an item
+  only takes that Pokémon's turn; the other one still picks its own.
 - When one of yours faints, you choose who comes in, until the team runs out.
   The foe sends its next one too. A trainer pair brings 2 Pokémon, or 4 if you
   have four or more standing.
 - **Catching**: wild Pokémon only, when just **one** is left standing, and
   before you choose that round's moves. Knock out the one you don't want.
+  The ball uses up the turn of both your Pokémon.
+- **Prize**: beating a trainer pair always gives a special ball, on top of any
+  loot.
 - **EXP**: full for each of your Pokémon that faced the defeated foe, and a
   quarter for the rest of the team.
 - The Pokémon marked for the [hunt](#8-pokédex-and-hunting) and legendaries always
@@ -424,7 +435,7 @@ off:
 - a Pokémon already at the [level cap](#6-gyms-regions-and-rematch) gets no EXP:
   the summary shows **CAP Lv.X** in yellow. Beat the next gym to raise the cap;
 - **items**: one roll every 40 minutes (at most 8): medicine, held items, balls,
-  stones and, rarely, a Mega Stone.
+  stones and, rarely, a Mega Stone or the Shiny Potion.
 
 ## 10. Professor's quiz
 

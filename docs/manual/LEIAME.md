@@ -102,7 +102,7 @@ Depois você escolhe o **inicial** entre os três da região: em Kanto, Bulbasau
 Charmander e Squirtle. Ele nasce de um **ovo**: toque no ovo 3 vezes para
 chocar, ou espere 3 minutos.
 
-O Professor também dá **5 Poké Balls** para começar.
+O Professor também dá **5 Poké Bolas** para começar.
 
 ## 2. A tela inicial
 
@@ -176,8 +176,8 @@ pioram o ovo que ele deixa na despedida.
 **Sequência de dias.** O primeiro cuidado de cada dia conta. Ele dá:
 
 - +4 de laço e +120 de EXP;
-- uma Poké Ball;
-- a cada 7 dias seguidos, uma Great Ball; a cada 30, uma Ultra Ball;
+- uma Poké Bola e, 1 vez em 4, também uma bola especial;
+- a cada 7 dias seguidos, uma Grande Bola; a cada 30, uma Ultra Bola;
 - comemorações em 3, 7, 30 e 100 dias.
 
 **Laço.** Começa em 60 e sobe no máximo 20 por dia. Abaixo de 60, ele pode
@@ -200,8 +200,8 @@ fraqueza do tipo que aparece no saco, em 15 segundos.
 Cada 2 pontos viram 1 ponto de treino (EV) naquele stat, até 12 por sessão.
 O teto é 100 por stat e 200 no total.
 
-Precisa de 30 de energia e gasta 12. A cada 12 pontos você ganha uma Poké Ball
-(no máximo 2 por sessão), e com pontuação alta saem Great e Ultra Balls.
+Precisa de 30 de energia e gasta 12. A cada 12 pontos você ganha uma Poké Bola
+(no máximo 2 por sessão), e com pontuação alta saem Grandes Bolas e Ultra Bolas.
 
 ## 5. Batalhas
 
@@ -221,11 +221,13 @@ uma busca e outra.
 **Na tela de batalha:**
 
 - **Cartão do golpe** (embaixo): as setas trocam o golpe, e tocar no cartão ataca.
-- **Mochila** (direita): poções e Poké Balls.
+- **Mochila** (direita): poções e Poké Bolas.
 - **Time** (esquerda, embaixo): troca o Pokémon que está lutando.
 - **Fugir** (esquerda, no meio): só contra selvagens.
 - **Mega** (esquerda, em cima): aparece se ele segura a Mega Stone dele. Uma vez
   por batalha.
+
+Quem cai fica caído até a batalha acabar: só o **Reviver** levanta no meio dela.
 
 **Capturar.** Jogue uma bola pela mochila. Enquanto a bola balança,
 **toque na tela**: cada toque ajuda um pouco. A chance também sobe com o
@@ -261,6 +263,7 @@ duas pessoas no aviso). Precisa ter pelo menos dois Pokémon de pé no time.
 <p align="center">
 <img src="img/pt_dupla_golpe.png" width="250" alt="Batalha em dupla">
 <img src="img/pt_dupla_alvo.png" width="250" alt="Escolher o alvo">
+<img src="img/pt_dupla_troca.png" width="250" alt="Trocar um dos dois">
 </p>
 
 - Entram os **dois primeiros** do time. A seta amarela mostra de quem é a vez
@@ -268,11 +271,18 @@ duas pessoas no aviso). Precisa ter pelo menos dois Pokémon de pé no time.
 - Escolha o golpe de um e **toque no rival** que ele vai atacar; depois o do
   outro. Golpes que acertam os dois rivais, ou todo mundo, não pedem alvo.
   Alguns golpes de ajuda podem ser apontados para o seu parceiro.
+- Se o golpe acerta mais de um alvo, a frase diz em quem foi eficaz: "É super
+  eficaz em PIDGEY!" (v1.60).
+- **Trocar, mochila e Mega** ficam nos mesmos botões. Trocar ou usar um item
+  gasta a vez só daquele Pokémon; o outro ainda escolhe a dele.
 - Quando um dos seus cai, você escolhe quem entra no lugar, até acabar o time.
   O rival também manda o próximo. A dupla de treinadores traz 2 Pokémon, ou 4
   se você tiver quatro ou mais de pé.
 - **Capturar**: só selvagens, quando sobrar **um** de pé, e antes de escolher
   os golpes da rodada. Derrube o que você não quer.
+  A bola gasta a vez dos seus dois.
+- **Prêmio**: vencer uma dupla de treinadores sempre dá uma bola especial, além
+  do que cair.
 - **EXP**: inteira para cada Pokémon seu que enfrentou o rival derrotado, e um
   quarto para o resto do time.
 - O Pokémon marcado para a [caçada](#8-pokédex-e-caçada) e os lendários
@@ -428,7 +438,8 @@ desligada:
   o resumo mostra **TETO Nv.X** em amarelo. Vença o próximo ginásio para o teto
   subir;
 - **itens**: a cada 40 minutos há um sorteio (no máximo 8): remédios, objetos,
-  bolas, pedras e, raramente, uma Mega Stone.
+  bolas, pedras e, raramente, uma Mega Stone
+  ou a Poção Brilhante.
 
 ## 10. Quiz do Professor
 
@@ -442,10 +453,10 @@ e "Quem é esse Pokémon?".
 
 | Acertos | Prêmio |
 |---|---|
-| 2 | Super Potion |
-| 3 | Hyper Potion |
-| 4 | Max Potion |
-| 5 | 2 Rare Candy, ou (1 em 20) a **Poção Shiny**, que deixa o titular shiny |
+| 2 | Superpoção |
+| 3 | Hiperpoção |
+| 4 | Poção Máxima |
+| 5 | 2 Doces Raros, ou (1 em 20) a **Poção Brilhante**, que deixa o titular shiny |
 
 ## 11. Conectar duas placas: troca e batalha
 
@@ -519,7 +530,7 @@ Nenhum desses acontece sozinho: o jogo sempre pergunta, e você assiste.
 
 - **Evolução**: ao chegar no nível, aparece o botão vermelho. **EVOLUIR** ou
   **Manter forma**. Quem evolui por pedra usa a pedra pela mochila. Segurando uma
-  Everstone, ele não evolui. Quem está no time também pode evoluir: aparece um
+  Pedra Eterna, ele não evolui. Quem está no time também pode evoluir: aparece um
   botão verde.
 - **Despedida**: na forma final, com pelo menos 3 dias de idade, 1 dia na forma
   final e laço 70 ou mais, ele pode se despedir. Deixa um **ovo** da mesma
