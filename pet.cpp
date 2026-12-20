@@ -367,6 +367,209 @@ void Pet::aventuraFim(uint32_t nowEpoch, AvResumo &r) {
   save();
 }
 
+// ------------------------------------------------------- a Expedicao Mega
+int16_t Pet::expFila(uint8_t item) {
+  if (!item || item >= ITEM_COUNT || ITEM_TBL[item].fx != IT_MEGA) return -1;
+  for (uint16_t i = 0; i < MEGA_COUNT; i++)
+    if (MEGA_TBL[i].item == ITEM_TBL[item].arg) return (int16_t)i;
+  return -1;
+}
+
+uint8_t Pet::expMeta(uint8_t item) {
+  const int16_t f = expFila(item);
+  if (f < 0) return 0;
+  return DEX_TBL[MEGA_TBL[f].base].rarity == R_LEGENDARIO ? EXP_META_LEG : EXP_META;
+}
+
+// Uma seta por ir, outra se tem um tipo da mega, outra pelo nivel.
+uint8_t Pet::expNota(int16_t dex, uint16_t nivel, uint8_t item) {
+  const int16_t f = expFila(item);
+  if (f < 0 || dex < 1 || dex > DEX_COUNT) return 0;
+  const uint8_t a = MEGA_TBL[f].type1, b = MEGA_TBL[f].type2;
+  const DexEntry &d = DEX_TBL[dex];
+  auto serve = [&](uint8_t t) { return t != T_NONE && (t == a || t == b); };
+  return (uint8_t)(1 + (serve(d.type1) || serve(d.type2) ? 1 : 0) + (nivel >= EXP_NIVEL_BOM ? 1 : 0));
+}
+
+uint8_t Pet::expGanho(uint8_t soma) { return soma >= 8 ? 3 : soma >= 5 ? 2 : 1; }
+
+uint8_t Pet::fragDe(uint8_t item) const {
+  if (item)
+    for (const auto &f : ativ.frag) if (f.id == item) return f.n;
+  return 0;
+}
+
+bool Pet::fragPoe(uint8_t item, uint8_t n) {
+  const uint8_t meta = expMeta(item);
+  if (!meta || !n) return false;
+  int8_t lugar = -1, vago = -1, menor = 0;
+  for (int8_t i = 0; i < FRAG_PEDRAS; i++) {
+    if (ativ.frag[i].id == item) lugar = i;
+    if (!ativ.frag[i].id && vago < 0) vago = i;
+    if (ativ.frag[i].n < ativ.frag[menor].n) menor = i;
+  }
+  if (lugar < 0) {
+    // 24 pedras comecadas ao mesmo tempo: a mais atrasada vira Fragmentos
+    // Mega, que servem para ela depois. Nada se perde.
+    if (vago < 0) { ativ.livres += ativ.frag[menor].n; vago = menor; }
+    lugar = vago;
+    ativ.frag[lugar].id = item;
+    ativ.frag[lugar].n = 0;
+  }
+  const uint16_t total = (uint16_t)(ativ.frag[lugar].n + n);
+  if (total < meta || bag[item] >= 99) {
+    ativ.frag[lugar].n = total < meta ? (uint8_t)total : (uint8_t)(meta - 1);
+    if (total >= meta) ativ.livres += (uint16_t)(total - (meta - 1));
+    return false;
+  }
+  ativ.frag[lugar].id = ativ.frag[lugar].n = 0;
+  ativ.livres += (uint16_t)(total - meta);          // o que sobrou serve para outra
+  bag[item]++;
+  return true;
+}
+
+uint8_t Pet::fragUsaLivres(uint8_t item, bool *completou) {
+  if (completou) *completou = false;
+  const uint8_t meta = expMeta(item), tem = fragDe(item);
+  if (!meta || tem >= meta || !ativ.livres || bag[item] >= 99) return 0;
+  uint8_t n = (uint8_t)(meta - tem);
+  if (n > ativ.livres) n = (uint8_t)ativ.livres;
+  ativ.livres -= n;
+  const bool c = fragPoe(item, n);
+  if (completou) *completou = c;
+  save();
+  return n;
+}
+
+uint8_t Pet::expPedras(uint8_t *out, uint8_t max) const {
+  uint8_t n = 0;
+  auto noTime = [&](int16_t dex) {
+    if (speciesId == dex) return true;
+    for (uint8_t i = 0; i < TEAM_SLOTS; i++) if (team[i].species == dex) return true;
+    return false;
+  };
+  for (uint8_t passo = 0; passo < 3; passo++)
+    for (uint16_t i = 1; i < ITEM_COUNT && n < max; i++) {
+      const int16_t f = expFila((uint8_t)i);
+      if (f < 0) continue;
+      const int16_t base = MEGA_TBL[f].base;
+      const uint8_t grupo = fragDe((uint8_t)i) ? 0 : noTime(base) ? 1 : isRegistered(base) ? 2 : 9;
+      if (grupo == passo) out[n++] = (uint8_t)i;
+    }
+  return n;
+}
+
+uint8_t Pet::expCandidatos(uint8_t item, ExpCand *out, uint8_t max) const {
+  // static e nao na pilha: 1,5 KB, e isto corre no fundo do onTap
+  static StoredMon tmp[BANK_SLOTS];
+  uint8_t n = 0;
+  auto melhor = [](const ExpCand &a, const ExpCand &b) {
+    return a.nota != b.nota ? a.nota > b.nota : a.nivel != b.nivel ? a.nivel > b.nivel : a.dex < b.dex;
+  };
+  for (uint8_t c = 0; c < BOX_COUNT; c++) {
+    const StoredMon *caixa = bank;
+    if (c != boxOpen) {
+      if (!boxRead(c, tmp)) continue;
+      caixa = tmp;
+    }
+    for (uint8_t i = 0; i < BANK_SLOTS; i++) {
+      const StoredMon &m = caixa[i];
+      if (!m.used() || m.species > DEX_COUNT) continue;
+      ExpCand x;
+      x.dex = m.species;
+      const uint16_t nv = levelOf(m);
+      x.nivel = nv > 255 ? 255 : (uint8_t)nv;
+      x.nota = expNota(x.dex, nv, item);
+      x.shiny = (m.flags & SM_SHINY) != 0;
+      // um por especie, o melhor: dez Pidgey iguais tapavam o resto da lista
+      uint8_t k = 0;
+      while (k < n && out[k].dex != x.dex) k++;
+      if (k < n) {
+        if (!melhor(x, out[k])) continue;
+        for (; k + 1 < n; k++) out[k] = out[k + 1];
+        n--;
+      }
+      uint8_t p = 0;
+      while (p < n && !melhor(x, out[p])) p++;
+      if (p >= max) continue;
+      if (n < max) n++;
+      for (uint8_t j = (uint8_t)(n - 1); j > p; j--) out[j] = out[j - 1];
+      out[p] = x;
+    }
+  }
+  return n;
+}
+
+bool Pet::expComeca(uint32_t nowEpoch, uint8_t item, const ExpCand quem[3]) {
+  if (!nowEpoch || ativ.desde || !expMeta(item)) return false;
+  uint8_t soma = 0;
+  for (uint8_t k = 0; k < 3; k++) {
+    if (quem[k].dex < 1) return false;
+    soma = (uint8_t)(soma + expNota(quem[k].dex, quem[k].nivel, item));
+  }
+  ativ.item = item;
+  ativ.ganho = expGanho(soma);
+  ativ.brilho = 0;
+  for (uint8_t k = 0; k < 3; k++) {
+    ativ.dex[k] = quem[k].dex;
+    if (quem[k].shiny) ativ.brilho |= (uint8_t)(1 << k);
+  }
+  ativ.desde = nowEpoch;
+  save();
+  return true;
+}
+
+uint16_t Pet::expFalta(uint32_t nowEpoch) {
+  if (!ativ.desde || !nowEpoch) return EXP_MIN;
+  // Atrasaram o relogio: conta de agora, senao ficavam fora ate la alcancar.
+  if (nowEpoch < ativ.desde) ativ.desde = nowEpoch;
+  const uint32_t m = (nowEpoch - ativ.desde) / 60;
+  return m >= EXP_MIN ? 0 : (uint16_t)(EXP_MIN - m);
+}
+
+bool Pet::expRecebe(uint32_t nowEpoch, ExpResumo &r) {
+  r = ExpResumo();
+  if (!ativ.desde || expFalta(nowEpoch)) return false;
+  r.item = ativ.item;
+  r.antes = fragDe(r.item);
+  r.meta = expMeta(r.item);
+  r.ganho = ativ.ganho;
+  for (uint8_t k = 0; k < 3; k++) r.dex[k] = ativ.dex[k];
+  r.completa = fragPoe(r.item, r.ganho);
+  r.depois = r.completa ? r.meta : fragDe(r.item);
+  // no MESMO save em que se ganha: com a luz cortada nao se cobra duas vezes
+  ativ.desde = 0;
+  save();
+  return true;
+}
+
+bool Pet::minaComeca() {
+  if (!canTrain()) return false;
+  energy = dropTo(energy, TRAIN_ENERGY_COST, 5);
+  pendingSave = true;
+  return true;
+}
+
+uint8_t Pet::minaFragHoje() const {
+  if (ativ.dia != (uint16_t)today()) return MINA_FRAG_DIA;
+  return ativ.noDia >= MINA_FRAG_DIA ? 0 : (uint8_t)(MINA_FRAG_DIA - ativ.noDia);
+}
+
+void Pet::minaFim(const uint8_t *ids, uint8_t n) {
+  for (uint8_t i = 0; i < n; i++) {
+    const uint8_t id = ids[i];
+    if (id) {
+      if (id < ITEM_COUNT && bag[id] < 99) bag[id]++;
+      continue;
+    }
+    if (!minaFragHoje()) continue;
+    if (ativ.dia != (uint16_t)today()) { ativ.dia = (uint16_t)today(); ativ.noDia = 0; }
+    ativ.noDia++;
+    ativ.livres++;
+  }
+  save();
+}
+
 void Pet::tick() {
   if (ceremony != CER_NONE) return;  // el tiempo se detiene en la despedida
   // De aventura el tiempo tampoco corre para el: nada de hambre, descuidos ni
@@ -2293,6 +2496,7 @@ bool Pet::useItem(uint8_t id) {
       // shiny, no se gasta.
       if (isEgg() || shiny) break;
       shiny = true;
+      registerSpecies(speciesId, true, form);   // senao so entrava na Pokedex ao religar
       sirvio = true;
       break;
     case IT_XSTAT:
@@ -3519,6 +3723,7 @@ void Pet::save() {
   guarda("ppl", ppLeft, sizeof(ppLeft));
   prefs.putUInt("avd", avDesde);
   prefs.putUInt("avs", avSeed);
+  guarda("ativ", &ativ, sizeof(ativ));
   // Con cuantos golpes se guardo. Los indices son posiciones en una tabla
   // ORDENADA POR NOMBRE, asi que solo valen mientras la tabla sea la misma
   // (ver load()).
@@ -3816,6 +4021,11 @@ void Pet::load() {
   hpLeft = prefs.getUShort("hp", 0);
   avDesde = prefs.getUInt("avd", 0);
   avSeed = prefs.getUInt("avs", 0);
+  {
+    SvAtiv a;
+    if (prefs.getBytes("ativ", &a, sizeof(a)) == sizeof(a) && a.versao == ativ.versao) ativ = a;
+    if (ativ.desde && !expMeta(ativ.item)) ativ.desde = 0;
+  }
   hpSeen = prefs.getUShort("hpsn", 0);
   ppSync();   // partida vieja sin la clave, o moveset cambiado estando apagado
   hpSync();   // idem: sin "hpsn" arranca entero, y si subio de nivel apagado, suma

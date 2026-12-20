@@ -22,7 +22,7 @@ placa.
 6. [Ginásios, regiões e revanche](#6-ginásios-regiões-e-revanche)
 7. [A ficha](#7-a-ficha)
 8. [Pokédex e caçada](#8-pokédex-e-caçada)
-9. [Aventura](#9-aventura)
+9. [Atividades: aventura, Expedição Mega e mineração](#9-atividades)
 10. [Quiz do Professor](#10-quiz-do-professor)
 11. [Conectar duas placas: troca e batalha](#11-conectar-duas-placas-troca-e-batalha)
 12. [Evolução, despedida, fuga e soltar](#12-evolução-despedida-fuga-e-soltar)
@@ -123,7 +123,7 @@ com o que ele precisa.
 | 🍓 Comida | Abre as bagas (veja [Cuidados](#3-cuidados)) |
 | 🥊 Treinar | O minijogo do saco de pancadas ([Treino](#4-treino)) |
 | 🌿 Mato | Procura um Pokémon selvagem para batalhar |
-| 🎒 Aventura | Manda o Pokémon passear ([Aventura](#9-aventura)) |
+| 🗺️ Atividades | Aventura, Expedição Mega e mineração ([Atividades](#9-atividades)) |
 | 🌙 Luz | Apaga a luz para dormir, ou acorda |
 | 🛁 Banho | Limpa as sujeiras e enche a higiene |
 
@@ -441,9 +441,19 @@ caça:
 
 Um visto que não aparece no mato daquela região mostra "Não aparece no mato aqui".
 
-## 9. Aventura
+<a id="9-aventura"></a>
+## 9. Atividades
 
-O botão da mochila manda o titular **passear**. A tela mostra o passeio: ele anda,
+O botão do mapa, na tela inicial, abre o menu **ATIVIDADES** (v1.63).
+
+<p align="center"><img src="img/pt_at_menu.png" width="250" alt="Menu das atividades"></p>
+
+Enquanto qualquer uma destas telas está aberta, o tempo do titular fica parado:
+as barras não caem e ele não acumula descuidos.
+
+### Aventura
+
+Manda o titular **passear**. A tela mostra o passeio: ele anda,
 brinca, encontra outros Pokémon, luta, acha itens e cochila. Enquanto ele está
 fora, as barras não caem.
 
@@ -464,6 +474,62 @@ desligada:
 - **itens**: a cada 40 minutos há um sorteio (no máximo 8): remédios, objetos,
   bolas, pedras e, raramente, uma Mega Stone
   ou a Poção Brilhante.
+
+### Expedição Mega
+
+Três Pokémon das suas **caixas** saem por **8 horas** atrás da Mega Stone que
+**você escolher**, e voltam com fragmentos dela. Com todos os fragmentos, a
+pedra vai para a mochila.
+
+<p align="center">
+<img src="img/pt_at_pedra.png" width="250" alt="Escolher a pedra">
+<img src="img/pt_at_equipe.png" width="250" alt="Escolher quem vai">
+<img src="img/pt_at_fora.png" width="250" alt="Os três a caminho">
+<img src="img/pt_at_volta.png" width="250" alt="Pedra completa">
+</p>
+
+1. **Qual pedra buscar?** Aparecem as pedras dos Pokémon que você já teve. Passe
+   com as setas ou deslizando para os lados, e toque **ESCOLHER**. São **20
+   fragmentos** por pedra, ou **30** se for de um lendário.
+2. **Quem vai?** O jogo já deixa marcados os três melhores. Toque num deles para
+   trocar. Só vai um de cada espécie, então você precisa de três espécies
+   diferentes nas caixas.
+3. Toque **ENVIAR**. O relógio conta mesmo com a placa desligada, e quando eles
+   voltam aparece uma **bolinha vermelha** no botão do mapa.
+
+**As setas verdes** mostram quanto cada um ajuda: uma por ir, mais uma se ele tem
+um dos tipos da Mega, mais uma se está no nível 45 ou acima.
+
+| Setas dos três, somadas | Fragmentos |
+|---|---|
+| 8 ou 9 | 3 |
+| 5 a 7 | 2 |
+| 3 ou 4 | 1 |
+
+Os três continuam na caixa: você pode usá-los enquanto a expedição corre. O
+titular fica em casa, e o tempo dele só para enquanto a tela da expedição está
+aberta, para você poder deixá-la ligada.
+
+### Mineração
+
+Quebre a parede e fique com o que achar. Cada parede esconde 2 ou 3 itens. O
+titular precisa de 30 de energia e gasta 12, como no [treino](#4-treino).
+
+<p align="center">
+<img src="img/pt_at_mina.png" width="250" alt="Mineração">
+<img src="img/pt_at_fim.png" width="250" alt="O que foi achado">
+</p>
+
+- **Picareta** (azul): precisa, e racha pouco a parede.
+- **Marreta** (vermelha): quebra uma área maior, mas racha o **dobro**.
+- A **rachadura** em cima avança a cada golpe. Se chegar ao fim, a parede cai e
+  você fica só com o que já tinha descoberto por inteiro.
+- Os **ferros** cinza não quebram: bata em volta.
+- O **X** sai antes do fim, com dois toques.
+
+Saem Reviver, pedras de evolução, outros itens e o **Fragmento Mega** (até 3 por
+dia), que serve para **qualquer** Mega Stone: na tela de escolher a pedra, toque
+**USAR**.
 
 ## 10. Quiz do Professor
 

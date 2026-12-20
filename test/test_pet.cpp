@@ -2674,8 +2674,10 @@ TEST(quiz_premio, caramelo_sube_uno_y_la_pocion_hace_shiny) {
   CHECK(p.useItem(caramelo));
   CHECK_EQ((int)p.level(), 21);
   CHECK_EQ((int)p.bag[caramelo], 0);
+  CHECK(!p.isShinyRegistered(p.speciesId));
   CHECK(p.useItem(pocion));
   CHECK(p.shiny);
+  CHECK_MSG(p.isShinyRegistered(p.speciesId), "a pocao nao anotou o shiny na Pokedex");
   CHECK_MSG(!p.useItem(pocion), "ya shiny, la segunda no se gasta");
   CHECK_EQ((int)p.bag[pocion], 1);
 }

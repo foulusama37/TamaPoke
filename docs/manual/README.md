@@ -22,7 +22,7 @@ the board.
 6. [Gyms, regions and rematch](#6-gyms-regions-and-rematch)
 7. [The card](#7-the-card)
 8. [Pokédex and hunting](#8-pokédex-and-hunting)
-9. [Adventure](#9-adventure)
+9. [Activities: adventure, Mega Expedition and mining](#9-activities)
 10. [Professor's quiz](#10-professors-quiz)
 11. [Connecting two boards: trade and battle](#11-connecting-two-boards-trade-and-battle)
 12. [Evolution, farewell, running away and release](#12-evolution-farewell-running-away-and-release)
@@ -122,7 +122,7 @@ scene appears. At the bottom are the four bars and the six buttons.
 | 🍓 Food | Opens the berries (see [Care](#3-care)) |
 | 🥊 Train | The punching-bag minigame ([Training](#4-training)) |
 | 🌿 Grass | Looks for a wild Pokémon to battle |
-| 🎒 Adventure | Sends your Pokémon out on a trip ([Adventure](#9-adventure)) |
+| 🗺️ Activities | Adventure, Mega Expedition and mining ([Activities](#9-activities)) |
 | 🌙 Light | Turns the light off to sleep, or wakes it up |
 | 🛁 Bath | Cleans up the mess and fills hygiene |
 
@@ -439,9 +439,19 @@ hunt:
 A seen Pokémon that does not live in that region's grass shows "Not in the grass
 here".
 
-## 9. Adventure
+<a id="9-adventure"></a>
+## 9. Activities
 
-The backpack button sends your main Pokémon out on a **trip**. The screen shows
+The map button on the home screen opens the **ACTIVITIES** menu (v1.63).
+
+<p align="center"><img src="img/en_at_menu.png" width="250" alt="Activities menu"></p>
+
+While any of these screens is open, time stops for your main Pokémon: its bars
+do not drop and no care mistakes are counted.
+
+### Adventure
+
+Sends your main Pokémon out on a **trip**. The screen shows
 the trip: it walks, plays, meets other Pokémon, fights, finds items and naps.
 While it is away, the bars do not drop.
 
@@ -460,6 +470,60 @@ off:
   the summary shows **CAP Lv.X** in yellow. Beat the next gym to raise the cap;
 - **items**: one roll every 40 minutes (at most 8): medicine, held items, balls,
   stones and, rarely, a Mega Stone or the Shiny Potion.
+
+### Mega Expedition
+
+Three Pokémon from your **boxes** leave for **8 hours** to look for the Mega
+Stone **you choose**, and come back with shards of it. Once you have them all,
+the stone goes to your bag.
+
+<p align="center">
+<img src="img/en_at_pedra.png" width="250" alt="Choosing the stone">
+<img src="img/en_at_equipe.png" width="250" alt="Choosing who goes">
+<img src="img/en_at_fora.png" width="250" alt="The three on their way">
+<img src="img/en_at_volta.png" width="250" alt="Stone complete">
+</p>
+
+1. **Which stone?** You see the stones of Pokémon you have owned. Browse with the
+   arrows or by swiping sideways, then tap **CHOOSE**. Each stone takes **20
+   shards**, or **30** for a legendary.
+2. **Who goes?** The best three are already picked. Tap one to swap it. Only one
+   of each species can go, so you need three different species in your boxes.
+3. Tap **SEND**. The clock keeps counting even with the board off, and a **red
+   dot** shows up on the map button when they are back.
+
+**The green arrows** show how much each one helps: one for going, one more if it
+shares a type with the Mega, and one more at level 45 or above.
+
+| Arrows of all three, added up | Shards |
+|---|---|
+| 8 or 9 | 3 |
+| 5 to 7 | 2 |
+| 3 or 4 | 1 |
+
+The three stay in their box, so you can still use them during the expedition.
+Your main Pokémon stays home, and its time only stops while the expedition
+screen is open, so you can leave that screen on.
+
+### Mining
+
+Break the wall and keep what you find. Each wall hides 2 or 3 items. Your main
+Pokémon needs 30 energy and spends 12, as in [training](#4-training).
+
+<p align="center">
+<img src="img/en_at_mina.png" width="250" alt="Mining">
+<img src="img/en_at_fim.png" width="250" alt="What was found">
+</p>
+
+- **Pickaxe** (blue): precise, and cracks the wall only a little.
+- **Hammer** (red): breaks a wider area but cracks the wall **twice** as much.
+- The **crack** at the top grows with every hit. If it reaches the end, the wall
+  collapses and you keep only what you had fully uncovered.
+- The grey **iron** pieces do not break: hit around them.
+- The **X** leaves early, with two taps.
+
+You can find Revives, evolution stones, other items and the **Mega Shard** (up to 3 a
+day), which works for **any** Mega Stone: on the stone screen, tap **USE**.
 
 ## 10. Professor's quiz
 

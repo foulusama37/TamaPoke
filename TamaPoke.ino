@@ -32,6 +32,8 @@
 #include "pvp.h"
 #include "imu.h"
 #include "mimos.h"
+#include "mina.h"        // leva 96: a mineracao
+#include "mina_art.h"
 #include "sdmon.h"
 #include "retratos.h"   // POR_ESPECIES / POR_RANURAS / os estados
 #include "creditos.h"   // quem desenhou o retrato de cada especie
@@ -51,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.62"
+#define FW_VERSION "1.63"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -201,6 +203,14 @@ void drawBattleScene(uint32_t now);
 extern bool avOpen;            // aventura.ino
 void renderAventura();
 void aventuraAbre();
+extern bool atOpen;            // aventura_ativ.ino (leva 96)
+void renderAtividades();
+void atAbre();
+void atTap(int16_t x, int16_t y);
+void atSwipe(int dir);
+void atSwipeV(int dir);
+bool atPronta();
+bool atPasseio();
 void aventuraComeca();
 void btClimaAtras(uint32_t now);
 void btClimaFrente(uint32_t now);
@@ -835,7 +845,9 @@ void loop() {
   uint32_t now = millis();
   // Baixando a atualizacao o bicho fica em pausa: numa rede lenta isso leva
   // minutos, e nao e justo virar fome ou descuido (pedido do dono, leva 86).
-  if (atuPausaBicho()) pet.segura(now);
+  // Com as atividades abertas nao se ve a fome dele nem se pode cuidar:
+  // tempo parado, sem descuidos, igual a aventura (pedido do dono).
+  if (atuPausaBicho() || atOpen) pet.segura(now);
   else pet.update(now);
   // Abandonado: el bicho llama con su grito (cada 15 min, ver pet.h).
   if (pet.tomaAvisoAbandono() && !bt.open) cryPlay((uint16_t)pet.speciesId);
@@ -1112,11 +1124,12 @@ void loop() {
   uint32_t cadencia = renderPeor + 40;
   if (cadencia < suelo) cadencia = suelo;
   if (cadencia > 200) cadencia = 200;
-  if (avOpen && dimStage >= 2) cadencia = 1000;   // aventura no escuro: 1 por segundo
+  const bool passeio = avOpen || atPasseio();
+  if (passeio && dimStage >= 2) cadencia = 1000;   // aventura no escuro: 1 por segundo
   // A AVENTURA E PARA DEIXAR PARADO: com a tela escurecida ou apagada, a
   // musica cala (tocava em laco a noite toda). Num toque a tela acende e
   // homeMusic() a traz de volta.
-  if (avOpen && (screenOff || dimStage >= 1)) musicStop();
+  if (passeio && (screenOff || dimStage >= 1)) musicStop();
   if (!screenOff && now - lastRender >= cadencia) {
     lastRender = now;
     uint32_t t0 = millis();
@@ -1132,7 +1145,7 @@ void updateBrightness(uint32_t now) {
   // los eventos visibles despiertan la pantalla solos
   // Na aventura o bicho de casa nem aparece: um coracao dele pendente nao
   // pode segurar a tela acesa (nem a musica, que cala no escuro).
-  if (!avOpen && (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart())) {
+  if (!avOpen && !atPasseio() && (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart())) {
     lastInteract = now;
   }
   // OJO con esta resta. `now` lo toma loop() en su primera linea;
@@ -2251,7 +2264,7 @@ bool inPetZone(int16_t x, int16_t y) {
 // A tela de casa, com ele acordado e nada por cima. A mesma lista que onTap
 // vai descartando antes de chegar no bicho.
 bool casaLivre() {
-  return !introOpen && !pet.awaitingStarter() && !trocaOpen && !bt.open && !avOpen &&
+  return !introOpen && !pet.awaitingStarter() && !trocaOpen && !bt.open && !avOpen && !atOpen &&
          !mapOpen && !rematchOpen && !galleryOpen && !kbOpen && !clockOpen && !quizOpen &&
          !cardOpen && !gymOpen && !choiceKind && !apagarUntil && !confirmUntil &&
          !feedMenuUntil && !determUntil && !pet.ceremony && !pet.isEgg() &&
@@ -2378,6 +2391,7 @@ bool rematchSwipeV(int dir);
 
 void onSwipeV(int dir) {
   if (introOpen || pet.awaitingStarter() || avOpen) return;  // intro/inicial/aventura
+  if (atOpen) { atSwipeV(dir); return; }
   if (trocaOpen) return;   // a troca sai pelos botoes dela
   if (btBagSwipeV(dir)) return;     // la bolsa del combate: mueve la lista
   if (rematchSwipeV(dir)) return;   // y la de la revancha
@@ -2402,6 +2416,7 @@ void onSwipeV(int dir) {
 // deslizar: dir +1 = hacia la derecha
 void onSwipe(int dir) {
   if (introOpen || pet.awaitingStarter() || avOpen) return;  // intro/inicial/aventura
+  if (atOpen) { atSwipe(dir); return; }
   if (trocaOpen) return;
   if (gymOpen || kbOpen || clockOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar de pagina
@@ -2498,6 +2513,7 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (avOpen && !apagarUntil) { aventuraTap(x, y); return; }
+  if (atOpen && !apagarUntil) { atTap(x, y); return; }
   if (mapOpen) {
     mapTap(x, y);
     return;
@@ -2760,7 +2776,7 @@ void onTap(int16_t x, int16_t y) {
         }
       } else if (i == 3) {
         sfxPlay(SFX_TAP);
-        if (!pet.sleeping) aventuraComeca();
+        if (!pet.sleeping) atAbre();        // leva 96: a aventura esta no menu
       } else if (i == 4) {
         sfxPlay(SFX_TAP);
         pet.toggleLight();
@@ -3652,6 +3668,11 @@ void render() {
   }
   if (avOpen) {                 // a aventura (aventura.ino)
     renderAventura();
+    gfx->flush();
+    return;
+  }
+  if (atOpen) {                 // as atividades (aventura_ativ.ino)
+    renderAtividades();
     gfx->flush();
     return;
   }
@@ -9836,6 +9857,11 @@ void drawButtons() {
     gfx->fillCircle(cx, cy, 19, INK_K);
     gfx->fillCircle(cx, cy, 17, pet.sleeping ? UI_BG_NIGHT : UI_WHITE);
     if (!off) drawBtnIcon(i, cx, cy);
+    // Voltaram da Expedicao Mega: a bolinha, como a da versao nova.
+    if (i == 3 && !off && atPronta()) {
+      gfx->fillCircle(cx + 18, cy - 18, 9, UI_WHITE);
+      gfx->fillCircle(cx + 18, cy - 18, 7, C565(0xe0, 0x30, 0x30));
+    }
     if (sinFuelle) {
       // una tachadura fina: se lee "ahora no" sin tapar el icono
       tintEllipse(cx, cy, 17, 17, 7, 10, true);

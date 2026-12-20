@@ -55,11 +55,20 @@ restyled for the round screen. Credit to both teams and to the graphics
 contributors listed in their own credits (Project Vanguard: `Credits/General
 Development.txt`).
 
+## Mining minigame
+
+The mining activity (v1.63) uses the wall, tool, item and iron graphics of the
+mining minigame in **Pokémon Añil (Definitive Edition)**, reduced for the round
+screen (`tools/gen_mina.py`), and follows its rules. The code here was written
+from scratch. Credit to its team and to the graphics contributors listed in its
+own credits.
+
 ## Ideas
 
 The touch and motion reactions (v1.62: stroking, tickling, hopping, spinning,
 tilting, dizziness) were inspired by [Mu-Muu's TamaPoke fork](https://github.com/Mu-Muu/TamaPoke),
-suggested on Discord by slark s dagonom. The code here was written from scratch.
+suggested on Discord by slark s dagonom. The same fork gave the idea of a mining
+activity (v1.63). The code here was written from scratch.
 
 ## Software / hardware
 

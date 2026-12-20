@@ -271,6 +271,13 @@ enum StrId : uint16_t {
   S_AV_TETO_FMT,       // o resumo da aventura: quem esta no teto nao ganha
   // leva 93: golpe que pega mais de um alvo diz EM QUEM foi eficaz
   S_BM_SUPER_EM, S_BM_POUCO_EM,
+  // leva 96: as atividades (aventura_ativ.ino)
+  S_AT_TITULO, S_AT_AV_SUB, S_AT_EXP, S_AT_EXP_SUB, S_AT_MINA, S_AT_MINA_SUB,
+  S_AT_VOLTA_FMT, S_AT_CHEGOU, S_AT_VOLTAR, S_EX_QUAL, S_EX_FRAG_FMT, S_EX_AJUDA,
+  S_EX_ESCOLHER, S_EX_USAR_FMT, S_EX_JA_TEM, S_EX_SEM_MEGA, S_EX_QUEM, S_EX_GANHO_FMT,
+  S_EX_TRES, S_EX_ENVIAR, S_EX_SEM_CAIXA, S_EX_VOLTARAM, S_EX_COMPLETA, S_EX_MAIS_FMT,
+  S_EX_MOCHILA, S_EX_DE_NOVO, S_MN_FALTAM_FMT, S_MN_TUDO, S_MN_CAIU, S_MN_ACHOU,
+  S_MN_FRAG, S_MN_QUALQUER, S_MN_NADA, S_MN_SAIR,
   STR_COUNT
 };
 

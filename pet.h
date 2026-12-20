@@ -427,8 +427,63 @@ struct AvResumo {
   uint8_t itens[AV_MAX_ITENS] = { 0 };
 };
 
+// A EXPEDICAO MEGA e os fragmentos (leva 96). Tres das caixas saem oito horas
+// atras de UMA megapedra escolhida e voltam com 1 a 3 fragmentos dela; com a
+// conta cheia, a pedra vai para a bolsa. Ninguem sai da caixa de verdade: o
+// que vai e uma copia do numero, entao nao ha o que perder no caminho.
+#define EXP_MIN 480            // quanto dura, em minutos de relogio
+#define EXP_META 20            // fragmentos por pedra
+#define EXP_META_LEG 30        // e a de um lendario
+#define EXP_NIVEL_BOM 45
+#define FRAG_PEDRAS 24         // pedras comecadas ao mesmo tempo
+#define MINA_FRAG_DIA 3        // Fragmentos Mega que a mineracao da por dia
+#define EXP_LISTA 48
+struct ExpCand {
+  int16_t dex = 0;
+  uint8_t nivel = 0;
+  uint8_t nota = 0;            // 1..3
+  bool shiny = false;
+};
+struct ExpResumo {
+  uint8_t item = 0, antes = 0, depois = 0, meta = 0, ganho = 0;
+  bool completa = false;
+  int16_t dex[3] = { 0, 0, 0 };
+};
+// Tal como vai para a NVS ("ativ"): so tipos de tamanho fixo, e a versao.
+struct SvAtiv {
+  uint8_t versao = 1, item = 0, ganho = 0, brilho = 0;   // brilho: bit k = shiny
+  uint32_t desde = 0;
+  int16_t dex[3] = { 0, 0, 0 };
+  uint16_t livres = 0;         // Fragmentos Mega: servem para qualquer pedra
+  uint16_t dia = 0;
+  uint8_t noDia = 0, vago = 0;
+  struct { uint8_t id, n; } frag[FRAG_PEDRAS] = {};
+};
+static_assert(sizeof(SvAtiv) == 68, "SvAtiv mudou: suba a versao e converta");
+
 class Pet {
 public:
+  SvAtiv ativ;
+  static uint8_t expMeta(uint8_t item);              // 0 = nao e megapedra
+  static int16_t expFila(uint8_t item);              // linha de MEGA_TBL, -1 = nenhuma
+  static uint8_t expNota(int16_t dex, uint16_t nivel, uint8_t item);
+  static uint8_t expGanho(uint8_t somaDasNotas);
+  uint8_t fragDe(uint8_t item) const;
+  // Poe `n` na conta da pedra. true = completou (e a pedra ja esta na bolsa).
+  bool fragPoe(uint8_t item, uint8_t n);
+  uint8_t fragUsaLivres(uint8_t item, bool *completou);
+  // As megapedras de quem voce ja teve: as comecadas primeiro, depois as do
+  // time, depois o resto. Devolve quantas.
+  uint8_t expPedras(uint8_t *out, uint8_t max) const;
+  // Os melhores de TODAS as caixas para esta pedra, um por especie.
+  uint8_t expCandidatos(uint8_t item, ExpCand *out, uint8_t max) const;
+  bool expAtiva() const { return ativ.desde != 0; }
+  bool expComeca(uint32_t nowEpoch, uint8_t item, const ExpCand quem[3]);
+  uint16_t expFalta(uint32_t nowEpoch);              // minutos; 0 = ja voltaram
+  bool expRecebe(uint32_t nowEpoch, ExpResumo &r);
+  bool minaComeca();                                 // gasta a energia
+  uint8_t minaFragHoje() const;                      // quantos ainda cabem hoje
+  void minaFim(const uint8_t *ids, uint8_t n);       // 0 = um Fragmento Mega
   // La aventura en curso: desde cuando (epoch, 0 = ninguna) y su semilla.
   uint32_t avDesde = 0, avSeed = 0;
   bool aventuraAtiva() const { return avDesde != 0; }

@@ -229,6 +229,13 @@ static const ExpectedFmt EXPECTED[] = {
   { S_AV_FORA_FMT,     "%s" },
   { S_AV_SUBIU_FMT,    "%lu" },
   { S_AV_TETO_FMT,     "%u" },
+  // leva 96: as atividades
+  { S_AT_VOLTA_FMT, "%s" },
+  { S_EX_FRAG_FMT, "%u,%u" },
+  { S_EX_USAR_FMT, "%u" },
+  { S_EX_GANHO_FMT, "%u" },
+  { S_EX_MAIS_FMT, "%u,%u,%u" },
+  { S_MN_FALTAM_FMT, "%u" },
   { S_BM_SUPER_EM,     "%s" },
   { S_BM_POUCO_EM,     "%s" },
   { S_AV_PROX_FMT,     "%u,%u" },

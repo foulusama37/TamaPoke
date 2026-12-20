@@ -467,6 +467,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "TOPE Nv.%u: gana el pr\242ximo gimnasio",  // S_AV_TETO_FMT
      "\255Es s\243per eficaz contra %s!",  // S_BM_SUPER_EM
      "No es muy eficaz contra %s",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "ACTIVIDADES",  // S_AT_TITULO
+    "tu Pok\202mon sale de paseo",  // S_AT_AV_SUB
+    "EXPEDICION MEGA",  // S_AT_EXP
+    "las cajas buscan una piedra",  // S_AT_EXP_SUB
+    "MINERIA",  // S_AT_MINA
+    "rompe la pared y halla objetos",  // S_AT_MINA_SUB
+    "vuelven en %s",  // S_AT_VOLTA_FMT
+    "\255han vuelto!",  // S_AT_CHEGOU
+    "VOLVER",  // S_AT_VOLTAR
+    "\250QUE PIEDRA BUSCAR?",  // S_EX_QUAL
+    "%u de %u fragmentos",  // S_EX_FRAG_FMT
+    "ayudan m\240s:",  // S_EX_AJUDA
+    "ELEGIR",  // S_EX_ESCOLHER
+    "USAR %u",  // S_EX_USAR_FMT
+    "ya la tienes",  // S_EX_JA_TEM
+    "Captura antes un Pok\202mon que tenga Mega.",  // S_EX_SEM_MEGA
+    "\250QUIEN VA?",  // S_EX_QUEM
+    "8 horas: +%u fragmentos",  // S_EX_GANHO_FMT
+    "elige 3",  // S_EX_TRES
+    "ENVIAR",  // S_EX_ENVIAR
+    "Hacen falta 3 especies en las cajas.",  // S_EX_SEM_CAIXA
+    "\255HAN VUELTO!",  // S_EX_VOLTARAM
+    "\255PIEDRA COMPLETA!",  // S_EX_COMPLETA
+    "+%u fragmentos: %u de %u",  // S_EX_MAIS_FMT
+    "va a la mochila",  // S_EX_MOCHILA
+    "OTRA VEZ",  // S_EX_DE_NOVO
+    "quedan %u",  // S_MN_FALTAM_FMT
+    "\255TODO HALLADO!",  // S_MN_TUDO
+    "\255SE DERRUMBO!",  // S_MN_CAIU
+    "HALLASTE",  // S_MN_ACHOU
+    "Fragmento Mega",  // S_MN_FRAG
+    "sirve para cualquier megapiedra",  // S_MN_QUALQUER
+    "Nada esta vez.",  // S_MN_NADA
+    "\250SALIR?",  // S_MN_SAIR
   },
   // ---------------- EN ----------------
   {
@@ -927,6 +962,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "CAP Lv.%u: beat the next gym",  // S_AV_TETO_FMT
      "It's super effective on %s!",  // S_BM_SUPER_EM
      "It's not very effective on %s",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "ACTIVITIES",  // S_AT_TITULO
+    "your Pok\202mon goes for a walk",  // S_AT_AV_SUB
+    "MEGA EXPEDITION",  // S_AT_EXP
+    "boxed Pok\202mon seek a stone",  // S_AT_EXP_SUB
+    "MINING",  // S_AT_MINA
+    "break the wall, find items",  // S_AT_MINA_SUB
+    "back in %s",  // S_AT_VOLTA_FMT
+    "they are back!",  // S_AT_CHEGOU
+    "BACK",  // S_AT_VOLTAR
+    "WHICH STONE?",  // S_EX_QUAL
+    "%u of %u shards",  // S_EX_FRAG_FMT
+    "who helps most:",  // S_EX_AJUDA
+    "CHOOSE",  // S_EX_ESCOLHER
+    "USE %u",  // S_EX_USAR_FMT
+    "you have it",  // S_EX_JA_TEM
+    "First catch a Pok\202mon that can Mega Evolve.",  // S_EX_SEM_MEGA
+    "WHO GOES?",  // S_EX_QUEM
+    "8 hours: +%u shards",  // S_EX_GANHO_FMT
+    "pick 3",  // S_EX_TRES
+    "SEND",  // S_EX_ENVIAR
+    "You need 3 species in your boxes.",  // S_EX_SEM_CAIXA
+    "THEY ARE BACK!",  // S_EX_VOLTARAM
+    "STONE COMPLETE!",  // S_EX_COMPLETA
+    "+%u shards: %u of %u",  // S_EX_MAIS_FMT
+    "it went to your bag",  // S_EX_MOCHILA
+    "AGAIN",  // S_EX_DE_NOVO
+    "%u left",  // S_MN_FALTAM_FMT
+    "ALL FOUND!",  // S_MN_TUDO
+    "IT COLLAPSED!",  // S_MN_CAIU
+    "YOU FOUND",  // S_MN_ACHOU
+    "Mega Shard",  // S_MN_FRAG
+    "works for any Mega Stone",  // S_MN_QUALQUER
+    "Nothing this time.",  // S_MN_NADA
+    "LEAVE?",  // S_MN_SAIR
   },
   // ---------------- FR ----------------
   {
@@ -1387,6 +1457,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "MAX Niv.%u: bats la prochaine ar\212ne",  // S_AV_TETO_FMT
      "C'est super efficace sur %s !",  // S_BM_SUPER_EM
      "Ce n'est pas tr\212s efficace sur %s...",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "ACTIVIT\220S",  // S_AT_TITULO
+    "ton Pok\202mon part en balade",  // S_AT_AV_SUB
+    "EXP\220DITION M\220GA",  // S_AT_EXP
+    "les bo\214tes cherchent une gemme",  // S_AT_EXP_SUB
+    "MINAGE",  // S_AT_MINA
+    "casse le mur, trouve des objets",  // S_AT_MINA_SUB
+    "retour: %s",  // S_AT_VOLTA_FMT
+    "de retour !",  // S_AT_CHEGOU
+    "RETOUR",  // S_AT_VOLTAR
+    "QUELLE GEMME ?",  // S_EX_QUAL
+    "%u sur %u fragments",  // S_EX_FRAG_FMT
+    "les plus utiles :",  // S_EX_AJUDA
+    "CHOISIR",  // S_EX_ESCOLHER
+    "UTILISER %u",  // S_EX_USAR_FMT
+    "d\202j\205 obtenue",  // S_EX_JA_TEM
+    "Capture d'abord un Pok\202mon qui a une M\202ga.",  // S_EX_SEM_MEGA
+    "QUI PART ?",  // S_EX_QUEM
+    "8 heures : +%u fragments",  // S_EX_GANHO_FMT
+    "choisis-en 3",  // S_EX_TRES
+    "ENVOYER",  // S_EX_ENVIAR
+    "Il faut 3 esp\212ces dans les bo\214tes.",  // S_EX_SEM_CAIXA
+    "DE RETOUR !",  // S_EX_VOLTARAM
+    "GEMME COMPLETE !",  // S_EX_COMPLETA
+    "+%u fragments : %u sur %u",  // S_EX_MAIS_FMT
+    "rang\202e dans le sac",  // S_EX_MOCHILA
+    "ENCORE",  // S_EX_DE_NOVO
+    "reste %u",  // S_MN_FALTAM_FMT
+    "TOUT TROUV\220 !",  // S_MN_TUDO
+    "\220BOULEMENT !",  // S_MN_CAIU
+    "TU AS TROUV\220",  // S_MN_ACHOU
+    "Fragment M\202ga",  // S_MN_FRAG
+    "sert pour toute M\202ga-Gemme",  // S_MN_QUALQUER
+    "Rien cette fois.",  // S_MN_NADA
+    "SORTIR ?",  // S_MN_SAIR
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1852,6 +1957,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "MAX Lv.%u: besiege die n\204chste Arena",  // S_AV_TETO_FMT
      "Das ist sehr effektiv gegen %s!",  // S_BM_SUPER_EM
      "Das ist nicht sehr effektiv gegen %s...",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "AKTIVIT\216TEN",  // S_AT_TITULO
+    "dein Pok\202mon geht spazieren",  // S_AT_AV_SUB
+    "MEGA-EXPEDITION",  // S_AT_EXP
+    "die Boxen suchen einen Stein",  // S_AT_EXP_SUB
+    "BERGBAU",  // S_AT_MINA
+    "Wand brechen, Items finden",  // S_AT_MINA_SUB
+    "zur\201ck in %s",  // S_AT_VOLTA_FMT
+    "zur\201ck!",  // S_AT_CHEGOU
+    "ZUR\232CK",  // S_AT_VOLTAR
+    "WELCHER STEIN?",  // S_EX_QUAL
+    "%u von %u Splittern",  // S_EX_FRAG_FMT
+    "helfen am meisten:",  // S_EX_AJUDA
+    "W\216HLEN",  // S_EX_ESCOLHER
+    "NIMM %u",  // S_EX_USAR_FMT
+    "schon da",  // S_EX_JA_TEM
+    "Fange zuerst ein Pok\202mon mit Mega-Form.",  // S_EX_SEM_MEGA
+    "WER GEHT?",  // S_EX_QUEM
+    "8 Stunden: +%u Splitter",  // S_EX_GANHO_FMT
+    "w\204hle 3",  // S_EX_TRES
+    "LOS!",  // S_EX_ENVIAR
+    "Du brauchst 3 Arten in den Boxen.",  // S_EX_SEM_CAIXA
+    "ZUR\232CK!",  // S_EX_VOLTARAM
+    "STEIN KOMPLETT!",  // S_EX_COMPLETA
+    "+%u Splitter: %u von %u",  // S_EX_MAIS_FMT
+    "ist im Beutel",  // S_EX_MOCHILA
+    "NOCHMAL",  // S_EX_DE_NOVO
+    "noch %u",  // S_MN_FALTAM_FMT
+    "ALLES DA!",  // S_MN_TUDO
+    "EINGEST\232RZT!",  // S_MN_CAIU
+    "GEFUNDEN",  // S_MN_ACHOU
+    "Mega-Splitter",  // S_MN_FRAG
+    "passt f\201r jeden Mega-Stein",  // S_MN_QUALQUER
+    "Diesmal nichts.",  // S_MN_NADA
+    "RAUS?",  // S_MN_SAIR
   },
   // ---------------- IT ----------------
   {
@@ -2312,6 +2452,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "MAX Lv.%u: vinci la prossima palestra",  // S_AV_TETO_FMT
      "E' superefficace su %s!",  // S_BM_SUPER_EM
      "Non \212 molto efficace su %s...",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "ATTIVITA",  // S_AT_TITULO
+    "il tuo Pok\202mon va a spasso",  // S_AT_AV_SUB
+    "SPEDIZIONE MEGA",  // S_AT_EXP
+    "i box cercano una pietra",  // S_AT_EXP_SUB
+    "MINIERA",  // S_AT_MINA
+    "rompi il muro, trova oggetti",  // S_AT_MINA_SUB
+    "tornano in %s",  // S_AT_VOLTA_FMT
+    "tornati!",  // S_AT_CHEGOU
+    "INDIETRO",  // S_AT_VOLTAR
+    "QUALE PIETRA?",  // S_EX_QUAL
+    "%u di %u frammenti",  // S_EX_FRAG_FMT
+    "aiutano di pi\227:",  // S_EX_AJUDA
+    "SCEGLI",  // S_EX_ESCOLHER
+    "USA %u",  // S_EX_USAR_FMT
+    "gi\205 tua",  // S_EX_JA_TEM
+    "Prima cattura un Pok\202mon con la Mega.",  // S_EX_SEM_MEGA
+    "CHI VA?",  // S_EX_QUEM
+    "8 ore: +%u frammenti",  // S_EX_GANHO_FMT
+    "scegline 3",  // S_EX_TRES
+    "INVIA",  // S_EX_ENVIAR
+    "Servono 3 specie nei box.",  // S_EX_SEM_CAIXA
+    "SONO TORNATI!",  // S_EX_VOLTARAM
+    "PIETRA COMPLETA!",  // S_EX_COMPLETA
+    "+%u frammenti: %u di %u",  // S_EX_MAIS_FMT
+    "\212 nella borsa",  // S_EX_MOCHILA
+    "ANCORA",  // S_EX_DE_NOVO
+    "ne restano %u",  // S_MN_FALTAM_FMT
+    "TUTTO TROVATO!",  // S_MN_TUDO
+    "E CROLLATO!",  // S_MN_CAIU
+    "HAI TROVATO",  // S_MN_ACHOU
+    "Frammento Mega",  // S_MN_FRAG
+    "vale per ogni megapietra",  // S_MN_QUALQUER
+    "Niente stavolta.",  // S_MN_NADA
+    "ESCI?",  // S_MN_SAIR
   },
   // ---------------- PT ----------------
   {
@@ -2769,6 +2944,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "TETO Nv.%u: ven\207a o pr\242ximo gin\240sio",  // S_AV_TETO_FMT
      "\220 super eficaz em %s!",  // S_BM_SUPER_EM
      "N\260o \202 muito eficaz em %s",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "ATIVIDADES",  // S_AT_TITULO
+    "o titular vai passear",  // S_AT_AV_SUB
+    "EXPEDI\200\262O MEGA",  // S_AT_EXP
+    "as caixas buscam uma pedra",  // S_AT_EXP_SUB
+    "MINERA\200\262O",  // S_AT_MINA
+    "quebre a parede e ache itens",  // S_AT_MINA_SUB
+    "volta em %s",  // S_AT_VOLTA_FMT
+    "voltaram!",  // S_AT_CHEGOU
+    "VOLTAR",  // S_AT_VOLTAR
+    "QUAL PEDRA BUSCAR?",  // S_EX_QUAL
+    "%u de %u fragmentos",  // S_EX_FRAG_FMT
+    "quem ajuda mais:",  // S_EX_AJUDA
+    "ESCOLHER",  // S_EX_ESCOLHER
+    "USAR %u",  // S_EX_USAR_FMT
+    "voc\210 j\240 tem",  // S_EX_JA_TEM
+    "Capture antes um Pok\202mon que tenha Mega.",  // S_EX_SEM_MEGA
+    "QUEM VAI?",  // S_EX_QUEM
+    "8 horas: +%u fragmentos",  // S_EX_GANHO_FMT
+    "escolha 3",  // S_EX_TRES
+    "ENVIAR",  // S_EX_ENVIAR
+    "Precisa de 3 esp\202cies nas caixas.",  // S_EX_SEM_CAIXA
+    "ELES VOLTARAM!",  // S_EX_VOLTARAM
+    "PEDRA COMPLETA!",  // S_EX_COMPLETA
+    "+%u fragmentos: %u de %u",  // S_EX_MAIS_FMT
+    "foi para a mochila",  // S_EX_MOCHILA
+    "DE NOVO",  // S_EX_DE_NOVO
+    "faltam %u",  // S_MN_FALTAM_FMT
+    "TUDO ACHADO!",  // S_MN_TUDO
+    "A PAREDE CAIU!",  // S_MN_CAIU
+    "ACHADOS",  // S_MN_ACHOU
+    "Fragmento Mega",  // S_MN_FRAG
+    "serve para qualquer megapedra",  // S_MN_QUALQUER
+    "Nada desta vez.",  // S_MN_NADA
+    "SAIR?",  // S_MN_SAIR
   },
   // ---------------- JA ----------------
   {
@@ -3252,6 +3462,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "上限 Lv.%u: つぎの ジムに かとう！",  // S_AV_TETO_FMT
      "%sに こうかは ばつぐんだ！",  // S_BM_SUPER_EM
      "%sに こうかは いまひとつの ようだ",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "あそぶ",  // S_AT_TITULO
+    "ポケモンが おさんぽ",  // S_AT_AV_SUB
+    "メガ たんけん",  // S_AT_EXP
+    "ボックスの なかまが いしさがし",  // S_AT_EXP_SUB
+    "いしほり",  // S_AT_MINA
+    "かべを ほって どうぐさがし",  // S_AT_MINA_SUB
+    "あと %s",  // S_AT_VOLTA_FMT
+    "かえってきた！",  // S_AT_CHEGOU
+    "もどる",  // S_AT_VOLTAR
+    "どの いし？",  // S_EX_QUAL
+    "かけら %u/%u",  // S_EX_FRAG_FMT
+    "とくいな タイプ:",  // S_EX_AJUDA
+    "これにする",  // S_EX_ESCOLHER
+    "つかう %u",  // S_EX_USAR_FMT
+    "もっている",  // S_EX_JA_TEM
+    "メガシンカする ポケモンを つかまえよう。",  // S_EX_SEM_MEGA
+    "だれが いく？",  // S_EX_QUEM
+    "8じかん: かけら +%u",  // S_EX_GANHO_FMT
+    "3びき えらぼう",  // S_EX_TRES
+    "しゅっぱつ",  // S_EX_ENVIAR
+    "ボックスに 3しゅるい ひつよう。",  // S_EX_SEM_CAIXA
+    "かえってきた！",  // S_EX_VOLTARAM
+    "いしが かんせい！",  // S_EX_COMPLETA
+    "かけら +%u: %u/%u",  // S_EX_MAIS_FMT
+    "バッグに いれた",  // S_EX_MOCHILA
+    "もういちど",  // S_EX_DE_NOVO
+    "あと %u",  // S_MN_FALTAM_FMT
+    "ぜんぶ みつけた！",  // S_MN_TUDO
+    "くずれた！",  // S_MN_CAIU
+    "みつけた どうぐ",  // S_MN_ACHOU
+    "メガの かけら",  // S_MN_FRAG
+    "どの メガストーンにも つかえる",  // S_MN_QUALQUER
+    "なにも なかった。",  // S_MN_NADA
+    "やめる？",  // S_MN_SAIR
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3717,6 +3962,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "상한 Lv.%u: 다음 체육관을 이기자!",  // S_AV_TETO_FMT
      "%s에게 효과가 굉장했다!",  // S_BM_SUPER_EM
      "%s에게 효과가 별로인 듯하다...",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "놀이",  // S_AT_TITULO
+    "포켓몬이 산책해요",  // S_AT_AV_SUB
+    "메가 탐험",  // S_AT_EXP
+    "박스 친구들이 돌을 찾아요",  // S_AT_EXP_SUB
+    "채굴",  // S_AT_MINA
+    "벽을 파고 도구를 찾자",  // S_AT_MINA_SUB
+    "%s 후 귀환",  // S_AT_VOLTA_FMT
+    "돌아왔다!",  // S_AT_CHEGOU
+    "뒤로",  // S_AT_VOLTAR
+    "어떤 돌을?",  // S_EX_QUAL
+    "조각 %u/%u",  // S_EX_FRAG_FMT
+    "잘 찾는 타입:",  // S_EX_AJUDA
+    "선택",  // S_EX_ESCOLHER
+    "사용 %u",  // S_EX_USAR_FMT
+    "보유 중",  // S_EX_JA_TEM
+    "먼저 메가진화하는 포켓몬을 잡자.",  // S_EX_SEM_MEGA
+    "누가 갈까?",  // S_EX_QUEM
+    "8시간: 조각 +%u",  // S_EX_GANHO_FMT
+    "3마리 고르자",  // S_EX_TRES
+    "출발",  // S_EX_ENVIAR
+    "박스에 3종류가 필요해요.",  // S_EX_SEM_CAIXA
+    "돌아왔다!",  // S_EX_VOLTARAM
+    "돌 완성!",  // S_EX_COMPLETA
+    "조각 +%u: %u/%u",  // S_EX_MAIS_FMT
+    "가방에 넣었다",  // S_EX_MOCHILA
+    "한 번 더",  // S_EX_DE_NOVO
+    "남은 수 %u",  // S_MN_FALTAM_FMT
+    "다 찾았다!",  // S_MN_TUDO
+    "무너졌다!",  // S_MN_CAIU
+    "찾은 도구",  // S_MN_ACHOU
+    "메가 조각",  // S_MN_FRAG
+    "모든 메가스톤에 쓸 수 있다",  // S_MN_QUALQUER
+    "이번엔 없다.",  // S_MN_NADA
+    "그만?",  // S_MN_SAIR
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -4270,6 +4550,41 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
      "\217\220\205\204\205\213 \223\340.%u: \257\256\241\245\244\250\342\245 \341\253\245\244\343\356\351\250\251 \341\342\240\244\250\256\255",  // S_AV_TETO_FMT
      "\221\343\257\245\340\355\344\344\245\252\342\250\242\255\256 \257\340\256\342\250\242 %s!",  // S_BM_SUPER_EM
      "\215\245 \256\347\245\255\354 \355\344\344\245\252\342\250\242\255\256 \257\340\256\342\250\242 %s",  // S_BM_POUCO_EM
+    // leva 96: atividades, Expedicao Mega e mineracao
+    "\207\200\215\237\222\210\237",  // S_AT_TITULO
+    "\257\256\252\245\254\256\255 \250\244\361\342 \243\343\253\357\342\354",  // S_AT_AV_SUB
+    "\214\205\203\200-\217\216\225\216\204",  // S_AT_EXP
+    "\241\256\252\341\353 \250\351\343\342 \252\240\254\245\255\354",  // S_AT_EXP_SUB
+    "\220\200\221\212\216\217\212\210",  // S_AT_MINA
+    "\340\240\247\241\245\251 \341\342\245\255\343, \255\240\251\244\250 \242\245\351\250",  // S_AT_MINA_SUB
+    "\245\351\361 %s",  // S_AT_VOLTA_FMT
+    "\242\245\340\255\343\253\250\341\354!",  // S_AT_CHEGOU
+    "\215\200\207\200\204",  // S_AT_VOLTAR
+    "\212\200\212\216\211 \212\200\214\205\215\234?",  // S_EX_QUAL
+    "\256\341\252\256\253\252\250: %u \250\247 %u",  // S_EX_FRAG_FMT
+    "\253\343\347\350\245 \242\341\245\243\256:",  // S_EX_AJUDA
+    "\202\233\201\220\200\222\234",  // S_EX_ESCOLHER
+    "\204\200\222\234 %u",  // S_EX_USAR_FMT
+    "\343\246\245 \245\341\342\354",  // S_EX_JA_TEM
+    "\221\255\240\347\240\253\240 \257\256\251\254\240\251 \257\256\252\245\254\256\255\240 \341 \254\245\243\240-\344\256\340\254\256\251.",  // S_EX_SEM_MEGA
+    "\212\222\216 \210\204\360\222?",  // S_EX_QUEM
+    "8 \347\240\341\256\242: \256\341\252\256\253\252\250 +%u",  // S_EX_GANHO_FMT
+    "\242\353\241\245\340\250 \342\340\256\250\345",  // S_EX_TRES
+    "\202 \217\223\222\234",  // S_EX_ENVIAR
+    "\215\343\246\255\256 3 \242\250\244\240 \242 \241\256\252\341\240\345.",  // S_EX_SEM_CAIXA
+    "\202\205\220\215\223\213\210\221\234!",  // S_EX_VOLTARAM
+    "\212\200\214\205\215\234 \203\216\222\216\202!",  // S_EX_COMPLETA
+    "+%u: %u \250\247 %u",  // S_EX_MAIS_FMT
+    "\343\246\245 \242 \341\343\254\252\245",  // S_EX_MOCHILA
+    "\205\231\360 \220\200\207",  // S_EX_DE_NOVO
+    "\256\341\342\240\253\256\341\354 %u",  // S_MN_FALTAM_FMT
+    "\202\221\360 \215\200\211\204\205\215\216!",  // S_MN_TUDO
+    "\216\201\202\200\213!",  // S_MN_CAIU
+    "\215\200\225\216\204\212\210",  // S_MN_ACHOU
+    "\214\245\243\240-\256\341\252\256\253\256\252",  // S_MN_FRAG
+    "\257\256\244\345\256\244\250\342 \253\356\241\256\254\343 \254\245\243\240-\252\240\254\255\356",  // S_MN_QUALQUER
+    "\202 \355\342\256\342 \340\240\247 \255\250\347\245\243\256.",  // S_MN_NADA
+    "\202\233\211\222\210?",  // S_MN_SAIR
   },
 };
 

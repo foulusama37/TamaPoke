@@ -5046,6 +5046,31 @@ uint32_t pvpRestaMs();
 void radioFantasmaCala(bool s);
 void radioFantasmaHashErrado(bool s);
 
+// as atividades (leva 96)
+#include "../mina_art.h"
+static uint8_t MINA_TBLT(uint8_t q) { return MINA_TBL[q].id; }
+static constexpr uint16_t C565T(int r, int g, int b) { return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)); }
+uint32_t rtcEpoch();
+#include "../mina.h"
+extern bool atOpen, mnMarreta;
+extern uint8_t atTela, atPedra, atQual, atNCand, atPag;
+extern int8_t atEsc[3];
+extern uint32_t mnSair;
+extern Mina mina;
+void atFecha();
+void atTap(int16_t x, int16_t y);
+bool atPronta();
+// Acerta o relogio sem que o loop() o "corrija" por ter saltado.
+static void relogioT(uint32_t e) {
+  mockSetEpoch(e);
+  pet.lastSeenEpoch = e;
+}
+// Pelo menu, como se joga: o botao do mapa e depois o primeiro cartao.
+static void abreAventuraT() {
+  onTap(270, 419);
+  onTap(233, 139);
+}
+
 enum { TQ_FUERA = 0, TQ_NADA = 1, TQ_CIERRA = 2, TQ_ACCION = 3 };
 
 static uint32_t fnvT(uint32_t h, const void *p, size_t n) {
@@ -5080,6 +5105,8 @@ static uint32_t huellaDelEstado() {
   HV(pvpTem); HV(pvpDesistirAte);
   // a dupla (leva 92): a fase, de quem e a vez e o que ja escolhi
   HV(dp.on); HV(dp.fase); HV(dp.vez); HV(dp.sel); HV(dp.repoe);
+  HV(atOpen); HV(atTela); HV(atPedra); HV(atQual); HV(atPag); HV(atEsc); HV(mnMarreta); HV(mnSair);
+  h = fnvT(h, mina.terra, sizeof(mina.terra)); HV(mina.golpes);
   HV(dp.d.escolheu[0]); HV(dp.d.alvo[0]); HV(dp.d.slot[0]); HV(dp.d.campo); HV(dp.d.troca[0]); HV(dp.d.item[0]); HV(dp.d.mega[0]);
   // o Wi-Fi (leva 85): o passo, a senha sendo escrita, a rede e o fuso
   HV(redeTela); HV(senhaLen); HV(senhaCamada);
@@ -5125,6 +5152,10 @@ static void todoCerradoT() {
   // Os guioes tocam por coordenada, e agora um deles acerta a mochila.
   avOpen = false;
   pet.avDesde = 0;
+  atFecha(); atTela = 0; atPag = 0; mnMarreta = false; mnSair = 0;
+  atPedra = atQual = 0; mina = Mina();
+  for (int8_t &e : atEsc) e = -1;
+  pet.ativ.desde = 0;
   cardOpen = false; kbOpen = false; galleryOpen = false; galleryDetail = 0;
   galleryVer = 0; mapOpen = false; rematchOpen = false; clockOpen = false;
   manualQrOpen = false;
@@ -5183,6 +5214,40 @@ static void duplaMontaT(uint8_t fase) {
     dp.repoe = 1;
     dp.fase = DF_REPOE;
   }
+}
+
+static uint8_t pedraDeT(int16_t base) {
+  for (uint16_t i = 1; i < ITEM_COUNT; i++) {
+    const int16_t f = Pet::expFila((uint8_t)i);
+    if (f >= 0 && MEGA_TBL[f].base == base) return (uint8_t)i;
+  }
+  return 0;
+}
+// As atividades para o mapa de toques, sem reler as 32 caixas a cada ponto.
+static void ativT(uint8_t tela) {
+  static bool lida = false;
+  atOpen = true;
+  atTela = 0;
+  if (tela == 5) {
+    pet.energy = 100;
+    atTap(233, 315);
+    mina.nova(5, 2);
+    return;
+  }
+  pet.registerSpecies(6, false);
+  pet.registerSpecies(94, false);
+  pet.registerSpecies(15, false);
+  atTap(233, 227);
+  if (tela == 3) {
+    ExpCand q[3];
+    q[0].dex = 16; q[1].dex = 10; q[2].dex = 11;
+    pet.expComeca(rtcEpoch(), pedraDeT(6), q);
+  }
+  if (tela == 2 && !lida) { atTap(233, 400); lida = atNCand >= 5; }
+  if (tela == 2) for (int8_t k = 0; k < 3; k++) atEsc[k] = k;
+  else for (int8_t &e : atEsc) e = -1;
+  atPag = 0;
+  atTela = tela;
 }
 
 struct PantallaT {
@@ -5541,6 +5606,12 @@ static std::vector<PantallaT> pantallasT() {
                   dp.vs = true; bt.pvp = true; pvpEu = 0; pvpPonto = PT_TURNO; pvpPrecisa = 3; pvpTem = 0; pvpDesistirAte = 0;
                   pvpRegras = (uint8_t)(duRegras(DF_1V1, DI_LIVRE) | DR_DUPLA); pvpAbertoEm = millis();
                 }, nullptr });
+  // leva 96: as atividades. "Fechar" e voltar um passo.
+  v.push_back({ "at_menu", false, []() { atOpen = true; atTela = 0; }, []() { atFecha(); } });
+  v.push_back({ "at_pedra", false, []() { ativT(1); pet.ativ.livres = 4; }, []() { atTela = 0; } });
+  v.push_back({ "at_equipe", false, []() { ativT(2); }, []() { atTela = 1; } });
+  v.push_back({ "at_fora", false, []() { ativT(3); }, nullptr });
+  v.push_back({ "at_mina", false, []() { ativT(5); }, nullptr });
   // leva 91: o selo de versao nova na tela inicial
   v.push_back({ "casa_versao_nova", false, []() {
                   releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
@@ -6246,7 +6317,6 @@ extern AvResumo avRes;
 extern int8_t avFixoClima;
 void aventuraAbre();
 void aventuraMede(int16_t dex, int *alto, int *largo);
-uint32_t rtcEpoch();
 extern uint8_t achPage;
 
 // Um titular com time e caixa, para o que a cena precisa.
@@ -6265,7 +6335,7 @@ TEST(aventura_ui, o_botao_da_casa_abre_e_finish_mostra_o_resumo) {
   pet.sleeping = false;
   avanza(200);
   mockSetEpoch(1760000000);
-  onTap(270, 419);                     // a mochila, o quarto botao
+  abreAventuraT();
   CHECK_MSG(avOpen && pet.aventuraAtiva(), "o botao nao abriu a aventura");
   avanza(300);
   // tocar no meio nao acaba a aventura
@@ -6424,10 +6494,8 @@ TEST(casa, os_seis_botoes_fazem_cada_um_o_seu) {
   CHECK_MSG(feedMenuUntil != 0, "o primeiro nao abriu a comida");
   feedMenuUntil = 0;
   onTap(270, 419);
-  CHECK_MSG(avOpen, "o quarto nao abriu a aventura");
-  AvResumo r;
-  pet.aventuraFim(rtcEpoch(), r);
-  avOpen = false;
+  CHECK_MSG(atOpen && atTela == 0, "o quarto nao abriu as atividades");
+  atFecha();
   bool luz = pet.sleeping;
   onTap(339, 390);
   CHECK_MSG(pet.sleeping != luz, "o quinto nao mexeu na luz");
@@ -9151,7 +9219,7 @@ TEST(manual, as_fotos_do_manual) {
   // ---- a aventura
   pet.avDesde = 0;
   mockSetEpoch(1760000000);
-  onTap(270, 419);
+  abreAventuraT();
   avanza(1500);
   fotoMan("aventura");
   mockSetEpoch(1760000000 + 3 * 3600);
@@ -9489,7 +9557,7 @@ static void corpo73_a_aventura() {
   mockSetEpoch(1760000000);
   pet.avDesde = 0;
   mockTextoTodoReset();
-  onTap(270, 419);
+  abreAventuraT();
   avanza(600);
   CHECK_MSG(avOpen, "premissa: a aventura abriu");
   confere73("aventura", { S_AV_TERMINAR });
@@ -9503,7 +9571,7 @@ static void corpo73_a_aventura() {
   pet.exp = Pet::expForLevel(5);
   pet.avDesde = 0;
   avanza(200);
-  onTap(270, 419);
+  abreAventuraT();
   avanza(600);
   mockSetEpoch(1760000000 + 8 * 3600);
   mockTextoTodoReset();
@@ -9521,7 +9589,7 @@ static void corpo73_a_aventura() {
   memset(pet.badgesIn, 0, sizeof(pet.badgesIn));
   pet.exp = Pet::expForLevel(pet.levelCap());
   avanza(200);
-  onTap(270, 419);
+  abreAventuraT();
   avanza(600);
   mockSetEpoch(1760000000 + 9 * 3600);
   mockTextoTodoReset();
@@ -9589,6 +9657,388 @@ TEST(telas73, a_aventura) {
   lang73 = LANG_PT;
 }
 
+static void corpo73_as_atividades() {
+  abre73();
+  const std::string L = std::to_string((int)gLang);
+  auto foto = [&](const char *n) { volcaPantalla((std::string("at_") + n + "_" + L).c_str()); };
+  relogioT(1760000000);
+  pet.energy = 100;
+  pet.ativ = SvAtiv();
+  for (int16_t d : { 6, 94, 15, 208, 150 }) pet.registerSpecies(d, false);
+  mockTextoTodoReset();
+  onTap(270, 419);
+  avanza(300);
+  confere73("atividades", { S_AT_TITULO, S_AVENTURA, S_AT_AV_SUB, S_AT_EXP, S_AT_EXP_SUB, S_AT_MINA, S_AT_MINA_SUB, S_BACK });
+  foto("menu");
+  // escolher a pedra
+  pet.ativ.livres = 3;
+  pet.fragPoe(pedraDeT(94), 12);
+  mockTextoTodoReset();
+  onTap(233, 227);
+  avanza(400);
+  CHECK_EQ((int)atTela, 1);
+  CHECK_EQ((int)atPedra, (int)pedraDeT(94));
+  confere73("pedra", { S_EX_QUAL, S_EX_FRAG_FMT, S_EX_AJUDA, S_EX_ESCOLHER, S_EX_USAR_FMT });
+  foto("pedra");
+  pet.bag[atPedra] = 1;
+  mockTextoTodoReset();
+  avanza(200);
+  confere73("pedra que ja tem", { S_EX_JA_TEM });
+  foto("pedra_tem");
+  // a equipe
+  mockTextoTodoReset();
+  onTap(233, 400);
+  avanza(300);
+  CHECK_EQ((int)atTela, 2);
+  confere73("equipe", { S_EX_QUEM, S_EX_GANHO_FMT, S_EX_ENVIAR });
+  foto("equipe");
+  mockTextoTodoReset();
+  onTap(133, 106);
+  avanza(200);
+  confere73("equipe de dois", { S_EX_TRES });
+  foto("equipe_dois");
+  onTap(233, 170);
+  // enviar
+  mockTextoTodoReset();
+  onTap(233, 400);
+  avanza(600);
+  CHECK_MSG(atTela == 3 && pet.expAtiva(), "nao partiram");
+  confere73("fora", { S_AT_VOLTA_FMT, S_AT_VOLTAR });
+  foto("fora");
+  onTap(233, 400);
+  mockTextoTodoReset();
+  avanza(300);
+  confere73("menu com eles fora", { S_AT_VOLTA_FMT });
+  foto("menu_fora");
+  relogioT(1760000000 + 9 * 3600);
+  mockTextoTodoReset();
+  avanza(2400);
+  confere73("menu com eles de volta", { S_AT_CHEGOU });
+  foto("menu_volta");
+  mockTextoTodoReset();
+  onTap(233, 227);
+  avanza(1700);
+  CHECK_EQ((int)atTela, 4);
+  confere73("volta", { S_EX_VOLTARAM, S_EX_MAIS_FMT, S_EX_DE_NOVO });
+  foto("volta");
+  // completar com os Fragmentos Mega
+  onTap(233, 400);
+  CHECK_EQ((int)atTela, 1);
+  pet.ativ.livres = 20;
+  pet.bag[atPedra] = 0;
+  onTap(316, 214);
+  avanza(300);
+  CHECK_EQ((int)atTela, 4);
+  mockTextoTodoReset();
+  avanza(1700);
+  CHECK_EQ((int)pet.bag[pedraDeT(94)], 1);
+  confere73("completa", { S_EX_COMPLETA, S_EX_MOCHILA });
+  foto("completa");
+  // sem pokemon nas caixas, e sem nenhuma mega a vista
+  for (uint8_t i = 0; i < BANK_SLOTS; i++) pet.bank[i] = StoredMon{};
+  onTap(233, 400);
+  onTap(233, 400);
+  mockTextoTodoReset();
+  avanza(200);
+  if (atNCand < 3) confere73("sem caixa", { S_EX_SEM_CAIXA });
+  foto("sem_caixa");
+  atTela = 1;
+  atPedra = 0;
+  mockTextoTodoReset();
+  avanza(200);
+  confere73("sem megas", { S_AT_VOLTAR });
+  if (!LANG_IS_CJK(gLang)) {             // sai em duas linhas: compara sem espacos
+    auto junto = [](std::string s) { s.erase(std::remove(s.begin(), s.end(), ' '), s.end()); return s; };
+    CHECK_MSG(junto(mockTextoTodo()).find(junto(comoSai73(T(S_EX_SEM_MEGA)))) != std::string::npos,
+              std::string("[") + NOME73[lang73] + "] sem megas: frase cortada");
+  }
+  foto("sem_mega");
+  // a mineracao
+  atTela = 0;
+  pet.energy = 0;
+  mockTextoTodoReset();
+  avanza(200);
+  confere73("menu cansado", { S_GYM_TIRED });
+  foto("menu_cansado");
+  onTap(233, 315);
+  CHECK_MSG(atTela == 0, "minerou sem energia");
+  pet.energy = 100;
+  mockTextoTodoReset();
+  onTap(233, 315);
+  CHECK_EQ((int)atTela, 5);
+  mina.nova(5, 2);
+  avanza(200);
+  confere73("mina", { S_MN_FALTAM_FMT });
+  mockTextoTodoReset();
+  onTap(328, 398);
+  avanza(100);
+  confere73("mina, sair", { S_MN_SAIR });
+  foto("mina_sair");
+  for (int i = 0; i < 60 && !mina.caiu(); i++) { onTap(90, 120); avanza(150); }
+  mockTextoTodoReset();
+  avanza(900);
+  confere73("mina caiu", { S_MN_CAIU });
+  foto("mina_caiu");
+  mockTextoTodoReset();
+  avanza(2000);
+  CHECK_EQ((int)atTela, 6);
+  confere73("mina sem nada", { S_MN_ACHOU, S_MN_NADA, S_AT_VOLTAR });
+  foto("fim_nada");
+  onTap(233, 400);
+  pet.energy = 100;
+  onTap(233, 315);
+  mina.nova(5, 0);
+  memset(mina.terra, 0, sizeof(mina.terra));
+  mina.terra[0][0] = 1;
+  mina.obj[0].q = 5;                    // o Fragmento Mega
+  mockTextoTodoReset();
+  onTap(90, 120);
+  avanza(900);
+  if (mina.acabou()) confere73("mina limpa", { S_MN_TUDO });
+  foto("mina_tudo");
+  mockTextoTodoReset();
+  avanza(2000);
+  confere73("mina com tudo", { S_MN_FRAG, S_MN_QUALQUER });
+  foto("fim");
+  pet.ativ = SvAtiv();
+  mockSetEpoch(1758700000);
+  fecha73();
+}
+TEST(telas73, as_atividades) {
+  for (int li = 0; li < LANG_COUNT; li++) {
+    lang73 = (Lang)li;
+    corpo73_as_atividades();
+  }
+  lang73 = LANG_PT;
+}
+
+// "fica com a tela mostrando, nao pode contar os cares, igual a aventura"
+TEST(ativ_ui, com_a_tela_aberta_nao_ha_fome_nem_descuidos) {
+  extern uint8_t dimStage;
+  for (int caso = 0; caso < 3; caso++) {        // 0 expedicao, 1 mina, 2 casa (premissa)
+    preparaElMundoT();
+    relogioT(1760000000);
+    pet.fullness = pet.joy = pet.hygiene = 60;
+    pet.energy = 100;
+    pet.ativ = SvAtiv();
+    if (caso < 2) {
+      onTap(270, 419);
+      if (caso == 0) {
+        ExpCand q[3];
+        q[0].dex = 1; q[1].dex = 4; q[2].dex = 7;
+        CHECK(pet.expComeca(1760000000, pedraDeT(6), q));
+      }
+      onTap(233, caso ? 315 : 227);
+      CHECK_EQ((int)atTela, caso ? 5 : 3);
+    }
+    const uint8_t en = pet.energy, care = pet.careMistakes;
+    const uint32_t idade = pet.ageMinutes;
+    avanza(PET_TICK_MS * 5 + 500, 100);
+    if (caso == 2) {
+      CHECK_MSG(pet.fullness < 60 && pet.ageMinutes > idade, "premissa: em casa o tempo corre");
+      continue;
+    }
+    CHECK_EQ((int)pet.fullness, 60);
+    CHECK_EQ((int)pet.joy, 60);
+    CHECK_EQ((int)pet.hygiene, 60);
+    CHECK_EQ((int)pet.energy, (int)en);
+    CHECK_EQ((int)pet.careMistakes, (int)care);
+    CHECK_EQ((long)pet.ageMinutes, (long)idade);
+    // e ao fechar nao cobra de uma vez o que ficou parado
+    atFecha();
+    avanza(1000);
+    CHECK_MSG(pet.ageMinutes <= idade + 1, "fechar cobrou o tempo parado");
+  }
+  todoCerradoT();
+}
+
+// A mineracao jogada com o dedo: ferramenta, golpe, saida em dois toques e o
+// premio uma vez so.
+TEST(ativ_ui, minerar_paga_uma_vez_e_sair_pede_dois_toques) {
+  preparaElMundoT();
+  pet.energy = 100;
+  pet.ativ = SvAtiv();
+  memset(pet.bag, 0, sizeof(pet.bag));
+  onTap(270, 419);
+  onTap(233, 315);
+  CHECK_EQ((int)atTela, 5);
+  CHECK_MSG(pet.energy < 100, "nao gastou energia");
+  mina.nova(5, 2);
+  avanza(200);
+  onTap(90, 120);
+  CHECK_EQ((int)mina.golpes, 1);
+  onTap(90, 120);
+  CHECK_MSG(mina.golpes == 1, "o mesmo toque contou duas vezes");
+  avanza(160);
+  onTap(233, 398);
+  CHECK_MSG(mnMarreta, "a marreta nao pegou");
+  onTap(90, 120);
+  CHECK_EQ((int)mina.golpes, 3);
+  volcaPantalla("at_mina_jogo");
+  onSwipe(1);
+  onSwipeV(-1);
+  onSwipeV(1);
+  CHECK_MSG(atOpen && atTela == 5, "um gesto tirou da mina");
+  onTap(328, 398);
+  CHECK_MSG(atTela == 5, "um toque so saiu");
+  avanza(3000);
+  onTap(328, 398);
+  CHECK_MSG(atTela == 5, "o segundo toque veio tarde demais e saiu");
+  mina.obj[0].achado = true;
+  mina.obj[0].ferro = false;
+  mina.obj[0].q = 0;                    // um Revive
+  onTap(328, 398);
+  CHECK_EQ((int)atTela, 6);
+  CHECK_EQ((int)pet.bag[33], 1);
+  avanza(500);
+  onTap(233, 400);
+  onTap(233, 400);
+  CHECK_EQ((int)pet.bag[33], 1);
+  todoCerradoT();
+}
+
+TEST(ativ_ui, a_bolinha_da_casa_so_quando_voltaram) {
+  mundoDaAventura(59);               // nao evolui: a animacao tapa a casa
+  for (int i = 0; i < 400 && pet.evolving(); i++) avanza(100);
+  CHECK_MSG(!pet.evolving(), "premissa: a casa esta a vista");
+  relogioT(1760000000);
+  ExpCand q[3];
+  q[0].dex = 1; q[1].dex = 4; q[2].dex = 7;
+  CHECK(pet.expComeca(1760000000, pedraDeT(6), q));
+  avanza(2500);
+  CHECK(!atPronta());
+  const int W = gfx->width();
+  auto vermelho = [&]() { return gfx->getFramebuffer()[401 * W + 288] == C565T(0xe0, 0x30, 0x30); };
+  CHECK_MSG(!vermelho(), "bolinha antes da hora");
+  relogioT(1760000000 + 8 * 3600);
+  avanza(2500);
+  CHECK(atPronta());
+  CHECK_MSG(vermelho(), "voltaram e a casa nao avisa");
+  volcaPantalla("at_casa_bolinha");
+  mockSetEpoch(1758700000);
+  todoCerradoT();
+}
+
+// O card game da lista: rodar pedras e paginas nas duas pontas.
+TEST(ativ_ui, rodar_as_pedras_da_a_volta_e_deslizar_tambem) {
+  preparaElMundoT();
+  for (int16_t d : { 6, 94, 15 }) pet.registerSpecies(d, false);
+  onTap(270, 419);
+  onTap(233, 227);
+  avanza(100);
+  const uint8_t p0 = atPedra;
+  onTap(44, 206);
+  const uint8_t ult = atPedra;
+  CHECK_MSG(ult != p0, "a seta da esquerda nao andou");
+  onTap(422, 206);
+  CHECK_EQ((int)atPedra, (int)p0);
+  onSwipe(1);
+  CHECK_EQ((int)atPedra, (int)ult);
+  onSwipe(-1);
+  CHECK_EQ((int)atPedra, (int)p0);
+  onTap(233, 400);
+  CHECK_EQ((int)atTela, 2);
+  CHECK_MSG(atEsc[0] == 0 && atEsc[2] == 2, "nao vieram os tres melhores");
+  onTap(233, 170 + 3 * 44);            // um quarto: nao cabe
+  CHECK_EQ((int)atEsc[2], 2);
+  onTap(333, 106);                     // tira o terceiro
+  CHECK_EQ((int)atEsc[2], -1);
+  onTap(233, 400);
+  CHECK_MSG(atTela == 2 && !pet.expAtiva(), "partiram so dois");
+  onTap(233, 170 + 3 * 44);
+  CHECK_EQ((int)atEsc[2], 3);
+  onSwipe(-1);
+  CHECK_EQ((int)atPag, 1);
+  onSwipe(1);
+  onSwipe(1);
+  CHECK_EQ((int)atPag, 0);
+  onSwipeV(-1);
+  CHECK_EQ((int)atTela, 1);
+  onSwipeV(-1);
+  onSwipeV(-1);
+  CHECK_MSG(!atOpen, "deslizar para cima nao fechou o menu");
+  todoCerradoT();
+}
+
+// Os GIFs das atividades, jogados pelo dedo (so a pedido: TAMA_FILME=1).
+TEST(filme96, uma_expedicao_e_uma_parede) {
+  if (!getenv("TAMA_FILME")) return;
+  mundoDaAventura(59);
+  // com TAMA_MANUAL=pt|en tira tambem as fotos das atividades do manual
+  const char *qual = getenv("TAMA_MANUAL");
+  manLingua = qual ? qual : "pt";
+  auto retrato = [&](const char *nome) { if (qual) fotoMan(nome); };
+  setLang(manLingua == "en" ? LANG_EN : LANG_PT);
+  applyLangFont();
+  relogioT(1760000000);
+  pet.ativ = SvAtiv();
+  pet.energy = 100;
+  for (int16_t d : { 445, 94, 59 }) pet.registerSpecies(d, false);
+  const int16_t C[6] = { 373, 450, 208, 350, 142, 94 };
+  for (uint8_t i = 0; i < BANK_SLOTS; i++) pet.bank[i] = StoredMon{};
+  for (uint8_t k = 0; k < 6; k++) { pet.bank[k].species = C[k]; pet.bank[k].exp = Pet::expForLevel((uint16_t)(58 - k * 3)); }
+  pet.bag[pedraDeT(445)] = 0;
+  pet.fragPoe(pedraDeT(445), 17);
+  int n = 0;
+  auto grava = [&](const char *q, int quadros) {
+    for (int i = 0; i < quadros; i++) {
+      avanza(100);
+      char r[60];
+      snprintf(r, sizeof(r), "f96_%s_%03d", q, n++);
+      volcaPantalla(r);
+    }
+  };
+  grava("exp", 6);
+  onTap(270, 419); grava("exp", 14); retrato("at_menu");
+  onTap(233, 227); grava("exp", 22);
+  CHECK_EQ((int)atPedra, (int)pedraDeT(445));
+  retrato("at_pedra");
+  onTap(233, 400); grava("exp", 10);
+  onTap(333, 106); grava("exp", 8);
+  onTap(233, 170 + 2 * 44); grava("exp", 10);
+  retrato("at_equipe");
+  onTap(233, 400); grava("exp", 30); retrato("at_fora");
+  onTap(233, 400); grava("exp", 10);
+  onTap(233, 440); grava("exp", 4);
+  relogioT(1760000000 + 8 * 3600 + 300); avanza(1200); grava("exp", 10);
+  onTap(270, 419); grava("exp", 10);
+  onTap(233, 227); grava("exp", 40); retrato("at_volta");
+  CHECK_EQ((int)pet.bag[pedraDeT(445)], 1);
+  todoCerradoT();
+  n = 0;
+  pet.energy = 100;
+  onTap(270, 419); grava("mina", 8);
+  onTap(233, 315);
+  for (uint32_t s = 1; s < 300; s++) {   // uma parede com um Fragmento Mega
+    mina.nova(s, 2);
+    bool f = false;
+    for (uint8_t k = 0; k < mina.nObj; k++) if (!mina.obj[k].ferro && !MINA_TBLT(mina.obj[k].q)) f = true;
+    if (f && mina.faltam() == 2) break;
+  }
+  grava("mina", 6);
+  for (int g = 0; g < 45 && !mina.acabou(); g++) {
+    int bx = 0, by = 0, melhor = -1;
+    for (int y = 0; y < MINA_H; y++)
+      for (int x = 0; x < MINA_W; x++) {
+        int v = 0;
+        for (uint8_t k = 0; k < mina.nObj; k++)
+          if (!mina.obj[k].ferro && !mina.obj[k].achado && mina.ocupa(mina.obj[k], x, y)) v = mina.terra[y][x];
+        if (v > melhor) { melhor = v; bx = x; by = y; }
+      }
+    if (g == 4) { onTap(233, 398); grava("mina", 3); }
+    if (g == 8) { onTap(138, 398); grava("mina", 3); }
+    onTap((int16_t)(73 + bx * 32 + 16), (int16_t)(104 + by * 32 + 16));
+    grava("mina", 4);
+    if (g == 9) retrato("at_mina");
+  }
+  grava("mina", 45);
+  retrato("at_fim");
+  mockSetEpoch(1758700000);
+  setLang(LANG_EN);
+  applyLangFont();
+  todoCerradoT();
+}
+
 // Os BOTOES e janelas com largura fixa: o corte do cristal (acima) nao ve um
 // texto que transborda da caixa mas ainda cabe na tela. Cada caixa com o
 // texto que leva, nas oito linguas, ao tamanho em que e desenhado.
@@ -9624,6 +10074,16 @@ TEST(telas73, os_textos_cabem_nos_botoes) {
     { S_BOLSO_3, 1, 52, "aba" }, { S_BOLSO_4, 1, 52, "aba" },
     { S_BOLAS, 2, 112, "aba da batalha (com o numero)" }, { S_CURA, 2, 112, "aba da batalha (com o numero)" },
     { S_ORD_BOLSA, 2, 280, "ordenar" }, { S_ORD_AZ, 2, 280, "ordenar" }, { S_ORD_TIPO, 2, 280, "ordenar" },
+    { S_AT_TITULO, 2, 280, "titulo" }, { S_EX_QUAL, 1, 268, "titulo" }, { S_EX_QUEM, 2, 230, "titulo" },
+    { S_AT_AV_SUB, 1, 250, "cartao" }, { S_AT_EXP, 1, 250, "cartao" }, { S_AT_EXP_SUB, 1, 250, "cartao" },
+    { S_AT_MINA, 1, 250, "cartao" }, { S_AT_MINA_SUB, 1, 250, "cartao" }, { S_AT_CHEGOU, 1, 250, "cartao" },
+    { S_EX_AJUDA, 1, 300, "ajuda" }, { S_EX_USAR_FMT, 1, 100, "botao usar" }, { S_EX_JA_TEM, 1, 130, "selo" },
+    { S_EX_ESCOLHER, 1, 188, "botao" }, { S_EX_ENVIAR, 1, 188, "botao" }, { S_AT_VOLTAR, 1, 188, "botao" },
+    { S_EX_DE_NOVO, 1, 188, "botao" }, { S_EX_TRES, 1, 320, "aviso" }, { S_EX_GANHO_FMT, 1, 340, "ganho" },
+    { S_EX_VOLTARAM, 1, 270, "titulo" }, { S_EX_COMPLETA, 1, 270, "titulo" }, { S_MN_ACHOU, 1, 270, "titulo" },
+    { S_EX_MOCHILA, 1, 244, "resultado" }, { S_MN_FRAG, 1, 244, "resultado" }, { S_MN_QUALQUER, 1, 244, "resultado" },
+    { S_MN_NADA, 1, 380, "resultado" }, { S_MN_SAIR, 2, 230, "aviso da mina" }, { S_MN_FALTAM_FMT, 2, 230, "aviso da mina" },
+    { S_MN_CAIU, 2, 300, "mina" }, { S_MN_TUDO, 2, 300, "mina" },
   };
   for (int li = 0; li < LANG_COUNT; li++) {
     setLang((Lang)li);
