@@ -64,18 +64,29 @@ void Duelo::manda(uint8_t tipo, uint8_t idx, uint16_t kk, uint32_t hash,
   p.sessao = sessao;
   p.k = kk;
   p.hash = hash;
-  if (d) p.dec = *d;
+  // `d` e sempre o par; no 1x1 o segundo e NADA e os bytes ficam a zero.
+  static_assert(sizeof(DueloDecisao) == 4, "a decisao viaja em 4 bytes");
+  if (d) {
+    p.dec = d[0];
+    memcpy(p.mon, &d[1], sizeof(DueloDecisao));
+  }
   if (mon) memcpy(p.mon, mon, TROCA_MON);
   p.crc = trocaCrc(&p, (int)offsetof(DueloPacote, crc));
   g.enviar(g.ctx, outro, (const uint8_t *)&p, (int)sizeof(p));
 }
 
 void Duelo::decide(const DueloDecisao &d, uint32_t hash) {
+  const DueloDecisao par[2] = { d, DueloDecisao() };
+  decidePar(par, hash);
+}
+
+void Duelo::decidePar(const DueloDecisao d[2], uint32_t hash) {
   if (estado != DU_BATALHA || temMinha) return;
-  minha = d;
+  minha[0] = d[0];
+  minha[1] = d[1];
   hashMinha = hash;
   temMinha = true;
-  manda(DP_DECISAO, 0, k, hashMinha, &minha, nullptr);
+  manda(DP_DECISAO, 0, k, hashMinha, minha, nullptr);
   ultimoEnvio = agoraUltimo;
   confere();
 }
@@ -89,7 +100,8 @@ void Duelo::confere() {
 
 void Duelo::avanca() {
   if (!temAsDuas()) return;
-  anterior = minha;
+  anterior[0] = minha[0];
+  anterior[1] = minha[1];
   hashAnterior = hashMinha;
   temAnterior = true;
   temMinha = temDele = false;
@@ -137,9 +149,9 @@ void Duelo::recebe(const uint8_t *buf, int len, uint32_t agora) {
     // mesmo fim com a minha, e a primeira pode ter caido. Sem isto ele
     // ficava esperando ate me dar por sumido.
     if (p.tipo == DP_DECISAO) {
-      if (p.k == k && temMinha) manda(DP_DECISAO, 0, k, hashMinha, &minha, nullptr);
+      if (p.k == k && temMinha) manda(DP_DECISAO, 0, k, hashMinha, minha, nullptr);
       else if (p.k + 1 == k && temAnterior)
-        manda(DP_DECISAO, 0, (uint16_t)(k - 1), hashAnterior, &anterior, nullptr);
+        manda(DP_DECISAO, 0, (uint16_t)(k - 1), hashAnterior, anterior, nullptr);
     }
     return;
   }
@@ -170,14 +182,15 @@ void Duelo::recebe(const uint8_t *buf, int len, uint32_t agora) {
       }
       if (p.k == k) {
         if (!temDele) {
-          dela = p.dec;
+          dela[0] = p.dec;
+          memcpy(&dela[1], p.mon, sizeof(DueloDecisao));
           hashDela = p.hash;
           temDele = true;
           confere();
         }
       } else if (p.k + 1 == k && temAnterior) {
         // ficou um atras: nao ouviu a minha do ponto anterior
-        manda(DP_DECISAO, 0, (uint16_t)(k - 1), hashAnterior, &anterior, nullptr);
+        manda(DP_DECISAO, 0, (uint16_t)(k - 1), hashAnterior, anterior, nullptr);
       }
       break;
     default:
@@ -215,7 +228,7 @@ void Duelo::tick(uint32_t agora) {
       }
       if (tenhoDele()) manda(DP_TIMEOK, 0, 0, dueloHashTime(dele, n, sessao), nullptr, nullptr);
     } else if (temMinha && !temDele) {
-      manda(DP_DECISAO, 0, k, hashMinha, &minha, nullptr);
+      manda(DP_DECISAO, 0, k, hashMinha, minha, nullptr);
     }
   }
   if (agora - ultimoVivo >= DUELO_VIVO_MS) {

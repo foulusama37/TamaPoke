@@ -51,7 +51,8 @@
 static uint8_t btBagQtd(uint8_t id) {
   if (bt.dupla) {               // o que o outro ja pediu nao se oferece duas vezes
     const uint8_t r = dpReservado(id);
-    return pet.bag[id] > r ? (uint8_t)(pet.bag[id] - r) : 0;
+    const uint8_t q = bt.pvp ? pvpBolsa[id] : pet.bag[id];
+    return q > r ? (uint8_t)(q - r) : 0;
   }
   return bt.pvp ? pvpBolsa[id] : pet.bag[id];   // entre placas: a copia
 }
@@ -511,7 +512,8 @@ void btDrawRunButton() {
 // (a caixa da pergunta tapa a carta de golpe: tocar ali nao pode escolher
 // um golpe que nao se ve).
 bool pvpDesistirTap(int x, int y) {
-  if (!bt.pvp || pvpAcabou || bt.phase != BP_CHOOSE) return false;
+  if (!bt.pvp || pvpAcabou) return false;
+  if (bt.dupla ? dp.fase != DF_ESCOLHE : bt.phase != BP_CHOOSE) return false;
   int dx = x - BRUN_BTN_X, dy = y - BRUN_BTN_Y;
   bool naBandeira = dx * dx + dy * dy <= (BRUN_BTN_R + 8) * (BRUN_BTN_R + 8);
   uint32_t now = millis();
@@ -602,6 +604,7 @@ void btRenderBag() {
     char et[48];
     if (DR_ITENS(pvpRegras) == DI_ATE3) {
       uint8_t u = pvpL[pvpEu].itensUsados;
+      if (bt.dupla) u = (uint8_t)(u + dpItensPedidos());
       snprintf(et, sizeof(et), T(S_RESTAM_FMT), (unsigned)(u < 3 ? 3 - u : 0));
     } else {
       snprintf(et, sizeof(et), "%s", T(S_LIVRE_SAVE));
@@ -612,7 +615,7 @@ void btRenderBag() {
     setCur(72 + (316 - textW(et, 2)) / 2, BTAB_Y + 7);
     printT(et);
   }
-  if (bt.dupla && !dpDuasAbas()) {
+  if (bt.dupla && !bt.pvp && !dpDuasAbas()) {
     // Na dupla (leva 92), de treinador ou ja com uma escolha feita: so a cura.
     char et[32];
     snprintf(et, sizeof(et), "%s %u", T(S_CURA), (unsigned)btBagCountPocket(BP_BATTLE));

@@ -297,7 +297,7 @@ static RadioOnline fOnline = RO_PAR;   // o que o servidor fantasma responde
 static uint32_t fPasso = 0;            // quando o passo online atual comecou
 
 // O combate e o da tela (o mesmo processo): ela le o ponto aberto la.
-bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao &d, uint32_t &hash);
+bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao d[2], uint32_t &hash);
 
 void radioFantasmaCala(bool s) { fCala = s; }
 void radioFantasmaHashErrado(bool s) { fHashErrado = s; }
@@ -455,10 +455,10 @@ void radioTick(uint32_t agora) {
   fduelo.tick(agora);
   // No combate: joga pelo lado dela quando o ponto aberto na tela e o dela.
   if (fduelo.estado == DU_BATALHA) {
-    DueloDecisao d;
+    DueloDecisao d[2];
     uint32_t h = 0;
     if (!fduelo.jaDecidi() && pvpFantasmaJoga(fduelo.meuLado(), fduelo.ponto(), d, h))
-      fduelo.decide(d, fHashErrado ? (h ^ 0x5A5A5A5Au) : h);
+      fduelo.decidePar(d, fHashErrado ? (h ^ 0x5A5A5A5Au) : h);
     if (fduelo.temAsDuas()) fduelo.avanca();
   }
   // acabou (o outro saiu ou sumiu): volta a procurar, como o OK da tela

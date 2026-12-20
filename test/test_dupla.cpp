@@ -2366,3 +2366,236 @@ TEST(dupla_novos, a_ilusao_imita_o_ultimo_de_pe) {
     CHECK_EQ((int)f.em(1, p)->pareceDex(), p ? 571 : 16);
   }
 }
+
+// ================================================ ENTRE PLACAS (leva 94)
+//
+// Duas placas, o mesmo combate. Aqui so o motor: as jogadas vem de um guiao
+// que le SO o que as duas veem, e a "placa" com ruido faz pelo meio tudo o que
+// a tela faz enquanto eu penso (posso sair? posso megaevoluir? marca e
+// desmarca) e gasta random(). Nada disso pode mudar a impressao digital.
+namespace {
+
+struct ResumoVsD {
+  std::vector<uint32_t> h;
+  int rondas = 0, relevos = 0, repoe = 0, trocas = 0, megas = 0;
+  uint8_t venceu = 0xFE;
+};
+
+void timeVsD(Combatant t[DU2_TIME], uint32_t s, int16_t primeiro) {
+  static const char *const GS[] = { "UTURN", "EARTHQUAKE", "THUNDERBOLT", "SURF", "ROAR", "PROTECT",
+                                    "ICEBEAM", "SHADOWBALL", "FAKEOUT", "TAILWIND", "HELPINGHAND",
+                                    "FOLLOWME", "BATONPASS", "MEANLOOK", "SECRETPOWER", "TOXIC",
+                                    "RAINDANCE", "SUNNYDAY", "ALLYSWITCH", "OUTRAGE", "CONFUSERAY",
+                                    "ROCKSLIDE", "DRAGONTAIL", "SOLARBEAM" };
+  static const int16_t ES[] = { 6, 9, 3, 25, 94, 65, 130, 149, 143, 59, 131, 248, 282, 212, 130, 115 };
+  const int ng = (int)(sizeof(GS) / sizeof(GS[0]));
+  for (uint8_t i = 0; i < DU2_TIME; i++) {
+    s = s * 1103515245u + 12345u;
+    t[i] = Combatant();
+    t[i].init(i ? ES[(s >> 16) % 16] : primeiro, 50);
+    for (uint8_t k = 0; k < BT_MOVES; k++) {
+      s = s * 1103515245u + 12345u;
+      uint16_t mv = 0;
+      const char *quer = GS[(s >> 16) % ng];
+      for (uint16_t m = 1; m < MOVE_COUNT && !mv; m++)
+        if (!strcmp(MOVE_TBL[m].name, quer)) mv = m;
+      CHECK_MSG(mv, std::string("golpe com nome errado: ") + quer);
+      t[i].moves[k] = mv;
+      t[i].usesLeft[k] = movePP(mv);
+    }
+    t[i].nMoves = BT_MOVES;
+    const uint16_t *a = ABIL_OF[t[i].dex];
+    t[i].ability = a[0] ? a[0] : a[1];
+    s = s * 1103515245u + 12345u;
+    t[i].item = (uint8_t)(1 + (s >> 16) % (ITEM_COUNT - 1));
+  }
+}
+
+// O que a tela pergunta enquanto o dono pensa.
+void ruidoDeTelaD(Dupla &d, uint8_t lado) {
+  random(1000);
+  for (uint8_t p = 0; p < 2; p++) {
+    d.podeSair(lado, p);
+    d.podeMega(lado, p);
+    if (d.marcaMega(lado, p)) d.marcaMega(lado, p);
+    for (uint8_t i = 0; i < d.n[lado]; i++) d.escolheTroca(lado, p, i);
+    d.escolhe(lado, p, 3, DU2_POS(lado ^ 1, 1));
+    d.redireciona(DU2_POS(lado, p), d.em(lado, p) ? d.em(lado, p)->moves[0] : 1, DU2_POS(lado ^ 1, 0));
+  }
+  random(77);
+}
+
+void combateVsD(uint32_t semente, int8_t placa, bool assenta, ResumoVsD &r) {
+  static Dupla d;
+  Combatant a[DU2_TIME], b[DU2_TIME];
+  timeVsD(a, semente * 3 + 1, 6);
+  timeVsD(b, semente * 7 + 5, 130);
+  // alguem tem de poder megaevoluir: a pedra que serve ao Charizard
+  static int pedra = -1;
+  for (int i = 1; i < (int)ITEM_COUNT && pedra < 0; i++) {
+    if (ITEM_TBL[i].fx != IT_MEGA) continue;
+    a[0].item = (uint8_t)i;
+    Battle x;
+    x.start(a[0], b[0]);
+    if (x.canMega(0) >= 0) pedra = i;
+  }
+  CHECK_MSG(pedra > 0, "nenhuma pedra serve ao Charizard");
+  a[0].item = (uint8_t)pedra;
+  btRngSemente(semente);
+  d.start(a, 4, b, 4);
+  d.empata = true;
+  d.b.isTrainer = d.b.strictOrders = true;
+  r = ResumoVsD();
+  uint32_t g = semente ^ 0xA5A5u;
+  auto dado = [&](uint32_t n) { g = g * 1103515245u + 12345u; return (g >> 16) % n; };
+  auto ponto = [&]() {
+    if (placa >= 0 && placa < 2) ruidoDeTelaD(d, (uint8_t)placa);
+    if (assenta) d.assenta();
+    r.h.push_back(d.hash());
+  };
+  while (!d.over && r.rondas < 150) {
+    ponto();
+    struct Q { uint8_t tipo, arg, alvo; bool mega; } q[2][2];
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++) {
+        const uint32_t x = dado(10);
+        q[l][p] = { (uint8_t)(x < 2 ? 1 : 0), (uint8_t)dado(4), (uint8_t)DU2_POS(l ^ 1, dado(2)), dado(2) == 0 };
+      }
+    // (a tela da placa volta a mexer entre a minha escolha e a chegada da outra)
+    if (placa >= 0 && placa < 2) ruidoDeTelaD(d, (uint8_t)placa);
+    d.limpaEscolhas();
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++) {
+        if (!d.vivo(l, p)) continue;
+        if (q[l][p].tipo == 1 && d.escolheTroca(l, p, q[l][p].arg)) { r.trocas++; continue; }
+        d.escolhe(l, p, q[l][p].arg, q[l][p].alvo);
+        if (q[l][p].mega && d.marcaMega(l, p)) r.megas++;
+      }
+    if (assenta) d.assenta();
+    d.iniciaRonda();
+    DuplaAcao ac;
+    while (d.proximaAcao(ac)) {
+      d.limpaEventos();
+      if (d.relevoEmCurso()) continue;
+      for (uint8_t l = 0; l < 2; l++)
+        for (uint8_t p = 0; p < 2; p++) {
+          if (!d.pedeRelevo(l, p)) continue;
+          if (assenta) d.assenta();
+          r.h.push_back(d.hash());
+          r.relevos++;
+          for (uint8_t i = 0; i < d.n[l]; i++) if (d.relevo(l, p, i)) break;
+          l = 2;
+          break;
+        }
+    }
+    d.fechaRonda();
+    d.limpaEventos();
+    r.rondas++;
+    for (int volta = 0; volta < 6 && !d.over; volta++) {
+      bool pede = false;
+      for (uint8_t l = 0; l < 2; l++)
+        for (uint8_t p = 0; p < 2; p++) pede = pede || d.precisaSubstituto(l, p);
+      if (!pede) break;
+      ponto();
+      r.repoe++;
+      if (assenta) d.assenta();
+      for (uint8_t l = 0; l < 2; l++)
+        for (uint8_t p = 0; p < 2; p++)
+          if (d.precisaSubstituto(l, p)) d.substituiProximo(l, p);
+      d.limpaEventos();
+    }
+  }
+  if (assenta) d.assenta();
+  r.h.push_back(d.hash());
+  r.venceu = d.over ? d.winner : 0xFE;
+  btRngDesliga();
+}
+
+}  // namespace
+
+TEST(dupla_vs, o_combate_e_o_mesmo_nas_duas_placas_faca_a_tela_o_que_fizer) {
+  int divergiu = 0, acabaram = 0, rondas = 0, relevos = 0, repoe = 0, trocas = 0, megas = 0;
+  static ResumoVsD r0, r1, r2;
+  for (uint32_t s = 1; s <= 250; s++) {
+    randomSeed(s);
+    combateVsD(s, -1, true, r0);       // ninguem mexe
+    randomSeed(s * 31 + 7);
+    combateVsD(s, 0, true, r1);        // a placa do anfitriao
+    randomSeed(s * 91 + 3);
+    combateVsD(s, 1, true, r2);        // a da convidada
+    if (r0.h != r1.h || r0.h != r2.h || r0.venceu != r2.venceu) divergiu++;
+    acabaram += r0.venceu != 0xFE;
+    rondas += r0.rondas;
+    relevos += r0.relevos;
+    repoe += r0.repoe;
+    trocas += r0.trocas;
+    megas += r0.megas;
+  }
+  printf("    [dupla vs] 250 combates, %d acabaram, %d rondas, %d relevos a meio, %d repoe, %d trocas, %d megas, %d divergiram\n",
+         acabaram, rondas, relevos, repoe, trocas, megas, divergiu);
+  CHECK_EQ(divergiu, 0);
+  CHECK_MSG(acabaram > 200, "quase nenhum combate acabou");
+  CHECK_MSG(relevos > 20 && repoe > 200 && trocas > 100, "o guiao quase nao passou pelos pontos");
+  CHECK_MSG(megas > 20, "quase nenhuma mega");
+}
+
+// PREMISSA do teste de cima: sem assenta(), as perguntas da tela entram no
+// combate. Se um dia isto der 0, assenta() deixou de ser precisa, ou o ruido
+// deixou de fazer o que a tela faz.
+TEST(dupla_vs, sem_assentar_a_tela_de_uma_placa_muda_o_hash) {
+  int divergiu = 0;
+  static ResumoVsD r1, r2;
+  for (uint32_t s = 1; s <= 40; s++) {
+    combateVsD(s, 0, false, r1);
+    combateVsD(s, 1, false, r2);
+    divergiu += r1.h != r2.h;
+  }
+  printf("    [dupla vs] sem assentar divergem %d de 40\n", divergiu);
+  CHECK_MSG(divergiu > 0, "o ruido da tela nao chega a lado nenhum: o teste de cima nao prova nada");
+}
+
+TEST(dupla_vs, os_dois_lados_no_chao_juntos_e_empate_so_entre_placas) {
+  for (int vs = 0; vs < 2; vs++) {
+    Combatant a[2], b[2];
+    for (int i = 0; i < 2; i++) {
+      a[i].init(76, 50);
+      b[i].init(129, 50);
+    }
+    Dupla d;
+    d.start(a, 2, b, 2);
+    d.empata = vs != 0;
+    for (int i = 0; i < 2; i++) d.time[0][i].hp = d.time[1][i].hp = 0;
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++) d.escolhe(l, p, 0, DU2_POS(l ^ 1, p));
+    d.iniciaRonda();
+    d.fechaRonda();
+    CHECK(d.over);
+    CHECK_EQ((int)d.winner, vs ? 0xFF : (int)BT_FOE);
+  }
+}
+
+// PALIZA em dupla: um impacto por cada um do time que esta bem, como no 1x1.
+TEST(dupla_vs, a_paliza_conta_o_time_inteiro) {
+  uint16_t mv = 0;
+  for (uint16_t m = 1; m < MOVE_COUNT && !mv; m++) if (!strcmp(MOVE_TBL[m].name, "BEATUP")) mv = m;
+  CHECK(mv);
+  Combatant a[4], b[2];
+  for (int i = 0; i < 4; i++) a[i].init(68, 50);
+  for (int i = 0; i < 2; i++) b[i].init(143, 50);
+  a[0].moves[0] = mv;
+  a[0].usesLeft[0] = 10;
+  a[0].nMoves = 1;
+  a[2].status = ST_BURN;            // este nao conta
+  Dupla d;
+  d.start(a, 4, b, 2);
+  int hits = 0;
+  for (int r = 0; r < 20 && !hits && !d.over; r++) {       // (a precisao e 100, mas o dado e o dado)
+    d.escolhe(0, 0, 0, DU2_POS(1, 0));
+    d.iniciaRonda();
+    DuplaAcao ac;
+    while (d.proximaAcao(ac))
+      if (ac.ator == DU2_POS(0, 0) && ac.n && !ac.imp[0].r.missed) hits = ac.imp[0].r.hits;
+    d.fechaRonda();
+  }
+  CHECK_EQ(hits, 3);
+}

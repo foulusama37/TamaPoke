@@ -464,14 +464,27 @@ the same screen open. Tap it and choose **TRADE** or **BATTLE**.
 <img src="img/en_troca_resumo.png" width="230" alt="Confirm">
 </p>
 
-**Battle.** The player who invites sets the rules: 1v1, 3v3 or 6v6, and items
-(none, up to 3, or free). Everyone fights at **level 50** and nobody disobeys.
+**Battle.** The player who invites sets the rules: single (1v1, 3v3 or 6v6) or
+double, and items (none, up to 3, or free). Everyone fights at **level 50** and nobody disobeys.
 Each choice has 60 seconds, and the flag gives up (tap it twice). **Your save
 never changes**: only the win/loss/draw record does.
 
 <p align="center">
 <img src="img/en_duelo_regras.png" width="230" alt="Rules">
 <img src="img/en_duelo_escolha.png" width="230" alt="Pick the team">
+</p>
+
+**Doubles between boards (v1.61).** On the rules screen, tap **DOUBLE** and pick
+2v2, 4v4 or 6v6. Each player fights with two Pokémon at once, as in
+[double battles](#5-battles). The other rules are the same, and the 60 seconds
+count for each of the two. It works nearby and in the online room.
+- Both boards need v1.61 or newer. If the other one is older, the button is
+  greyed out.
+- You need at least two Pokémon in your team.
+
+<p align="center">
+<img src="img/en_dupla_regras.png" width="230" alt="Doubles rules">
+<img src="img/en_dupla_placas.png" width="230" alt="Doubles between boards">
 </p>
 
 **From afar, over the internet (v1.55).** On the **CONNECT** screen, tap **ONLINE**.

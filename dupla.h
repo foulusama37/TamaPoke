@@ -154,6 +154,17 @@ struct Dupla {
 
   bool over = false;
   uint8_t winner = 0xFF;
+  // Entre placas, os dois lados caindo juntos e EMPATE (winner 0xFF). Contra
+  // a maquina perde quem joga, como no 1x1.
+  bool empata = false;
+
+  // ENTRE PLACAS (leva 94). b.side[] e rascunho e a TELA tambem o usa (posso
+  // sair? posso megaevoluir?), cada placa pelo seu lado e quando quer. Antes
+  // de simular ou de tirar a impressao digital, assenta() deixa la sempre a
+  // mesma coisa; limpaEscolhas() apaga o que a tela andou a marcar.
+  void assenta();
+  void limpaEscolhas();
+  uint32_t hash() const;
 
   void start(const Combatant *t0, uint8_t n0, const Combatant *t1, uint8_t n1);
 

@@ -52,7 +52,66 @@ void Dupla::confereFim() {
   over = true;
   // Os dois caindo juntos (Explosao no ultimo de cada): ganha o rival, como
   // no 1x1 quando o jogador fica sem ninguem.
-  winner = sem0 ? BT_FOE : BT_PLAYER;
+  winner = empata && sem0 && sem1 ? (uint8_t)0xFF : sem0 ? BT_FOE : BT_PLAYER;
+}
+
+// ------------------------------------------------------------ entre placas
+
+void Dupla::assenta() {
+  for (uint8_t l = 0; l < 2; l++) {
+    uint8_t p = vivo(l, 0) ? 0 : vivo(l, 1) ? 1 : em(l, 0) ? 0 : 1;
+    if (const Combatant *c = em(l, p)) b.side[l] = *c;
+    else b.side[l] = time[l][0];
+  }
+}
+
+void Dupla::limpaEscolhas() {
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      slot[l][p] = 0;
+      alvo[l][p] = DU2_NINGUEM;
+      escolheu[l][p] = mega[l][p] = false;
+      troca[l][p] = -1;
+      item[l][p] = itemEm[l][p] = 0;
+    }
+}
+
+static void hMixD(uint32_t &h, uint32_t v) {
+  for (uint8_t i = 0; i < 4; i++) { h ^= (v >> (8 * i)) & 0xFF; h *= 16777619u; }
+}
+
+// O que as duas placas tem de ver igual: o campo e o dado (btHash, depois de
+// assenta()), o time INTEIRO dos dois lados, quem esta onde, e o que falta da
+// ronda. As escolhas NAO entram: a minha ainda nao chegou a outra.
+uint32_t Dupla::hash() const {
+  uint32_t h = btHash(b);
+  for (uint8_t l = 0; l < 2; l++) {
+    hMixD(h, (uint32_t)n[l] | ((uint32_t)(uint8_t)campo[l][0] << 8) |
+                 ((uint32_t)(uint8_t)campo[l][1] << 16));
+    for (uint8_t i = 0; i < n[l]; i++) {
+      const Combatant &c = time[l][i];
+      hMixD(h, (uint32_t)c.hp | ((uint32_t)c.hpMax << 16));
+      hMixD(h, (uint32_t)c.status | ((uint32_t)c.statusTurns << 8) |
+                   ((uint32_t)c.item << 16) | ((uint32_t)c.megaIdx << 24));
+      hMixD(h, (uint32_t)(uint16_t)c.asDex | ((uint32_t)c.ability << 16));
+      for (uint8_t k = 0; k < BT_MOVES; k++)
+        hMixD(h, (uint32_t)c.moves[k] | ((uint32_t)c.usesLeft[k] << 16));
+      for (uint8_t k = 0; k < SG_COUNT; k++) hMixD(h, (uint8_t)c.stage[k]);
+      hMixD(h, (uint32_t)c.confuseTurns | ((uint32_t)c.bindTurns << 8) |
+                   ((uint32_t)c.lockTurns << 16) | ((uint32_t)c.perish << 24));
+      hMixD(h, (uint32_t)c.chargingMove | ((uint32_t)c.hiding << 16) |
+                   ((uint32_t)c.leechSeed << 24));
+      hMixD(h, ordem[l][i]);
+    }
+    for (uint8_t p = 0; p < 2; p++)
+      hMixD(h, (uint32_t)movido[l][p] | ((uint32_t)pede[l][p] << 1) |
+                   ((uint32_t)relevoDe[l][p] << 2) | ((uint32_t)ataPor[l][p] << 8) |
+                   ((uint32_t)olhoPor[l][p] << 16));
+  }
+  hMixD(h, (uint32_t)nFila | ((uint32_t)prox << 8) | ((uint32_t)over << 16) |
+               ((uint32_t)winner << 24));
+  for (uint8_t i = prox; i < nFila; i++) hMixD(h, fila[i]);
+  return h;
 }
 
 // ------------------------------------------------------------ comeco
@@ -861,6 +920,17 @@ void Dupla::age(uint8_t a, DuplaAcao &out, bool mandado) {
     int8_t donos[2][2];
     fotoDosObjetos(objetos, donos);
     em(l, p)->alliesFallen = caidos(l);      // Ultimo Adios conta os do time
+    if (mv < MOVE_COUNT && MOVE_TBL[mv].fx == FX_BEATUP) {   // Paliza: um impacto por cada um do time
+      uint8_t atk[DU2_TIME], k = 0;
+      const Combatant &eu = *em(l, p);
+      if (eu.status == ST_NONE) atk[k++] = DEX_TBL[eu.asDex].bAtk;
+      for (uint8_t i = 0; i < n[l]; i++) {
+        const Combatant &c = time[l][i];
+        if (&c != &eu && c.valid() && !c.fainted() && c.status == ST_NONE)
+          atk[k++] = DEX_TBL[c.asDex].bAtk;
+      }
+      b.ponEquipo(l, atk, k);
+    }
     for (uint8_t k = 0; k < na; k++) {
       uint8_t t = alvos[k];
       bool aliado = DU2_LADO(t) == l;

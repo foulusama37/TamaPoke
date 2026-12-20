@@ -100,6 +100,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "las placas se desincronizaron",
     "te rendiste",
     "victorias %u  derrotas %u  empates %u",
+    "SIMPLE",
+    "DOBLE",
+    "la otra placa debe actualizarse para DOBLE",
     "Dejarlo ir?", "Dejarlo ir", "Cuidarlo",
     "Quien es ese Pokemon?",
     "NUEVA MEDALLA!",
@@ -557,6 +560,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "the boards fell out of sync",
     "you gave up",
     "wins %u  losses %u  draws %u",
+    "SINGLE",
+    "DOUBLE",
+    "the other board must update for DOUBLE",
     "Let it go?", "Let it go", "Take care of it",
     "Who's that Pokemon?",
     "NEW BADGE!",
@@ -1014,6 +1020,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "les consoles ne sont plus d'accord",
     "tu as abandonne",
     "victoires %u  defaites %u  nuls %u",
+    "SIMPLE",
+    "DOUBLE",
+    "l'autre console doit se mettre a jour pour DOUBLE",
     "Le laisser partir?", "Laisser partir", "S'en occuper",
     "Quel est ce Pokemon?",
     "NOUVEAU BADGE!",
@@ -1476,6 +1485,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "die Geraete sind nicht mehr synchron",
     "du hast aufgegeben",
     "Siege %u  Niederlagen %u  Remis %u",
+    "EINZEL",
+    "DOPPEL",
+    "das andere Geraet braucht ein Update fuer DOPPEL",
     "Gehen lassen?", "Gehen lassen", "Pflegen",
     "Wer ist das Pokemon?",
     "NEUER ORDEN!",
@@ -1933,6 +1945,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "le console non sono piu sincronizzate",
     "ti sei arreso",
     "vittorie %u  sconfitte %u  pareggi %u",
+    "SINGOLA",
+    "DOPPIA",
+    "l'altra console deve aggiornarsi per DOPPIA",
     "Lasciarlo andare?", "Lascialo andare", "Prenditene cura",
     "Chi e questo Pokemon?",
     "NUOVA MEDAGLIA!",
@@ -2387,6 +2402,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "as placas se desencontraram",
     "voc\210 desistiu",
     "vit\242rias %u  derrotas %u  empates %u",
+    "SIMPLES",
+    "DUPLA",
+    "a outra placa precisa atualizar para a DUPLA",
     "Deixar ir embora?", "Deixar ir", "Cuidar dele",
     "Quem \202 esse Pok\202mon?",
     "Nova ins\241gnia!",
@@ -2867,6 +2885,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "つうしんが ずれました",
     "こうさんしました",
     "かち %u  まけ %u  ひきわけ %u",
+    "シングル",
+    "ダブル",
+    "あいての こうしんが ひつようです",
     "にがしますか？", "にがす", "せわをする",
     "このポケモンはだれ？",
     "バッジを てにいれた!",
@@ -3329,6 +3350,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "동기화가 어긋났습니다",
     "기권했습니다",
     "승 %u  패 %u  무 %u",
+    "싱글",
+    "더블",
+    "상대 기기의 업데이트가 필요합니다",
     "보내줄까요?", "보내기", "돌봐주기",
     "이 포켓몬은 누구?",
     "새 배지!",
@@ -3882,6 +3906,9 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "\257\253\240\342\353 \340\240\341\341\250\255\345\340\256\255\250\247\250\340\256\242\240\253\250\341\354",  // S_DU_DESSINC
     "\342\353 \341\244\240\253\341\357",  // S_DU_DESISTI
     "\257\256\241\245\244 %u  \257\256\340\240\246\245\255\250\251 %u  \255\250\347\354\250\345 %u",  // S_DU_PLACAR
+    "\221\216\213\216",  // S_DU_SIMPLES
+    "\217\200\220\215\233\211",  // S_DU_DUPLA
+    "\244\253\357 \217\200\220\215\216\203\216 \241\256\357 \256\241\255\256\242\250 \244\340\343\243\343\356 \257\253\240\342\343",  // S_DU_VELHA
     "\216\342\257\343\341\342\250\342\354?",  // S_RUN_Q
     "\216\342\257\343\341\342\250\342\354",  // S_RUN_GO
     "\207\240\241\256\342\250\342\354\341\357",  // S_RUN_STAY

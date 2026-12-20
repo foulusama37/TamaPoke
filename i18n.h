@@ -164,6 +164,9 @@ enum StrId : uint16_t {
   S_DU_DESSINC,
   S_DU_DESISTI,
   S_DU_PLACAR,
+  S_DU_SIMPLES,     // leva 94: um contra um, ou dois de cada lado
+  S_DU_DUPLA,
+  S_DU_VELHA,       // a outra placa ainda nao sabe jogar em dupla
   // la escapada pide confirmacion: pregunta, dejarlo ir, cuidarlo
   S_RUN_Q, S_RUN_GO, S_RUN_STAY,
   S_QUIZ_Q_WHO,     // quem e esse Pokemon? (o quiz com o dibujo)

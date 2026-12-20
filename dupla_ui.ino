@@ -48,6 +48,11 @@ static const int16_t DP_TOQUE_MEU[2][4] = { { 52, 178, 196, 330 }, { 150, 178, 2
 // Do fundo para a frente: DU2_POS de cada um.
 static const uint8_t DP_ORDEM[4] = { DU2_POS(1, 0), DU2_POS(1, 1), DU2_POS(0, 0), DU2_POS(0, 1) };
 
+// O meu lado e o do outro, e em que metade da tela se ve o lado `l` (0 =
+// embaixo). Contra a maquina sao 0, 1 e `l`.
+static inline uint8_t dpEle() { return (uint8_t)(dp.eu ^ 1); }
+static inline uint8_t dpT(uint8_t l) { return (uint8_t)(l ^ dp.eu); }
+
 static const Combatant *dpVisto(uint8_t l, uint8_t p) {
   int8_t i = dp.idxVisto[l][p];
   return i < 0 ? nullptr : &dp.d.time[l][i];
@@ -57,7 +62,7 @@ static const Combatant *dpVisto(uint8_t l, uint8_t p) {
 // outro. E so para as frases e o cartao, que leem bt.b.side[bt.acting].
 static void dpEspelha(uint8_t a, uint8_t t) {
   bt.b = dp.d.b;
-  bt.b.isTrainer = false;
+  bt.b.isTrainer = dp.vs;
   if (a == DU2_NINGUEM) return;
   uint8_t l = DU2_LADO(a);
   bt.acting = l;
@@ -133,7 +138,7 @@ static void dpSincroniza(uint8_t l, uint8_t p) {
   dp.escSome[l][p] = false;
   dp.cru[l][p] = true;
   dpCarregaSprite(l, p);
-  if (l == 1 && c && c->valid()) pet.markSeen(dpDexDe(*c));
+  if (l == 1 && !dp.vs && c && c->valid()) pet.markSeen(dpDexDe(*c));
 }
 
 // ------------------------------------------------------------ o meu time
@@ -173,7 +178,7 @@ static Combatant dpSelvagem(int16_t dex, uint16_t nv, bool shiny = false) {
 uint8_t duplaMeusDePe() { return pet.teamDePe(); }
 
 // De um treinador nao se foge.
-static bool dpDeTreinador() { return dp.tr >= 0; }
+static bool dpDeTreinador() { return dp.vs || dp.tr >= 0; }
 
 // Mais um bicho do treinador `tr`: o mesmo sorteio do 1x1, que le bt.trainer.
 static bool dpSorteiaDe(int8_t tr, int16_t &d, uint16_t &nv) {
@@ -189,8 +194,10 @@ static bool dpSorteiaDe(int8_t tr, int16_t &d, uint16_t &nv) {
 // "FULANO manda X!" / "um X selvagem!", conforme quem desafia.
 static void dpFraseRival(int8_t idx) {
   if (idx < 0) { bt.msg[0] = 0; return; }
-  const char *nome = dexName(dpDexDe(dp.d.time[1][idx]));   // como entra, nao como fica
-  if (dpDeTreinador())
+  const char *nome = dexName(dpDexDe(dp.d.time[dpEle()][idx]));   // como entra, nao como fica
+  if (dp.vs)
+    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FOE_SENDS), nome);
+  else if (dpDeTreinador())
     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_SENDS),
              trainerAt((uint8_t)dp.tr).name, nome);
   else
@@ -199,6 +206,7 @@ static void dpFraseRival(int8_t idx) {
 
 // Quem esta em pista agora viu quem esta em pista do outro lado.
 static void dpMarcaQuemViu() {
+  if (dp.vs) return;               // entre placas ninguem ganha EXP
   for (uint8_t r = 0; r < 2; r++) {
     if (dp.d.campo[1][r] < 0) continue;
     for (uint8_t p = 0; p < 2; p++)
@@ -274,6 +282,67 @@ static bool dpMostraEntrados() {
   return false;
 }
 
+// O estado da tela ao abrir um combate (os dois: contra a maquina e entre
+// placas). Antes de dp.d.start().
+static void dpZeraTela() {
+  dp.expResto = 0;
+  dp.mira = DU2_NINGUEM;
+  dp.guardado = false;
+  dp.capturado = 0;
+  dp.ronda = 0;
+  dp.meio = false;
+  dp.megaPos = DU2_NINGUEM;
+  dp.anim = false;
+  dp.animPend = 0;
+  dp.golpeN = 0;
+  dp.evI = 0;
+  dp.animEv = false;
+  dp.relevo = false;
+  dp.forcado[0] = dp.forcado[1] = false;
+  dp.cruzaLado = DU2_NINGUEM;
+  memset(dp.premio, 0, sizeof(dp.premio));
+  for (uint8_t l = 0; l < 2; l++) dp.vsQuem[l] = dp.vsEntra[l][0] = dp.vsEntra[l][1] = -1;
+}
+
+// E depois dele: os quatro na tela, e o resto do jogo (que so sabe de bt.open).
+static void dpAbreTela(int8_t bg) {
+  dp.on = true;
+  dp.fase = DF_INTRO;
+  dp.passo = 0;
+  dp.vez = 0;
+  dp.sel[0] = dp.sel[1] = 0;
+  dp.caindo = dp.tremendo = DU2_NINGUEM;
+  dp.abertoEm = millis();
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      dpSprDe[l][p] = -1;
+      dpSincroniza(l, p);
+      dp.entrouEm[l][p] = 0;
+    }
+  bt.dupla = true;
+  bt.gym = bt.trainer = bt.gymTr = -1;
+  bt.rematch = false;
+  bt.caught = false;
+  bt.foeInBall = false;
+  bt.anim = false;
+  bt.animFim = 0;
+  bt.fxType = T_NONE;
+  bt.fxSup = 0xFF;
+  bt.fxMove = 0;
+  bt.hpPend = 0;
+  bt.sel = 0;
+  bt.itemPick = 0;
+  // BP_MSG o combate inteiro: os comandos de teste do 1x1 (THROW...) so
+  // agem em BP_CHOOSE e aqui nao tem de agir.
+  bt.phase = BP_MSG;
+  bt.bg = bg;
+  bgImg.load((uint8_t)bt.bg);
+  dp.d.b.entorno = bgEntorno(bt.bg);       // Camuflaje, Poder Secreto
+  dpEspelha(DU2_NINGUEM, DU2_NINGUEM);
+  bt.open = true;
+  bt.startedAt = millis();
+}
+
 // Dois rivais contra os dois primeiros do time: selvagens, ou de um par de
 // uma classe de duas pessoas (tr). false = nao abriu (ovo, principal sem condicao,
 // ou so um de pe).
@@ -330,61 +399,15 @@ bool duplaStart(int16_t dexA, uint16_t nvA, int16_t dexB, uint16_t nvB,
     dp.nvAntes[i] = i >= n ? 0 : btIsMain(dp.slotDe[i]) ? pet.level()
                                  : Pet::levelOf(pet.team[dp.slotDe[i]]);
   }
-  dp.expResto = 0;
-  dp.mira = DU2_NINGUEM;
-  dp.guardado = false;
-  dp.capturado = 0;
-  dp.ronda = 0;
-  dp.meio = false;
-  dp.megaPos = DU2_NINGUEM;
-  dp.anim = false;
-  dp.animPend = 0;
-  dp.golpeN = 0;
-  dp.evI = 0;
-  dp.animEv = false;
-  dp.relevo = false;
-  dp.forcado[0] = dp.forcado[1] = false;
-  memset(dp.premio, 0, sizeof(dp.premio));
+  dp.vs = false;
+  dp.eu = 0;
+  bt.pvp = false;
+  dpZeraTela();
   dp.d.start(meus, n, deles, nr);
   dp.d.b.isTrainer = deTr;
   dpMarcaQuemViu();
-  dp.on = true;
-  dp.fase = DF_INTRO;
-  dp.passo = 0;
-  dp.vez = 0;
-  dp.sel[0] = dp.sel[1] = 0;
-  dp.caindo = dp.tremendo = DU2_NINGUEM;
-  dp.abertoEm = millis();
-  for (uint8_t l = 0; l < 2; l++)
-    for (uint8_t p = 0; p < 2; p++) {
-      dpSprDe[l][p] = -1;
-      dpSincroniza(l, p);
-      dp.entrouEm[l][p] = 0;
-    }
-
-  // O resto do jogo so sabe de bt.open.
-  bt.dupla = true;
-  bt.pvp = false;
-  bt.gym = bt.trainer = bt.gymTr = -1;
-  bt.rematch = false;
-  bt.caught = false;
-  bt.foeInBall = false;
-  bt.anim = false;
-  bt.animFim = 0;
-  bt.fxType = T_NONE;
-  bt.fxSup = 0xFF;
-  bt.fxMove = 0;
-  bt.hpPend = 0;
-  bt.sel = 0;
-  // BP_MSG o combate inteiro: os comandos de teste do 1x1 (THROW...) so
-  // agem em BP_CHOOSE e aqui nao tem de agir.
-  bt.phase = BP_MSG;
-  bt.bg = deTr ? (int8_t)bgPick(CITY_BGS, (uint32_t)random(1000)) : bgForWild(dexA);
-  bgImg.load((uint8_t)bt.bg);
-  dpEspelha(DU2_NINGUEM, DU2_NINGUEM);
+  dpAbreTela(deTr ? (int8_t)bgPick(CITY_BGS, (uint32_t)random(1000)) : bgForWild(dexA));
   pet.travaCaido = true;
-  bt.open = true;
-  bt.startedAt = millis();
   musicPlay(deTr ? MUS_TRAINER : MUS_WILD);
   cryPlay((uint16_t)dpDexDe(dp.d.time[1][0]));
   dpFraseRival(0);
@@ -401,6 +424,7 @@ void encontroAbre(int16_t d, uint16_t nv, bool shiny, int8_t tr,
 // Devolve ao Pet o que sobrou de cada um: PS, PP e o objeto que se comeu. A
 // EXP ja entrou com cada rival que caiu, e o premio ao ganhar.
 static void duplaClose() {
+  if (dp.vs) return;             // entre placas fecha a pvpFecha, e nada volta ao time
   pet.travaCaido = false;
   for (uint8_t i = 0; i < dp.d.n[0]; i++) {
     const Combatant &c = dp.d.time[0][i];
@@ -448,7 +472,8 @@ static void duplaClose() {
 
 // Para os testes e para quem fecha tudo a forca.
 void duplaAborta() {
-  if (dp.on) duplaClose();
+  if (dp.on && dp.vs) pvpFecha();
+  else if (dp.on) duplaClose();
 }
 
 // ------------------------------------------------------------ a ronda
@@ -456,12 +481,18 @@ void duplaAborta() {
 static bool dpRivaisVivos(uint8_t &um) {
   uint8_t k = 0;
   for (uint8_t p = 0; p < 2; p++)
-    if (dp.d.vivo(1, p)) { um = p; k++; }
+    if (dp.d.vivo(dpEle(), p)) { um = p; k++; }
   return k == 2;
 }
 
 // Os rivais escolhem e a fila arranca com quem tiver escolhido.
+static void dpVsManda();
+static void dpVsRepoe();
+static void dpVsRepoeMeu();
+static void dpVsRelevo(uint8_t l, uint8_t p);
+static void dpVsRelogio();
 static void dpComecaRonda() {
+  if (dp.vs) { dpVsManda(); return; }      // falta a jogada da outra placa
   for (uint8_t p = 0; p < 2; p++) dp.d.escolheIA(1, p);
   dp.d.iniciaRonda();
   dp.ronda++;
@@ -475,13 +506,13 @@ static void dpComecaRonda() {
 static void dpAbreEscolha() {
   dpMarcaQuemViu();
   for (uint8_t p = 0; p < 2; p++) {
-    if (!dp.d.vivo(0, p) || dp.d.escolheu[0][p]) continue;
-    const Combatant &c = *dp.d.em(0, p);
+    if (!dp.d.vivo(dp.eu, p) || dp.d.escolheu[dp.eu][p]) continue;
+    const Combatant &c = *dp.d.em(dp.eu, p);
     // A meio de um golpe nao ha menu, como no 1x1 e no Anil: nem golpe, nem
     // bolsa, nem troca. O alvo e o que ja tinha.
     dp.forcado[p] = c.lockTurns || c.recharging || c.chargingMove != 0xFFFF || c.bideTurns;
     if (dp.forcado[p]) {
-      dp.d.escolhe(0, p, dp.sel[p], dp.d.alvo[0][p]);
+      dp.d.escolhe(dp.eu, p, dp.sel[p], dp.d.alvo[dp.eu][p]);
       continue;
     }
     dp.vez = p;
@@ -489,7 +520,7 @@ static void dpAbreEscolha() {
     if (dp.sel[p] >= c.nMoves) dp.sel[p] = 0;
     uint8_t r = 0;
     dpRivaisVivos(r);
-    dpEspelha(DU2_POS(0, p), DU2_POS(1, dp.d.vivo(1, p) ? p : r));
+    dpEspelha(DU2_POS(dp.eu, p), DU2_POS(dpEle(), dp.d.vivo(dpEle(), p) ? p : r));
     bt.sel = dp.sel[p];
     bt.msg[0] = 0;
     dp.fase = DF_ESCOLHE;
@@ -503,7 +534,7 @@ static void dpAbreEscolha() {
 
 // Ainda nenhum dos meus escolheu nesta ronda?
 static bool dpPrimeiraEscolha() {
-  for (uint8_t p = 0; p < 2; p++) if (dp.d.escolheu[0][p] && !dp.forcado[p]) return false;
+  for (uint8_t p = 0; p < 2; p++) if (dp.d.escolheu[dp.eu][p] && !dp.forcado[p]) return false;
   return true;
 }
 // A aba das bolas: so de selvagens, e antes de alguem escolher (a bola
@@ -512,11 +543,15 @@ bool dpDuasAbas() { return !dpDeTreinador() && dpPrimeiraEscolha(); }
 
 uint8_t dpReservado(uint8_t id) {
   uint8_t k = 0;
-  for (uint8_t p = 0; p < 2; p++) if (id && dp.d.item[0][p] == id) k++;
+  for (uint8_t p = 0; p < 2; p++) if (id && dp.d.item[dp.eu][p] == id) k++;
   return k;
+}
+uint8_t dpItensPedidos() {
+  return (uint8_t)((dp.d.item[dp.eu][0] ? 1 : 0) + (dp.d.item[dp.eu][1] ? 1 : 0));
 }
 
 static void dpAbreBolsa() {
+  if (dp.vs && !pvpBolsaPode()) { sfxPlay(SFX_DENY); return; }   // "ate 3", e ja foram
   sfxPlay(SFX_TAP);
   btOpenBag();
   dp.fase = DF_BOLSA;
@@ -543,11 +578,15 @@ bool dpPodeMirar() {
   return true;
 }
 
-// Um objeto em time[0][i]: serve-lhe? As X, so a quem esta em pista; com
+// Um objeto em time[l][i]: serve-lhe? As X, so a quem esta em pista; com
 // Embargo em pista nao entra nada (pbCanUseItemOnPokemon? do Anil).
-static bool dpItemServe(uint8_t id, uint8_t i, bool aplicar) {
-  Combatant &c = dp.d.time[0][i];
-  const bool pista = dp.d.campo[0][0] == (int8_t)i || dp.d.campo[0][1] == (int8_t)i;
+static bool dpItemServe(uint8_t l, uint8_t id, uint8_t i, bool aplicar) {
+  if (id == 0 || id >= ITEM_COUNT || i >= dp.d.n[l]) return false;
+  Combatant &c = dp.d.time[l][i];
+  const bool pista = dp.d.campo[l][0] == (int8_t)i || dp.d.campo[l][1] == (int8_t)i;
+  // (a da outra placa diz o objeto por um numero: so cura e as X, como na minha)
+  if (dp.vs && (ITEM_TBL[id].pocket != BP_BATTLE ||
+                (ITEM_TBL[id].use != IU_BATTLER && ITEM_TBL[id].use != IU_POKEMON))) return false;
   if (ITEM_TBL[id].use == IU_BATTLER && !pista) return false;
   if (pista && c.embargoTurns) return false;
   return btItemNoCombatente(c, id, aplicar);
@@ -555,14 +594,22 @@ static bool dpItemServe(uint8_t id, uint8_t i, bool aplicar) {
 
 // Chegou a vez do objeto: gasta-se agora, e so se fizer alguma coisa.
 static void dpUsaItem() {
-  const uint8_t id = dp.ac.item, i = dp.ac.itemEm;
-  const Combatant &c = dp.d.time[0][i];
-  if (pet.bag[id] && dpItemServe(id, i, true)) {
-    pet.spendItem(id);
-    snprintf(bt.msg, sizeof(bt.msg), T(S_BM_USED_ON), itemName(id), dexName(c.pareceDex()));
+  const uint8_t id = dp.ac.item, i = dp.ac.itemEm, l = DU2_LADO(dp.ac.ator);
+  const Combatant &c = dp.d.time[l][i < dp.d.n[l] ? i : 0];
+  // Entre placas as duas chegam aqui na mesma altura da fila e aplicam igual;
+  // gasta-se da COPIA da bolsa, e so da minha.
+  const bool tem = dp.vs ? pvpPodeUsarItem(pvpRegras, pvpL[l]) : pet.bag[id] > 0;
+  if (tem && dpItemServe(l, id, i, true)) {
+    if (!dp.vs) pet.spendItem(id);
+    else {
+      pvpL[l].itensUsados++;
+      if (l == dp.eu && pvpBolsa[id]) pvpBolsa[id]--;
+    }
+    snprintf(bt.msg, sizeof(bt.msg), T(l == dp.eu ? S_BM_USED_ON : S_BM_FOE_USED_ON), itemName(id),
+             dexName(c.pareceDex()));
     sfxPlay(SFX_EAT);
     for (uint8_t p = 0; p < 2; p++)
-      if (dp.idxVisto[0][p] == (int8_t)i && dp.hpVisto[0][p] != 0xFFFF) dp.hpVisto[0][p] = c.hp;
+      if (dp.idxVisto[l][p] == (int8_t)i && dp.hpVisto[l][p] != 0xFFFF) dp.hpVisto[l][p] = c.hp;
   } else {
     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_BUT_IT_FAILED));
   }
@@ -608,19 +655,20 @@ static void dpTickBola(uint32_t now) {
 
 // O golpe que o cartao esta mostrando, de quem esta na vez.
 static uint16_t dpGolpeMarcado() {
-  const Combatant *c = dp.d.em(0, dp.vez);
+  const Combatant *c = dp.d.em(dp.eu, dp.vez);
   if (!c) return MOVE_STRUGGLE;
-  if (bt.b.debeForcejear(BT_PLAYER) || dp.sel[dp.vez] >= c->nMoves) return MOVE_STRUGGLE;
+  if (bt.b.debeForcejear(dp.eu) || dp.sel[dp.vez] >= c->nMoves) return MOVE_STRUGGLE;
   return c->moves[dp.sel[dp.vez]];
 }
 
 // O golpe marcado tambem serve no parceiro, e ha parceiro?
 static bool dpAlvoParceiro() {
-  return Dupla::ajudaParceiro(dpGolpeMarcado()) && dp.d.vivo(0, dp.vez ^ 1);
+  return Dupla::ajudaParceiro(dpGolpeMarcado()) && dp.d.vivo(dp.eu, dp.vez ^ 1);
 }
 
 static void dpConfirma(uint8_t alvo) {
-  dp.d.escolhe(0, dp.vez, dp.sel[dp.vez], alvo);
+  dp.d.escolhe(dp.eu, dp.vez, dp.sel[dp.vez], alvo);
+  dpVsRelogio();
   sfxPlay(SFX_TAP);
   dpAbreEscolha();
 }
@@ -654,7 +702,7 @@ static void dpDepoisDe(uint8_t proxima) {
     const Combatant *q = dpVisto(DU2_LADO(c), DU2_PPOS(c));
     dp.caindo = c;
     dp.passo = proxima;
-    if (DU2_LADO(c) == 1) dpCobraExp((uint8_t)dp.idxVisto[1][DU2_PPOS(c)]);
+    if (DU2_LADO(c) == 1 && !dp.vs) dpCobraExp((uint8_t)dp.idxVisto[1][DU2_PPOS(c)]);
     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_FAINTED), dexName(q->pareceDex()));
     cryPlay((uint16_t)dpDexDe(*q));
     dp.fase = DF_CAI;
@@ -679,7 +727,7 @@ static void dpCruza(uint8_t l) {
   std::swap(dpSpr[l][0], dpSpr[l][1]);
   std::swap(dpSprDe[l][0], dpSprDe[l][1]);
   std::swap(dpCara[l][0], dpCara[l][1]);
-  if (l == 0) {
+  if (l == dp.eu) {
     std::swap(dp.sel[0], dp.sel[1]);
     std::swap(dp.forcado[0], dp.forcado[1]);
   }
@@ -779,7 +827,7 @@ static bool dpEvento() {
       if (const char *g = btGolpeDoCampo(e.arg)) {     // um terreno: com a animacao dele
         for (uint16_t m = 1; m < MOVE_COUNT; m++)
           if (!strcmp(MOVE_TBL[m].name, g)) {
-            dp.anim = animMove.load(m, MOVE_TBL[m].name, DU2_LADO(e.quem) == 1);
+            dp.anim = animMove.load(m, MOVE_TBL[m].name, DU2_LADO(e.quem) == dpEle());
             break;
           }
         if (dp.anim) {
@@ -823,7 +871,7 @@ static uint16_t dpMvDaVez() {
   }
   return dp.ac.mv < MOVE_COUNT ? dp.ac.mv : (uint16_t)MOVE_STRUGGLE;
 }
-static bool dpDoRival() { return DU2_LADO(dp.ac.ator) == 1; }
+static bool dpDoRival() { return DU2_LADO(dp.ac.ator) == dpEle(); }
 
 // Liga a animacao `hit` do golpe da vez, se o cartao a tem. Devolve quanto
 // dura em ms (0 = nao ha).
@@ -869,7 +917,7 @@ static void dpSaiGolpe() {
     entrou = true;
     // Roubado a um SELVAGEM: vai para a bolsa, como no 1x1 (btResolve). Uma
     // vez por golpe: os multigolpes passam por aqui a cada impacto.
-    if (r.itemToBag && r.itemStolen != IT_NONE && !dp.golpeN && DU2_LADO(dp.ac.ator) == 0)
+    if (r.itemToBag && !dp.vs && r.itemStolen != IT_NONE && !dp.golpeN && DU2_LADO(dp.ac.ator) == 0)
       pet.takeItem(r.itemStolen);
     const uint8_t tl = DU2_LADO(dp.ac.imp[i].alvo), tp = DU2_PPOS(dp.ac.imp[i].alvo);
     const Combatant *alvo = dpVisto(tl, tp);
@@ -904,6 +952,7 @@ static bool dpRelevoDoGolpe() {
   for (uint8_t l = 0; l < 2; l++)
     for (uint8_t p = 0; p < 2; p++) {
       if (!dp.d.pedeRelevo(l, p)) continue;
+      if (dp.vs) { dpVsRelevo(l, p); return true; }   // pergunta-se ao dono dele
       if (l == 1) {                          // o rival manda o proximo
         for (uint8_t i = 0; i < dp.d.n[1]; i++) if (dp.d.relevo(1, p, i)) break;
         return false;
@@ -984,14 +1033,15 @@ static void dpProxima() {
 
 // O parceiro de quem escolhe ja pediu esse, nesta ronda?
 static bool dpJaChamado(uint8_t i) {
+  if (dp.vs && (dp.vsQuem[0] == (int8_t)i || dp.vsQuem[1] == (int8_t)i)) return true;
   return (dp.fase == DF_ESCOLHE || dp.fase == DF_TROCA) &&
-         dp.d.troca[0][dp.vez ^ 1] == (int8_t)i;
+         dp.d.troca[dp.eu][dp.vez ^ 1] == (int8_t)i;
 }
 // Quem dos meus pode entrar agora: os indices do time, na ordem.
 static uint8_t dpBanco(uint8_t out[DU2_TIME]) {
   uint8_t k = 0;
-  for (uint8_t i = 0; i < dp.d.n[0]; i++)
-    if (dp.d.podeEntrar(0, i) && !dpJaChamado(i)) out[k++] = i;
+  for (uint8_t i = 0; i < dp.d.n[dp.eu]; i++)
+    if (dp.d.podeEntrar(dp.eu, i) && !dpJaChamado(i)) out[k++] = i;
   return k;
 }
 
@@ -1000,7 +1050,7 @@ static void dpEntrou(uint8_t l, uint8_t p) {
   dp.entrouEm[l][p] = millis();
   const Combatant *c = dpVisto(l, p);
   if (!c) return;
-  if (l == 0) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GO), dexName(dpDexDe(*c)));
+  if (l == dp.eu) snprintf(bt.msg, sizeof(bt.msg), T(S_BM_GO), dexName(dpDexDe(*c)));
   else dpFraseRival(dp.idxVisto[l][p]);
   cryPlay((uint16_t)dpDexDe(*c));
   dp.fase = DF_ENTRA;
@@ -1010,6 +1060,7 @@ static void dpEntrou(uint8_t l, uint8_t p) {
 // Depois do fim da ronda: primeiro o rival repoe, depois eu escolho, e so
 // entao se volta a escolher golpe.
 static void dpRepoe() {
+  if (dp.vs) { dpVsRepoe(); return; }
   if (dp.d.fugiu) {                  // espantado: ninguem ganhou, e ja se disse
     bt.msg[0] = 0;
     dp.fase = DF_FIM;
@@ -1058,9 +1109,18 @@ static void dpRepoe() {
 void duplaTick() {
   if (!dp.on) return;
   uint32_t now = millis();
+  if (dp.vs) {
+    if (dp.fase == DF_VSFIM) {
+      pvpEsperaTick(now);
+      if (bt.phase == BP_END) pvpFecha();
+      return;
+    }
+    pvpRelogioTick(now);
+    if (dp.fase == DF_ESPERA || dp.fase == DF_VSFIM) return;
+  }
   if (dp.fase == DF_BOLA) { dpTickBola(now); return; }
   // o recado de "nao da para mirar" tapa o cartao so um instante
-  if (dp.fase == DF_ESCOLHE && bt.msg[0] && (int32_t)(now - dp.ate) >= 0) bt.msg[0] = 0;
+  if (dp.fase == DF_ESCOLHE && bt.msg[0] && !(dp.vs && pvpDesistirAte) && (int32_t)(now - dp.ate) >= 0) bt.msg[0] = 0;
   if (dp.fase == DF_BOLSA || dp.fase == DF_ESCOLHE || dp.fase == DF_ALVO || dp.fase == DF_REPOE ||
       dp.fase == DF_VITORIA || dp.fase == DF_TROCA || dp.fase == DF_ITEM) return;
   // 150 ms de frase primeiro: a leitura para a tela um instante.
@@ -1072,15 +1132,16 @@ void duplaTick() {
   if ((int32_t)(now - dp.ate) < 0) return;
   switch (dp.fase) {
     case DF_INTRO:
-      if (dp.passo == 0 && dpVisto(1, 1)) {
+      if (dp.passo == 0 && dpVisto(dpEle(), 1)) {
         dp.passo = 1;
-        cryPlay((uint16_t)dpDexDe(*dpVisto(1, 1)));
-        dpFraseRival(dp.idxVisto[1][1]);
+        cryPlay((uint16_t)dpDexDe(*dpVisto(dpEle(), 1)));
+        dpFraseRival(dp.idxVisto[dpEle()][1]);
         dpDiz(1300);
         break;
       }
       if (dpMostraEntrados() || dpEvento()) break;
-      dpAbreEscolha();
+      if (dp.vs) dpVsRepoe();      // (abre o primeiro ponto)
+      else dpAbreEscolha();
       break;
     case DF_PROX:
       dpProxima();
@@ -1094,8 +1155,8 @@ void duplaTick() {
       dp.fase = DF_DIZ;
       if (!c) { dp.ate = now; break; }
       dp.hpVisto[l][p] = c->hp;
-      pet.registerMega(c->megaIdx);
-      snprintf(bt.msg, sizeof(bt.msg), T(l ? S_BM_FOE_MEGA_EVOLVED : S_BM_MEGA_EVOLVED),
+      if (!dp.vs) pet.registerMega(c->megaIdx);
+      snprintf(bt.msg, sizeof(bt.msg), T(dpT(l) ? S_BM_FOE_MEGA_EVOLVED : S_BM_MEGA_EVOLVED),
                dexName(c->dex));
       dpDiz(1100);
       break;
@@ -1244,7 +1305,7 @@ void duplaTick() {
 static void dpPlaca(uint8_t l, uint8_t p, bool naVez) {
   const Combatant *c = dpVisto(l, p);
   if (!c) return;
-  int x = DP_PLACA[l][p][0], y = DP_PLACA[l][p][1];
+  int x = DP_PLACA[dpT(l)][p][0], y = DP_PLACA[dpT(l)][p][1];
   const int w = DP_PLACA_W;
   gfx->fillRoundRect(x - 3, y - 3, w + 6, DP_PLACA_H + 6, 8, naVez ? C565(0xff, 0xc8, 0x28) : INK_K);
   gfx->fillRoundRect(x, y, w, DP_PLACA_H, 6, UI_WHITE);
@@ -1304,8 +1365,8 @@ static const uint8_t *dpQuadro = nullptr;
 
 static void dpCentro(uint8_t pos, float &x, float &y) {
   const uint8_t l = DU2_LADO(pos), p = DU2_PPOS(pos);
-  x = DP_CX[l][p];
-  y = DP_CHAO[l][p] - (l ? 40 : 52);
+  x = DP_CX[dpT(l)][p];
+  y = DP_CHAO[dpT(l)][p] - (dpT(l) ? 40 : 52);
 }
 
 // Quem mais leva este golpe (nao falhou nele)? Para o desenho de cada um.
@@ -1436,8 +1497,9 @@ static void dpBicho(uint8_t l, uint8_t p, uint32_t now) {
   dpTopo[l][p] = 0;
   if (!c || !m.loaded) return;
   if (dp.hpVisto[l][p] == 0xFFFF) return;          // ja afundou
-  const bool costas = (l == 0);
-  const int cx = DP_CX[l][p], chao = DP_CHAO[l][p];
+  const uint8_t t = dpT(l);
+  const bool costas = (t == 0);
+  const int cx = DP_CX[t][p], chao = DP_CHAO[t][p];
   uint8_t act = costas ? PMD_SLEEP : PMD_IDLE;     // a vista de costas vive em SLEEP
   if (!m.has(act)) act = PMD_IDLE;
   const PmdAct &ac = m.acts[act];
@@ -1459,8 +1521,8 @@ static void dpBicho(uint8_t l, uint8_t p, uint32_t now) {
   if (dp.cruzaLado == l && now - dp.cruzaAt < 450) {   // vem do lugar do outro
     float u = 1.0f - (float)(now - dp.cruzaAt) / 450.0f;
     u = u * u * (3.0f - 2.0f * u);
-    fx.dx += (DP_CX[l][p ^ 1] - cx) * u;
-    fx.dy += (DP_CHAO[l][p ^ 1] - chao) * u;
+    fx.dx += (DP_CX[t][p ^ 1] - cx) * u;
+    fx.dy += (DP_CHAO[t][p ^ 1] - chao) * u;
   }
   // quem pega avanca; quem leva treme
   if (dp.fase == DF_GOLPE && dp.ac.ator == eu && !dp.anim) {
@@ -1526,8 +1588,8 @@ static void dpBicho(uint8_t l, uint8_t p, uint32_t now) {
   // mesmas contas do btMegaBlanco.
   float branco = 0;
   if (dp.fase == DF_MEGA && dp.ac.ator == eu) {
-    const float t = 1.0f - (float)((int32_t)dp.ate - (int32_t)now) / (float)BT_MEGA_MS;
-    branco = t <= 0.15f ? 0 : t >= 0.70f ? 1 : (t - 0.15f) / 0.55f;
+    const float v = 1.0f - (float)((int32_t)dp.ate - (int32_t)now) / (float)BT_MEGA_MS;
+    branco = v <= 0.15f ? 0 : v >= 0.70f ? 1 : (v - 0.15f) / 0.55f;
   } else if (dp.megaPos == eu && now - dp.megaAt < BT_MEGA_REVELA_MS) {
     branco = 1.0f - (float)(now - dp.megaAt) / BT_MEGA_REVELA_MS;
   }
@@ -1567,8 +1629,8 @@ static int dpRepoeY0(uint8_t n) { return DP_REPOE_FIM - n * DP_REPOE_LIN; }
 // Na escolha do objeto, o time inteiro; senao, so quem pode entrar.
 static uint8_t dpLista(uint8_t b[DU2_TIME]) {
   if (dp.fase != DF_ITEM) return dpBanco(b);
-  for (uint8_t i = 0; i < dp.d.n[0]; i++) b[i] = i;
-  return dp.d.n[0];
+  for (uint8_t i = 0; i < dp.d.n[dp.eu]; i++) b[i] = i;
+  return dp.d.n[dp.eu];
 }
 
 static void dpListaBanco() {
@@ -1578,9 +1640,9 @@ static void dpListaBanco() {
   const int y0 = dpRepoeY0(n);
   drawWindow(x, y0 - 12, w, n * DP_REPOE_LIN + 18, 13);
   for (uint8_t i = 0; i < n; i++) {
-    const Combatant &c = dp.d.time[0][b[i]];
+    const Combatant &c = dp.d.time[dp.eu][b[i]];
     int y = y0 + i * DP_REPOE_LIN;
-    const bool serve = dp.fase != DF_ITEM || dpItemServe(bt.itemPick, b[i], false);
+    const bool serve = dp.fase != DF_ITEM || dpItemServe(dp.eu, bt.itemPick, b[i], false);
     gfx->setTextColor(serve ? INK_K : UI_TRACK);
     setSize(2);
     printNaLargura(dexNameForm(c.pareceDex(), c.pareceForm()), x + 16, y, w - 96, 2);
@@ -1685,7 +1747,7 @@ void renderDupla() {
   }
   for (uint8_t i = 0; i < 4; i++) {
     if (i == 2) dpAnimCamada(1);
-    dpBicho(DU2_LADO(DP_ORDEM[i]), DU2_PPOS(DP_ORDEM[i]), now);
+    dpBicho(dpT(DU2_LADO(DP_ORDEM[i])), DU2_PPOS(DP_ORDEM[i]), now);
   }
   if (dpQuadro) {
     dpAnimCamada(2);
@@ -1703,26 +1765,26 @@ void renderDupla() {
       const Combatant *c = dpVisto(l, p);
       const uint32_t desde = now - (dp.entrouEm[l][p] ? dp.entrouEm[l][p] : dp.abertoEm);
       if (c && (dpDisfarce(l, p) ? c->ilusShiny : c->shiny) && desde < SPARK_TOTAL_MS)
-        btShinySpark(desde, DP_CX[l][p], DP_CHAO[l][p] - (l ? 40 : 56));
+        btShinySpark(desde, DP_CX[dpT(l)][p], DP_CHAO[dpT(l)][p] - (dpT(l) ? 40 : 56));
     }
 
   if (dp.fase == DF_MEGA) {
     const uint8_t l = DU2_LADO(dp.ac.ator), p = DU2_PPOS(dp.ac.ator);
     float u = 1.0f - (float)((int32_t)dp.ate - (int32_t)now) / (float)BT_MEGA_MS;
     u = u < 0 ? 0 : u > 1 ? 1 : u;
-    btMegaAneis(u, DP_CX[l][p], DP_CHAO[l][p] - (l ? 40 : 52));
+    btMegaAneis(u, DP_CX[dpT(l)][p], DP_CHAO[dpT(l)][p] - (dpT(l) ? 40 : 52));
   }
 
   const bool escolhendo = dp.fase == DF_ESCOLHE || dp.fase == DF_ALVO || dp.fase == DF_TROCA ||
                           dp.fase == DF_ITEM;
   for (uint8_t l = 0; l < 2 && dp.fase != DF_VITORIA; l++)
     for (uint8_t p = 0; p < 2; p++)
-      dpPlaca(l, p, escolhendo && l == 0 && p == dp.vez);
+      dpPlaca(l, p, escolhendo && l == dp.eu && p == dp.vez);
   btFieldChips();
 
-  if (escolhendo && dpTopo[0][dp.vez] > 0) {
+  if (escolhendo && dpTopo[dp.eu][dp.vez] > 0) {
     // a seta amarela em cima de quem esta escolhendo
-    int cx = DP_CX[0][dp.vez], y = dpTopo[0][dp.vez] - 6;
+    int cx = DP_CX[0][dp.vez], y = dpTopo[dp.eu][dp.vez] - 6;
     if (y < 150) y = 150;
     int sobe = (int)(sinf(cyclePhase(now, 900)) * 3.0f);
     gfx->fillTriangle(cx - 10, y - 13 + sobe, cx + 10, y - 13 + sobe, cx, y + sobe, INK_K);
@@ -1733,19 +1795,19 @@ void renderDupla() {
   if (dp.fase == DF_ALVO) {
     // as molduras de quem se pode tocar: os rivais, e as vezes o parceiro
     for (uint8_t q = 0; q < 3; q++) {
-      const uint8_t l = q < 2 ? 1 : 0, p = q < 2 ? q : (uint8_t)(dp.vez ^ 1);
+      const uint8_t t = q < 2 ? 1 : 0, l = dpT(t), p = q < 2 ? q : (uint8_t)(dp.vez ^ 1);
       if (q == 2 && !dpAlvoParceiro()) continue;
-      const int16_t *tq = l ? DP_TOQUE[p] : DP_TOQUE_MEU[p];
+      const int16_t *tq = t ? DP_TOQUE[p] : DP_TOQUE_MEU[p];
       if (!dp.d.vivo(l, p) || dpTopo[l][p] <= 0) continue;
       int m = dpMeia[l][p] + 8;
       if (m < 26) m = 26;
-      int x0 = DP_CX[l][p] - m, y0 = dpTopo[l][p] - 8;
+      int x0 = DP_CX[t][p] - m, y0 = dpTopo[l][p] - 8;
       // cada uma dentro da sua area de toque: com dois grandes cruzavam-se no
       // meio, e a da esquerda tapava o nivel na placa
-      int x1 = DP_CX[l][p] + m;
+      int x1 = DP_CX[t][p] + m;
       if (x0 < tq[0] + 4) x0 = tq[0] + 4;
       if (x1 > tq[2]) x1 = tq[2];
-      int hh = DP_CHAO[l][p] + 8 - y0;
+      int hh = DP_CHAO[t][p] + 8 - y0;
       uint16_t cor = ((now / 300) % 2) ? C565(0xff, 0xc8, 0x28) : UI_WHITE;
       for (int k = 0; k < 3; k++)
         gfx->drawRoundRect(x0 + k, y0 + k, x1 - x0 - k * 2, hh - k * 2, 8, cor);
@@ -1755,11 +1817,11 @@ void renderDupla() {
     btTextBox(bt.msg);
   } else if (dp.fase == DF_ESCOLHE) {
     btMoveCard();
-    if (!dpDeTreinador()) btDrawRunButton();
-    if (dp.d.podeMega(0, dp.vez)) {
+    if (dp.vs || !dpDeTreinador()) btDrawRunButton();   // entre placas: desistir
+    if (dp.d.podeMega(dp.eu, dp.vez)) {
       // marcada, acesa; a mega vem antes dos golpes desta ronda
       gfx->fillCircle(BMEG_BTN_X, BMEG_BTN_Y, BMEG_BTN_R,
-                      dp.d.mega[0][dp.vez] ? C565(0xf8, 0xd8, 0x68) : UI_WHITE);
+                      dp.d.mega[dp.eu][dp.vez] ? C565(0xf8, 0xd8, 0x68) : UI_WHITE);
       gfx->drawCircle(BMEG_BTN_X, BMEG_BTN_Y, BMEG_BTN_R, INK_K);
       drawArt(ART_MEGA, BMEG_BTN_X, BMEG_BTN_Y + ART_MEGA.h / 2, 1);
     }
@@ -1768,9 +1830,11 @@ void renderDupla() {
       gfx->drawCircle(DP_TROCA_X, DP_TROCA_Y, DP_TROCA_R, INK_K);
       drawArt(ART_SWAP, DP_TROCA_X, DP_TROCA_Y + ART_SWAP.h / 2, 1);
     }
-    gfx->fillCircle(DP_BOLSA_X, DP_BOLSA_Y, DP_BOLSA_R, UI_WHITE);
-    gfx->drawCircle(DP_BOLSA_X, DP_BOLSA_Y, DP_BOLSA_R, INK_K);
-    drawArt(ART_BAG, DP_BOLSA_X, DP_BOLSA_Y + ART_BAG.h / 2, 1);
+    if (!dp.vs || pvpBolsaNaRegra()) {
+      gfx->fillCircle(DP_BOLSA_X, DP_BOLSA_Y, DP_BOLSA_R, dp.vs && !pvpBolsaPode() ? UI_TRACK : UI_WHITE);
+      gfx->drawCircle(DP_BOLSA_X, DP_BOLSA_Y, DP_BOLSA_R, INK_K);
+      drawArt(ART_BAG, DP_BOLSA_X, DP_BOLSA_Y + ART_BAG.h / 2, 1);
+    }
   }
   if (dp.fase == DF_BOLA && dp.mira <= 1 &&
       (bt.phase == BP_THROW || bt.phase == BP_SUCK || bt.phase == BP_WOBBLE || bt.phase == BP_CAUGHT))
@@ -1783,6 +1847,7 @@ void renderDupla() {
     printOutlined(centerX(pie, 1), 420, pie, 1, UI_WHITE);
   }
   if (dp.fase == DF_VITORIA) dpJanelaVitoria();
+  if (dp.vs) btDrawRelogioPvp();
 }
 
 // ------------------------------------------------------------ os toques
@@ -1797,9 +1862,9 @@ static int dpLinhaDoBanco(int16_t x, int16_t y, uint8_t b[DU2_TIME]) {
 }
 
 static void dpTocaTroca() {
-  if (!dp.d.podeSair(0, dp.vez)) {
+  if (!dp.d.podeSair(dp.eu, dp.vez)) {
     snprintf(bt.msg, sizeof(bt.msg), T(S_BM_CAN_T_GET_AWAY),
-             dexName(dp.d.em(0, dp.vez)->pareceDex()));
+             dexName(dp.d.em(dp.eu, dp.vez)->pareceDex()));
     sfxPlay(SFX_DENY);
     dpDiz(1500);
     return;
@@ -1836,16 +1901,17 @@ void duplaTap(int16_t x, int16_t y) {
     }
     return;
   }
+  if (dp.vs && pvpDesistirTap(x, y)) return;         // a bandeira (2 toques)
   if (dp.fase == DF_ESCOLHE) {
     if (bt.msg[0]) { bt.msg[0] = 0; return; }        // o recado: primeiro tira-se
-    {
+    if (!dp.vs || pvpBolsaNaRegra()) {
       const int bx = x - DP_BOLSA_X, by = y - DP_BOLSA_Y;
       if (bx * bx + by * by <= (DP_BOLSA_R + 8) * (DP_BOLSA_R + 8)) { dpAbreBolsa(); return; }
     }
-    if (dp.d.podeMega(0, dp.vez)) {
+    if (dp.d.podeMega(dp.eu, dp.vez)) {
       const int mx = x - BMEG_BTN_X, my = y - BMEG_BTN_Y;
       if (mx * mx + my * my <= (BMEG_BTN_R + 4) * (BMEG_BTN_R + 4)) {
-        dp.d.marcaMega(0, dp.vez);
+        dp.d.marcaMega(dp.eu, dp.vez);
         sfxPlay(SFX_TAP);
         return;
       }
@@ -1865,7 +1931,7 @@ void duplaTap(int16_t x, int16_t y) {
       return;
     }
     if (y < BT_CARD_Y0 || y > BT_CARD_Y1) return;
-    const Combatant *c = dp.d.em(0, dp.vez);
+    const Combatant *c = dp.d.em(dp.eu, dp.vez);
     if (!c) return;
     int w = btBandW(BT_CARD_Y0, BT_CARD_Y1);
     if (w > 272) w = 272;
@@ -1880,8 +1946,8 @@ void duplaTap(int16_t x, int16_t y) {
       return;
     }
     // o meio: usar. Sem PP ou travado, nao sai (a nao ser que so reste forcejar).
-    const bool forceja = bt.b.debeForcejear(BT_PLAYER);
-    if (!forceja && (c->usesLeft[s] == 0 || bt.b.slotBloqueado(BT_PLAYER, s))) return;
+    const bool forceja = bt.b.debeForcejear(dp.eu);
+    if (!forceja && (c->usesLeft[s] == 0 || bt.b.slotBloqueado(dp.eu, s))) return;
     uint16_t mv = dpGolpeMarcado();
     uint8_t um = 0;
     bool dois = dpRivaisVivos(um);
@@ -1890,21 +1956,21 @@ void duplaTap(int16_t x, int16_t y) {
       dp.fase = DF_ALVO;
       return;
     }
-    dpConfirma(DU2_POS(1, um));
+    dpConfirma(DU2_POS(dpEle(), um));
     return;
   }
   if (dp.fase == DF_ALVO) {
     for (uint8_t p = 0; p < 2; p++) {
       const int16_t *q = DP_TOQUE[p];
-      if (dp.d.vivo(1, p) && x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]) {
-        dpConfirma(DU2_POS(1, p));
+      if (dp.d.vivo(dpEle(), p) && x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3]) {
+        dpConfirma(DU2_POS(dpEle(), p));
         return;
       }
     }
     const int16_t *m = DP_TOQUE_MEU[dp.vez ^ 1];
     if (dpAlvoParceiro()) {
       if (x >= m[0] && x <= m[2] && y >= m[1] && y <= m[3]) {
-        dpConfirma(DU2_POS(0, dp.vez ^ 1));
+        dpConfirma(DU2_POS(dp.eu, dp.vez ^ 1));
         return;
       }
       if (!lejosDe(x, y, m[0], m[1], m[2], m[3])) return;   // errou por pouco
@@ -1920,12 +1986,13 @@ void duplaTap(int16_t x, int16_t y) {
     uint8_t b[DU2_TIME];
     const int i = dpLinhaDoBanco(x, y, b);
     if (i >= 0) {
-      if (!dpItemServe(bt.itemPick, b[i], false) ||
-          !dp.d.escolheItem(0, dp.vez, bt.itemPick, b[i])) { sfxPlay(SFX_DENY); return; }
+      if (!dpItemServe(dp.eu, bt.itemPick, b[i], false) ||
+          !dp.d.escolheItem(dp.eu, dp.vez, bt.itemPick, b[i])) { sfxPlay(SFX_DENY); return; }
       sfxPlay(SFX_TAP);
       bt.itemPick = 0;
+      dpVsRelogio();
       dpAbreEscolha();
-    } else if (lejosDe(x, y, 108, dpRepoeY0(dp.d.n[0]) - 12, 358, DP_REPOE_FIM + 6)) {
+    } else if (lejosDe(x, y, 108, dpRepoeY0(dp.d.n[dp.eu]) - 12, 358, DP_REPOE_FIM + 6)) {
       sfxPlay(SFX_TAP);
       bt.itemPick = 0;
       dp.fase = DF_BOLSA;
@@ -1936,8 +2003,9 @@ void duplaTap(int16_t x, int16_t y) {
     uint8_t b[DU2_TIME];
     const int i = dpLinhaDoBanco(x, y, b);
     if (i >= 0) {
-      if (!dp.d.escolheTroca(0, dp.vez, b[i])) { sfxPlay(SFX_DENY); return; }
+      if (!dp.d.escolheTroca(dp.eu, dp.vez, b[i])) { sfxPlay(SFX_DENY); return; }
       sfxPlay(SFX_TAP);
+      dpVsRelogio();
       dpAbreEscolha();
     } else if (lejosDe(x, y, 108, dpRepoeY0(dpBanco(b)) - 12, 358, DP_REPOE_FIM + 6)) {
       sfxPlay(SFX_TAP);
@@ -1950,6 +2018,12 @@ void duplaTap(int16_t x, int16_t y) {
     const int i = dpLinhaDoBanco(x, y, b);
     if (i < 0) return;
     sfxPlay(SFX_TAP);
+    if (dp.vs) {                   // vai na jogada; quem entra, entra nas duas placas
+      dp.vsQuem[dp.repoe] = (int8_t)b[i];
+      dpVsRelogio();
+      dpVsRepoeMeu();
+      return;
+    }
     if (dp.relevo) {                                 // o golpe tirou-o: a ronda segue
       if (!dp.d.relevo(0, dp.repoe, b[i])) return;
       dp.relevo = false;
@@ -1962,4 +2036,276 @@ void duplaTap(int16_t x, int16_t y) {
   }
   // o resto: um toque apressa a frase
   if (dp.fase == DF_FIM || dp.fase == DF_INTRO) dp.ate = millis();
+}
+
+// ================================================== ENTRE PLACAS (leva 94)
+//
+// O controle e o do 1x1 (battle_ui: pvpAbre, pvpDecidePar, pvpChegou, o
+// relogio, a bandeira): um PONTO de decisao abre, cada lado manda a sua
+// jogada, e com as duas na mesa executa-se. Aqui esta so o que muda com dois
+// por lado: a jogada sao DUAS decisoes, uma por posicao, e quem repoe pode
+// ser um ou os dois.
+//
+// Tres pontos possiveis:
+//   PT_TURNO            golpe, troca ou objeto de cada um dos meus
+//   PT_REPOE            caiu gente: os dois lados escolhem AO MESMO TEMPO
+//   PT_REPOE (relevo)   Ida e Volta a meio da ronda: so o dono dele escolhe
+//
+// O que eu vou marcando na tela fica em dp.d (escolheu, mega, troca...) como
+// rascunho. Ao executar, limpaEscolhas() apaga-o e as QUATRO decisoes
+// aplicam-se a partir do que viajou, na mesma ordem nas duas placas. Aplicar
+// a minha do rascunho e a dela do radio era pedir que um dia divergissem.
+
+uint32_t dpVsHash() {
+  uint32_t h = dp.d.hash();
+  for (uint8_t l = 0; l < 2; l++) h = (h ^ pvpL[l].itensUsados) * 16777619u;
+  return h;
+}
+
+// Uma das minhas escolhas entrou: os 60 s sao por escolha, e ha duas.
+static void dpVsRelogio() {
+  if (dp.vs) pvpAbertoEm = millis();
+}
+
+void dpVsEspera() {
+  dp.fase = DF_ESPERA;
+  bt.phase = BP_MSG;
+  snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAITING_FOR_THE_OTHER));
+}
+
+static void dpVsAbre(uint8_t ponto, uint8_t precisa) {
+  dpVsEspera();
+  if (precisa & (1u << dp.eu)) bt.msg[0] = 0;
+  dp.vsQuem[0] = dp.vsQuem[1] = -1;
+  dp.d.assenta();                  // antes do hash, que le b.side[]
+  pvpAbre(ponto, precisa);
+}
+
+// A minha jogada do turno, do rascunho para o ar.
+static void dpVsManda() {
+  DueloDecisao d[2];
+  const uint8_t l = dp.eu;
+  for (uint8_t p = 0; p < 2; p++) {
+    if (!dp.d.vivo(l, p) || !dp.d.escolheu[l][p]) continue;      // NADA
+    if (dp.d.troca[l][p] >= 0) {
+      d[p].tipo = DD_TROCA;
+      d[p].arg = (uint8_t)dp.d.troca[l][p];
+    } else if (dp.d.item[l][p]) {
+      d[p].tipo = DD_ITEM;
+      d[p].arg = dp.d.item[l][p];
+      d[p].extra = dp.d.itemEm[l][p];
+    } else {
+      d[p].tipo = DD_GOLPE;
+      d[p].arg = dp.d.slot[l][p];
+      d[p].extra = dp.d.mega[l][p] ? 1 : 0;
+      d[p].alvo = dp.d.alvo[l][p];
+    }
+  }
+  pvpDecidePar(l, d);
+}
+
+// Quem mando entrar: pergunta por cada posicao minha que falta. Sem mais
+// nenhuma, envia.
+static void dpVsRepoeMeu() {
+  uint8_t b[DU2_TIME];
+  for (uint8_t p = 0; p < 2; p++) {
+    const bool falta = dp.relevo ? (p == dp.repoe) : dp.d.precisaSubstituto(dp.eu, p);
+    if (!falta || dp.vsQuem[p] >= 0) continue;
+    const uint8_t n = dpBanco(b);
+    if (!n) continue;                                  // um so para os dois lugares
+    if (n == 1) { dp.vsQuem[p] = (int8_t)b[0]; continue; }
+    dp.repoe = p;
+    bt.msg[0] = 0;
+    dp.fase = DF_REPOE;
+    return;
+  }
+  DueloDecisao d[2];
+  for (uint8_t p = 0; p < 2; p++)
+    if (dp.vsQuem[p] >= 0) {
+      d[p].tipo = DD_TROCA;
+      d[p].arg = (uint8_t)dp.vsQuem[p];
+    }
+  dp.vsQuem[0] = dp.vsQuem[1] = -1;
+  pvpDecidePar(dp.eu, d);
+}
+
+// Ida e Volta, Relevo, Huida: o dono dele escolhe, a outra espera.
+static void dpVsRelevo(uint8_t l, uint8_t p) {
+  dp.relevo = true;
+  dp.vsLado = l;
+  dp.repoe = p;
+  dpVsAbre(PT_REPOE, (uint8_t)(1u << l));
+  if (l == dp.eu) dpVsRepoeMeu();
+}
+
+// Entre rondas: entra quem falta entrar, um de cada vez; depois acaba, ou
+// pergunta-se quem repoe, ou comeca a ronda seguinte.
+static void dpVsRepoe() {
+  if (dp.d.over) {
+    dpEspelha(DU2_NINGUEM, DU2_NINGUEM);
+    bt.msg[0] = 0;
+    pvpFim(dp.d.winner);
+    return;
+  }
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      const int8_t i = dp.vsEntra[l][p];
+      dp.vsEntra[l][p] = -1;
+      if (i < 0 || !dp.d.precisaSubstituto(l, p)) continue;
+      if (dp.d.substitui(l, p, (uint8_t)i) || dp.d.substituiProximo(l, p)) {
+        dpEntrou(l, p);
+        return;
+      }
+    }
+  uint8_t precisa = 0;
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      if (dp.d.campo[l][p] < 0 && dp.idxVisto[l][p] >= 0) dpSincroniza(l, p);
+      if (dp.d.precisaSubstituto(l, p)) precisa |= (uint8_t)(1u << l);
+    }
+  dp.relevo = false;
+  if (precisa) {
+    dpVsAbre(PT_REPOE, precisa);
+    if (precisa & (1u << dp.eu)) dpVsRepoeMeu();
+    return;
+  }
+  dpVsAbre(PT_TURNO, 3);
+  dpAbreEscolha();
+}
+
+// As duas jogadas estao na mesa. Daqui ate ao proximo ponto so ha simulacao:
+// nada do que a tela fizer pode mexer em dp.d.
+void dpVsExecuta(uint8_t ponto) {
+  const DueloDecisao *q[2][2] = { { &pvpQuer[0], &pvpQuerB[0] }, { &pvpQuer[1], &pvpQuerB[1] } };
+  bt.phase = BP_MSG;
+  bt.msg[0] = 0;
+  dp.ate = millis();
+  if (ponto == PT_REPOE && dp.relevo) {
+    const uint8_t l = dp.vsLado, p = dp.repoe;
+    dp.relevo = false;
+    dp.d.assenta();
+    if (q[l][p]->tipo != DD_TROCA || !dp.d.relevo(l, p, q[l][p]->arg))
+      for (uint8_t i = 0; i < dp.d.n[l]; i++) if (dp.d.relevo(l, p, i)) break;
+    dp.fase = DF_PROX;
+    return;
+  }
+  if (ponto == PT_REPOE) {
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++)
+        dp.vsEntra[l][p] = q[l][p]->tipo == DD_TROCA && q[l][p]->arg < DU2_TIME
+                               ? (int8_t)q[l][p]->arg : (int8_t)-1;
+    dp.d.assenta();
+    dpVsRepoe();
+    return;
+  }
+  dp.d.limpaEscolhas();
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      const DueloDecisao &x = *q[l][p];
+      const Combatant *c = dp.d.em(l, p);
+      if (!c || !dp.d.vivo(l, p)) continue;
+      // Uma escolha que ja nao vale fica por fazer (as duas placas decidem
+      // isso com o mesmo combate a frente): esse nao age nesta ronda.
+      if (x.tipo == DD_TROCA) {
+        dp.d.escolheTroca(l, p, x.arg);
+      } else if (x.tipo == DD_ITEM) {
+        if (x.extra < dp.d.n[l]) dp.d.escolheItem(l, p, x.arg, x.extra);
+      } else if (x.tipo == DD_GOLPE) {
+        const uint8_t al = x.alvo < 4 && x.alvo != DU2_POS(l, p) ? x.alvo : (uint8_t)DU2_NINGUEM;
+        dp.d.escolhe(l, p, x.arg < c->nMoves ? x.arg : 0, al);
+        if (x.extra & 1) dp.d.marcaMega(l, p);
+      }
+    }
+  dp.d.assenta();
+  dp.d.iniciaRonda();
+  dp.ronda++;
+  dp.fase = DF_PROX;
+}
+
+// Acabou o tempo: o que eu ja marquei fica, e a placa escolhe o resto.
+void dpVsTempo() {
+  bt.itemPick = 0;
+  bt.phase = BP_MSG;
+  bt.msg[0] = 0;
+  uint8_t b[DU2_TIME];
+  if (pvpPonto == PT_REPOE) {
+    for (uint8_t p = 0; p < 2; p++) {
+      const bool falta = dp.relevo ? (p == dp.repoe) : dp.d.precisaSubstituto(dp.eu, p);
+      if (falta && dp.vsQuem[p] < 0 && dpBanco(b)) dp.vsQuem[p] = (int8_t)b[0];
+    }
+    dpVsRepoeMeu();
+    return;
+  }
+  for (uint8_t p = 0; p < 2; p++) {
+    if (!dp.d.vivo(dp.eu, p) || dp.d.escolheu[dp.eu][p]) continue;
+    const Combatant &c = *dp.d.em(dp.eu, p);
+    const uint8_t q = dp.d.vivo(dpEle(), p) ? p : (uint8_t)(p ^ 1);
+    dpEspelha(DU2_POS(dp.eu, p), DU2_POS(dpEle(), q));
+    uint8_t s = dp.sel[p] < c.nMoves ? dp.sel[p] : 0;
+    if (c.nMoves && (!c.usesLeft[s] || bt.b.slotBloqueado(dp.eu, s)))
+      for (uint8_t i = 0; i < c.nMoves; i++)
+        if (c.usesLeft[i] && !bt.b.slotBloqueado(dp.eu, i)) { s = i; break; }
+    dp.d.escolhe(dp.eu, p, s, DU2_POS(dpEle(), q));
+  }
+  dpVsManda();
+}
+
+// A placa fantasma do PC (troca_radio.cpp) joga pelo outro lado.
+void dpVsFantasma(uint8_t lado, DueloDecisao d[2]) {
+  if (pvpPonto == PT_REPOE) {
+    int8_t ja = -1;
+    for (uint8_t p = 0; p < 2; p++) {
+      if (dp.relevo ? p != dp.repoe : !dp.d.precisaSubstituto(lado, p)) continue;
+      for (uint8_t i = 0; i < dp.d.n[lado]; i++)
+        if (dp.d.podeEntrar(lado, i) && (int8_t)i != ja) {
+          d[p].tipo = DD_TROCA;
+          d[p].arg = i;
+          ja = (int8_t)i;
+          break;
+        }
+    }
+    return;
+  }
+  for (uint8_t p = 0; p < 2; p++) {
+    if (!dp.d.vivo(lado, p)) continue;
+    const uint8_t nm = dp.d.em(lado, p)->nMoves;
+    d[p].tipo = DD_GOLPE;
+    d[p].arg = nm ? (uint8_t)random(nm) : 0;
+    d[p].alvo = DU2_POS(lado ^ 1, random(2));
+  }
+}
+
+// battleStartPvp ja montou os dois times em pvpL e semeou o dado.
+bool dpVsComeca(uint8_t n) {
+  dp.vs = true;
+  dp.eu = pvpEu;
+  dp.tr = -1;
+  dpZeraTela();
+  dp.d.start(pvpL[0].mon, n, pvpL[1].mon, n);
+  dp.d.empata = true;              // os dois lados juntos no chao: ninguem ganha
+  dp.d.b.isTrainer = true;         // sem fuga nem captura
+  dp.d.b.strictOrders = true;      // entre placas ninguem desobedece
+  dpAbreTela(bt.bg);
+  const uint8_t o = dpEle();
+  musicPlay(MUS_TRAINER);
+  cryPlay((uint16_t)dpDexDe(dp.d.time[o][dp.d.campo[o][0]]));
+  dpFraseRival(dp.d.campo[o][0]);
+  sfxPlay(SFX_TAP);
+  dpDiz(1300);
+  return true;
+}
+
+void dpVsSolta() {
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) {
+      dpSpr[l][p].unload();
+      dpSprDe[l][p] = -1;
+    }
+  dp.on = dp.vs = false;
+  dp.eu = 0;
+  dp.anim = false;
+  bt.dupla = false;
+  bt.msg[0] = 0;
+  bt.phase = BP_INTRO;
+  bt.b = Battle();
 }

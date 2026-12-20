@@ -43,6 +43,7 @@ uint8_t duViz[6] = { 0 };     // a placa tocada
 int16_t duVizDex = 0;
 uint8_t duVizNv = 0;
 uint8_t duFormato = DF_3V3, duItens = DI_PROIBIDO;   // a ultima escolha fica
+bool duDupla = false;         // leva 94: dois de cada lado (2v2, 4v4, 6v6)
 uint8_t duOrdem[DUELO_MAX];   // os huecos do time escolhidos, na ordem
 uint8_t duNEsc = 0;
 
@@ -67,8 +68,26 @@ static int8_t duPosicao(uint8_t slot) {
   return -1;
 }
 
+// A placa tocada sabe batalhar em dupla? As de antes da leva 94 nao dizem
+// nada no anuncio, e leriam o convite como um 1x1.
+static bool duElaSabe() {
+  for (uint8_t i = 0; i < troca.nViz; i++)
+    if (!memcmp(troca.viz[i].mac, duViz, 6)) return (troca.viz[i].sabe & TROCA_SABE_DUPLA) != 0;
+  return false;
+}
+static bool duPodeDupla() { return duElaSabe() && duNoTime() >= duTamanho(DR_DUPLA); }
+// As regras marcadas na tela, num byte.
+static uint8_t duRegrasDaTela(uint8_t f) {
+  return (uint8_t)(duRegras(f, duItens) | (duDupla ? DR_DUPLA : 0));
+}
+// O formato lembrado pode ser grande demais para o time de agora.
+static void duAjustaFormato() {
+  while (duFormato > DF_1V1 && duTamanho(duRegrasDaTela(duFormato)) > duNoTime()) duFormato--;
+}
+
 // "3v3" e "ITENS DA BOLSA: ATE 3", para o convite e a escolha
-static const char *duNomeFormato(uint8_t f) {
+static const char *duNomeFormato(uint8_t f, bool dupla) {
+  if (dupla) return f == DF_1V1 ? "2v2" : f == DF_3V3 ? "4v4" : "6v6";
   return f == DF_1V1 ? "1v1" : f == DF_3V3 ? "3v3" : "6v6";
 }
 static StrId duNomeItens(uint8_t i) {
@@ -162,7 +181,7 @@ void trocaAbre() {
 // ---- o combate pela rede (leva 59). Os ganchos do battle_ui apontam
 // para o Duelo so enquanto o combate dura (pvpFecha os desliga).
 uint8_t duResultado = 0xFF;   // 0 venci, 1 perdi, 2 empate; 0xFF = sem resultado
-static void duEnviaDecisao(const DueloDecisao &d, uint32_t h) { duelo.decide(d, h); }
+static void duEnviaDecisao(const DueloDecisao d[2], uint32_t h) { duelo.decidePar(d, h); }
 static void duDesistiu() { duelo.sair(); }
 // Este combate comecou e ainda nao foi para o placar.
 static bool duContar = false;
@@ -239,7 +258,7 @@ void trocaLoop() {
   if (duelo.prontos() && !bt.open) duJoga();
   if (bt.open && bt.pvp) {
     // chegou a jogada da outra (ou o NADA dela): o ponto pode fechar
-    if (duelo.temAsDuas() && pvpChegou(duelo.doLado((uint8_t)(duelo.meuLado() ^ 1))))
+    if (duelo.temAsDuas() && pvpChegou(duelo.parDoLado((uint8_t)(duelo.meuLado() ^ 1))))
       duelo.avanca();
     // o Duelo acabou por fora: a outra saiu, sumiu, ou as duas divergiram
     if (duelo.estado == DU_FIM && !pvpAcabou) {
@@ -557,29 +576,33 @@ static void renderTrocaLista() {
 #define DU_OP_W 96
 #define DU_OP_X0 81
 #define DU_OP_DX 104
-#define DU_FMT_Y 114
-#define DU_ITM_Y 190
+#define DU_DUP_Y 84          // SIMPLES / DUPLA: dois botoes largos, sem rotulo
+#define DU_DUP_W 148
+#define DU_DUP_DX 156
+#define DU_FMT_Y 148
+#define DU_ITM_Y 212
 #define DU_CH_Y 260         // TROCAR / BATALHAR
 #define DU_VOLTA_Y 340
 #define DUE_Y0 96           // a grade do time na escolha (no alto o vidro redondo corta)
 #define DUE_BT_Y 346
 
 // um botao de opcao: escolhido = cheio; sem poder = apagado
-static void duOpcao(int x, int y, const char *t, bool escolhido, bool pode) {
+static void duOpcao(int x, int y, const char *t, bool escolhido, bool pode, int larg = DU_OP_W) {
   uint16_t fundo = !pode ? CARD_DIM : escolhido ? CARD_INK : CARD_PAPER;
-  gfx->fillRoundRect(x, y, DU_OP_W, TR_BT_H, 10, fundo);
-  gfx->drawRoundRect(x, y, DU_OP_W, TR_BT_H, 10, pode ? CARD_INK : CARD_SOFT);
+  gfx->fillRoundRect(x, y, larg, TR_BT_H, 10, fundo);
+  gfx->drawRoundRect(x, y, larg, TR_BT_H, 10, pode ? CARD_INK : CARD_SOFT);
   gfx->setTextColor(!pode ? CARD_SOFT : escolhido ? CARD_PAPER : CARD_INK);
-  int sz = textW(t, 2) <= DU_OP_W - 10 ? 2 : 1;
+  int sz = textW(t, 2) <= larg - 10 ? 2 : 1;
   setSize(sz);
-  setCur(x + (DU_OP_W - textW(t, sz)) / 2, y + (TR_BT_H - 8 * sz) / 2);
+  setCur(x + (larg - textW(t, sz)) / 2, y + (TR_BT_H - 8 * sz) / 2);
   printT(t);
 }
 
 static void duLinhaRegras(uint8_t regras, int y) {
   char tmp[72];
-  snprintf(tmp, sizeof tmp, "%s  -  %s: %s", duNomeFormato(DR_FORMATO(regras)),
-           T(S_DU_ITENS), T(duNomeItens(DR_ITENS(regras))));
+  const bool dupla = duEmDupla(regras);
+  snprintf(tmp, sizeof tmp, "%s%s%s  -  %s: %s", dupla ? T(S_DU_DUPLA) : "", dupla ? " " : "",
+           duNomeFormato(DR_FORMATO(regras), dupla), T(S_DU_ITENS), T(duNomeItens(DR_ITENS(regras))));
   trLinha(tmp, y, CARD_INK);
 }
 
@@ -613,20 +636,25 @@ static void renderDuConvite() {
 
 static void renderDuRegras() {
   char tmp[64];
-  trLinha(T(S_DU_BATALHAR), 34, CARD_INK, 3);
+  trLinha(T(S_DU_BATALHAR), 30, CARD_INK, 3);
   trNomePlaca(duViz, tmp, sizeof tmp);
-  trLinha(tmp, 72, CARD_SOFT);
-  trLinha(T(S_DU_FORMATO), DU_FMT_Y - 14, CARD_SOFT);
+  trLinha(tmp, 64, CARD_SOFT);
+  const int dx0 = CX - DU_DUP_DX / 2 - DU_DUP_W / 2;
+  duOpcao(dx0, DU_DUP_Y, T(S_DU_SIMPLES), !duDupla, true, DU_DUP_W);
+  duOpcao(dx0 + DU_DUP_DX, DU_DUP_Y, T(S_DU_DUPLA), duDupla, duPodeDupla(), DU_DUP_W);
+  trLinha(T(S_DU_FORMATO), DU_FMT_Y - 13, CARD_SOFT);
   uint8_t tem = duNoTime();
   for (uint8_t f = 0; f < 3; f++)
-    duOpcao(DU_OP_X0 + f * DU_OP_DX, DU_FMT_Y, duNomeFormato(f), f == duFormato,
-            duTamanho(duRegras(f, 0)) <= tem);
-  trLinha(T(S_DU_ITENS), DU_ITM_Y - 14, CARD_SOFT);
+    duOpcao(DU_OP_X0 + f * DU_OP_DX, DU_FMT_Y, duNomeFormato(f, duDupla), f == duFormato,
+            duTamanho(duRegrasDaTela(f)) <= tem);
+  trLinha(T(S_DU_ITENS), DU_ITM_Y - 13, CARD_SOFT);
   static const uint8_t ORD[3] = { DI_PROIBIDO, DI_ATE3, DI_LIVRE };
   for (uint8_t k = 0; k < 3; k++)
     duOpcao(DU_OP_X0 + k * DU_OP_DX, DU_ITM_Y, T(duNomeItens(ORD[k])),
             ORD[k] == duItens, true);
-  trLinha(T(S_DU_NIVEL), 254, CARD_SOFT);
+  // Em cima do aviso de sempre, o porque de a DUPLA estar apagada.
+  if (!duElaSabe()) trLinha(T(S_DU_VELHA), 270, UI_BAR_WARN);
+  trLinha(T(S_DU_NIVEL), duElaSabe() ? 280 : 290, CARD_SOFT);
   trBotao(TR_BT_LX, TR_BT_Y, TR_BT_W, T(S_DU_CONVIDAR), true);
   trBotao(TR_BT_RX, TR_BT_Y, TR_BT_W, T(S_TR_VOLTAR), true);
 }
@@ -1099,10 +1127,9 @@ static void duConviteTap(int x, int y) {
     troca.convidar(duViz, duSessaoNova());
     sfxPlay(SFX_TAP);
   } else if (trDentro(x, y, TR_BT_RX, DU_CH_Y, TR_BT_W)) {
-    uint8_t tem = duNoTime();
-    if (!tem) { sfxPlay(SFX_DENY); return; }
-    // o formato lembrado pode ser grande demais para o time de agora
-    while (duFormato > DF_1V1 && duTamanho(duRegras(duFormato, 0)) > tem) duFormato--;
+    if (!duNoTime()) { sfxPlay(SFX_DENY); return; }
+    if (duDupla && !duPodeDupla()) duDupla = false;
+    duAjustaFormato();
     duPasso = 2;
     sfxPlay(SFX_TAP);
   } else if (trDentro(x, y, CX - 64, DU_VOLTA_Y, 128)) {
@@ -1113,17 +1140,27 @@ static void duConviteTap(int x, int y) {
 
 // as regras: as faixas de toque das opcoes vao ate meio caminho da vizinha
 static void duRegrasTap(int x, int y) {
+  // SIMPLES / DUPLA: meia tela cada um
+  if (y >= DU_DUP_Y - 12 && y <= DU_DUP_Y + TR_BT_H + 6 && x >= CX - DU_DUP_DX - 8 &&
+      x <= CX + DU_DUP_DX + 8) {
+    const bool quer = x >= CX;
+    if (quer && !duPodeDupla()) { sfxPlay(SFX_DENY); return; }
+    duDupla = quer;
+    duAjustaFormato();
+    sfxPlay(SFX_TAP);
+    return;
+  }
   int col = -1;
   if (x >= DU_OP_X0 - 12 && x < DU_OP_X0 + 3 * DU_OP_DX + 4)
     col = (x - (DU_OP_X0 - 12)) / DU_OP_DX;
   if (col > 2) col = 2;
-  if (col >= 0 && y >= DU_FMT_Y - 18 && y <= DU_FMT_Y + TR_BT_H + 8) {
-    if (duTamanho(duRegras((uint8_t)col, 0)) > duNoTime()) { sfxPlay(SFX_DENY); return; }
+  if (col >= 0 && y >= DU_FMT_Y - 12 && y <= DU_FMT_Y + TR_BT_H + 6) {
+    if (duTamanho(duRegrasDaTela((uint8_t)col)) > duNoTime()) { sfxPlay(SFX_DENY); return; }
     duFormato = (uint8_t)col;
     sfxPlay(SFX_TAP);
     return;
   }
-  if (col >= 0 && y >= DU_ITM_Y - 18 && y <= DU_ITM_Y + TR_BT_H + 8) {
+  if (col >= 0 && y >= DU_ITM_Y - 12 && y <= DU_ITM_Y + TR_BT_H + 8) {
     static const uint8_t ORD[3] = { DI_PROIBIDO, DI_ATE3, DI_LIVRE };
     duItens = ORD[col];
     sfxPlay(SFX_TAP);
@@ -1131,7 +1168,8 @@ static void duRegrasTap(int x, int y) {
   }
   if (trDentro(x, y, TR_BT_LX, TR_BT_Y, TR_BT_W)) {
     duPasso = 0;
-    troca.convidar(duViz, duSessaoNova(), duRegras(duFormato, duItens));
+    if (duDupla && !duPodeDupla()) { duPasso = 2; duDupla = false; duAjustaFormato(); sfxPlay(SFX_DENY); return; }
+    troca.convidar(duViz, duSessaoNova(), duRegrasDaTela(duFormato));
     sfxPlay(SFX_TAP);
   } else if (trDentro(x, y, TR_BT_RX, TR_BT_Y, TR_BT_W)) {
     duPasso = 1;

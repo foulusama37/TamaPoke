@@ -5027,6 +5027,7 @@ void trocaFecha();
 // a batalha entre placas (leva 57)
 extern Duelo duelo;
 extern uint8_t duPasso, duFormato, duItens, duNEsc;
+extern bool duDupla;
 extern uint8_t duOrdem[DUELO_MAX];
 extern uint8_t duViz[6];
 // a sala online (leva 88)
@@ -5035,6 +5036,7 @@ extern char trCod[5];
 bool trOnlTelaSala();
 // o combate pela rede (leva 59)
 extern uint8_t pvpPonto, pvpPrecisa, pvpTem, pvpEu;
+extern uint8_t pvpRegras;
 extern uint16_t pvpPontos;
 extern bool pvpAcabou, pvpRede, pvpCortado;
 extern uint32_t pvpDesistirAte, pvpAbertoEm;
@@ -5072,7 +5074,7 @@ static uint32_t huellaDelEstado() {
   HV(trocaEscolhe); HV(trocaBanco); HV(trocaRola); HV(darItemId);
   HV(trOnl); HV(trCodN);   // leva 88: a sala online (menu, teclado)
   // a batalha: trocar ou batalhar?, as regras, quem foi escolhido
-  HV(duPasso); HV(duFormato); HV(duItens); HV(duNEsc); HV(duOrdem);
+  HV(duPasso); HV(duDupla); HV(dp.vsQuem); HV(dp.eu); HV(duFormato); HV(duItens); HV(duNEsc); HV(duOrdem);
   HV(duelo.estado); HV(duelo.tenhoMeu); HV(duelo.motivo);
   // o combate entre placas: a jogada posta e a bandeira armada
   HV(pvpTem); HV(pvpDesistirAte);
@@ -5101,6 +5103,9 @@ static void todoCerradoT() {
   // a dupla (leva 92) vive atras de bt.open: fechada a forca, sem premio
   if (bt.dupla) { bt.dupla = false; bt.open = false; }
   dp.on = false;
+  dp.vs = false; dp.eu = 0;            // leva 94: entre placas
+  duDupla = false;
+  pvpPonto = PT_NADA; pvpPrecisa = pvpTem = 0; pvpDesistirAte = 0;
   if (trocaOpen) trocaFecha();
   trOnl = 0; trCodN = 0;                // leva 88: a sala online
   radioFantasmaOnline(RO_PAR);
@@ -5530,6 +5535,12 @@ static std::vector<PantallaT> pantallasT() {
                   bt.b.side[BT_PLAYER] = c;
                 }, nullptr });
   v.push_back({ "dupla_vitoria", false, []() { duplaMontaT(DF_VITORIA); }, nullptr });
+  // leva 94: a mesma tela entre placas (a bandeira no lugar da fuga)
+  v.push_back({ "dupla_vs", false, []() {
+                  duplaMontaT(DF_ESCOLHE);
+                  dp.vs = true; bt.pvp = true; pvpEu = 0; pvpPonto = PT_TURNO; pvpPrecisa = 3; pvpTem = 0; pvpDesistirAte = 0;
+                  pvpRegras = (uint8_t)(duRegras(DF_1V1, DI_LIVRE) | DR_DUPLA); pvpAbertoEm = millis();
+                }, nullptr });
   // leva 91: o selo de versao nova na tela inicial
   v.push_back({ "casa_versao_nova", false, []() {
                   releaseFantasmaT(true); atuTrabalhoComeca(ATU_T_CHECA); atuTrabalhoAcabou(nullptr);
@@ -7142,9 +7153,9 @@ TEST(duelo_ui, convidar_com_as_regras_escolher_e_os_times_chegam_sem_mexer_no_sa
   CHECK_EQ((int)duPasso, 2);
   // so 2 no time: o 3v3 lembrado cai para 1v1 e o 6v6 nao se escolhe
   CHECK_EQ((int)duFormato, (int)DF_1V1);
-  onTap(337, 136);                                   // 6v6 (apagado)
+  onTap(337, 170);                                   // 6v6 (apagado)
   CHECK_EQ((int)duFormato, (int)DF_1V1);
-  onTap(233, 212);                                   // ATE 3
+  onTap(233, 234);                                   // ATE 3
   CHECK_EQ((int)duItens, (int)DI_ATE3);
   onTap(162, 338);                                   // CONVIDAR
   for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
@@ -7217,7 +7228,7 @@ TEST(duelo_ui, o_titular_vai_como_esta_agora_e_nada_e_gravado) {
   abreConectarT();
   onTap(304, 282);
   avanza(400);
-  onTap(129, 136);                                   // 1v1
+  onTap(129, 170);                                   // 1v1
   onTap(162, 338);
   for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
   avanza(400);
@@ -7275,6 +7286,7 @@ extern uint16_t pvpPontos;
 bool battleStartPvp(const uint8_t r0[][TROCA_MON], const uint8_t r1[][TROCA_MON],
                     uint8_t n, uint8_t eu, uint32_t semente, uint8_t regras);
 void pvpDecide(uint8_t lado, const DueloDecisao &d);
+extern DueloDecisao pvpQuer[2], pvpQuerB[2];
 
 static uint16_t golpeT(const char *n) {
   for (uint16_t m = 1; m < MOVE_COUNT; m++)
@@ -7865,7 +7877,7 @@ static void entraNoCombateRedeT(int xFormato, uint8_t n) {
   abreConectarT();
   onTap(304, 282);                                   // BATALHAR
   avanza(400);
-  onTap(xFormato, 136);                              // 1v1 (129) / 3v3 (233)
+  onTap(xFormato, 170);                              // 1v1 (129) / 3v3 (233)
   onTap(162, 338);                                   // CONVIDAR
   for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
   avanza(400);
@@ -14172,4 +14184,584 @@ TEST(dupla_novos, a_ilusao_anuncia_o_nome_do_outro) {
   CHECK_MSG(viu, "premissa: nenhum Zoroark trouxe a Ilusao");
   sv |= sv0 & bit;
   rg |= rg0 & bit;
+}
+
+
+// ================================================ DUPLA ENTRE PLACAS (leva 94)
+//
+// Uma placa de cada vez: o meu lado joga pela TELA (toques), o outro por
+// pvpDecidePar, que e onde a rede entrega. O guiao depende so do combate, e
+// por isso o mesmo combate pode correr como anfitria (eu = 0) e como
+// convidada (eu = 1): os hashes tem de sair iguais ponto a ponto.
+void pvpDecidePar(uint8_t lado, const DueloDecisao d[2]);
+
+struct ResumoDvsT {
+  std::vector<uint32_t> hashes;
+  int turnos = 0, repoe = 0, repoeDois = 0, relevos = 0, trocas = 0, toques = 0, perdidos = 0;
+  int bolsaForaDoTick = 0, saveForaDoTick = 0, baixoErrado = 0, olhadas = 0, desobedeceu = 0;
+  uint8_t venceu = 0xFF;
+  bool acabou = false;
+};
+
+static ResumoDvsT *gDvsT = nullptr;
+static void aoAbrirDvsT() { gDvsT->hashes.push_back(dpVsHash()); }
+
+static void timesDvsT(uint8_t a[4][TROCA_MON], uint8_t b[4][TROCA_MON]) {
+  regPvpT(a[0], 131, "THUNDER", "SURF", "ICEBEAM", "UTURN");
+  regPvpT(a[1], 135, "THUNDER", "TOXIC", "UTURN", "PROTECT");
+  regPvpT(a[2], 59, "FLAMETHROWER", "ROAR", "CONFUSERAY", "TACKLE");
+  regPvpT(a[3], 65, "PSYCHIC", "SHADOWBALL", "HYPNOSIS", "TACKLE");
+  regPvpT(b[0], 134, "SURF", "CONFUSERAY", "ROAR", "ICEBEAM");
+  regPvpT(b[1], 94, "SHADOWBALL", "HYPNOSIS", "UTURN", "THUNDER");
+  regPvpT(b[2], 149, "EARTHQUAKE", "FLAMETHROWER", "THUNDER", "UTURN");
+  regPvpT(b[3], 143, "BODYSLAM", "EARTHQUAKE", "SHADOWBALL", "TACKLE");
+}
+
+// A linha `i` de uma lista de `n` (repor, trocar, usar em): a ultima acaba em
+// 404 e cada uma tem 40.
+static void tocaLinhaDvsT(int i, int n) { onTap(233, 404 - (n - i) * 40 + 12); }
+
+// O que o lado `l` quer na posicao `p` neste ponto. So le o combate.
+static DueloDecisao querDvsT(uint8_t l, uint8_t p, int giro) {
+  DueloDecisao d;
+  if (!dp.d.vivo(l, p)) return d;
+  const Combatant &c = *dp.d.em(l, p);
+  const uint8_t nm = c.nMoves ? c.nMoves : 1;
+  d.tipo = DD_GOLPE;
+  d.arg = (uint8_t)((giro + l + p * 2) % nm);
+  if (!c.usesLeft[d.arg]) d.arg = 0;
+  const uint8_t al = (uint8_t)((giro + p) & 1);
+  d.alvo = DU2_POS(l ^ 1, dp.d.vivo(l ^ 1, al) ? al : al ^ 1);
+  return d;
+}
+
+static void combateDvsT(uint8_t eu, uint32_t semente, uint32_t passo, bool ruido, ResumoDvsT &r) {
+  uint8_t a[4][TROCA_MON], b[4][TROCA_MON];
+  timesDvsT(a, b);
+  r = ResumoDvsT();
+  gDvsT = &r;
+  pvpAoAbrir = aoAbrirDvsT;
+  const uint8_t ele = (uint8_t)(eu ^ 1);
+  CHECK(battleStartPvp(a, b, 4, eu, semente, (uint8_t)(duRegras(DF_3V3, DI_PROIBIDO) | DR_DUPLA)));
+  CHECK(bt.dupla && bt.pvp && dp.vs && dp.eu == eu);
+  uint32_t saveUlt = saveHashT(), idadeUlt = pet.ageMinutes;
+  uint16_t visto = 0xFFFF;
+  for (int it = 0; it < 90000 && bt.open; it++) {
+    const uint32_t bolsa0 = fnvT(2166136261u, pet.bag, sizeof(pet.bag));
+    // O save olha-se de quadro a quadro, toques incluidos: o minuto do bicho
+    // (vinculo, PP) pode mexer no time; o combate, nunca.
+    const uint32_t save1 = saveHashT();
+    if (save1 != saveUlt && pet.ageMinutes == idadeUlt) r.saveForaDoTick++;
+    saveUlt = save1;
+    idadeUlt = pet.ageMinutes;
+    const uint32_t idade0 = pet.ageMinutes;
+    avanza(passo, passo);
+    if (ruido) random(13);
+    if (fnvT(2166136261u, pet.bag, sizeof(pet.bag)) != bolsa0 && pet.ageMinutes == idade0)
+      r.bolsaForaDoTick++;
+    if (strstr(bt.msg, "won't listen") || strstr(bt.msg, "ignores you")) r.desobedeceu++;
+    if (pvpPonto == PT_NADA) continue;
+    if (visto != pvpPontos) {
+      visto = pvpPontos;
+      if (pvpPonto == PT_TURNO) r.turnos++;
+      else if (dp.relevo) r.relevos++;
+      else { r.repoe++; if (pvpPrecisa == 3) r.repoeDois++; }
+    }
+    const int giro = pvpPontos;
+    // a "rede": o outro lado manda as duas de uma vez
+    if ((pvpPrecisa & (1u << ele)) && !(pvpTem & (1u << ele))) {
+      DueloDecisao d[2];
+      if (pvpPonto == PT_TURNO) for (uint8_t p = 0; p < 2; p++) d[p] = querDvsT(ele, p, giro);
+      else dpVsFantasma(ele, d);
+      pvpDecidePar(ele, d);
+      continue;
+    }
+    if (!(pvpPrecisa & (1u << eu)) || (pvpTem & (1u << eu))) continue;
+    // a minha, pela tela
+    const uint16_t ponto = pvpPontos;
+    const uint8_t vez = dp.vez, fase = dp.fase;
+    if (dp.fase == DF_ESCOLHE) {
+      if (bt.msg[0]) { onTap(233, 377); continue; }
+      const DueloDecisao q = querDvsT(eu, dp.vez, giro);
+      dp.sel[dp.vez] = q.arg;
+      r.olhadas++;
+      // o cartao e o do MEU da vez: o golpe marcado e um dos dele
+      if (dp.vez > 1 || !dp.d.vivo(eu, dp.vez) || bt.b.side[eu].dex != dp.d.em(eu, dp.vez)->dex)
+        r.baixoErrado++;
+      onTap(233, 377);
+      r.toques++;
+      if (dp.fase == DF_ALVO) {
+        onTap((q.alvo & 1) ? 380 : 285, 140);
+        r.toques++;
+      }
+      if (pvpPontos == ponto && !(pvpTem & (1u << eu)) && dp.vez == vez && dp.fase == fase) {
+        if (++r.perdidos < 5) printf("    toque perdido: vez %d golpe %d alvo %d\n", vez, q.arg, q.alvo);
+        // sem PP ou travado na tela: vale o primeiro que sirva
+        for (uint8_t i = 0; i < 4 && dp.fase == DF_ESCOLHE && dp.vez == vez; i++) {
+          dp.sel[vez] = i;
+          onTap(233, 377);
+        }
+      }
+    } else if (dp.fase == DF_REPOE) {
+      // o primeiro do banco, como a fantasma
+      int nb = 0;
+      for (uint8_t i = 0; i < dp.d.n[eu]; i++)
+        if (dp.d.podeEntrar(eu, i) && dp.vsQuem[0] != i && dp.vsQuem[1] != i) nb++;
+      tocaLinhaDvsT(0, nb);
+      r.toques++;
+    }
+  }
+  pvpAoAbrir = nullptr;
+  r.venceu = pvpVenceu;
+  r.acabou = pvpAcabou && !bt.open;
+}
+
+TEST(dupla_vs_tela, o_mesmo_combate_sai_igual_na_anfitria_e_na_convidada) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  int turnos = 0, relevos = 0, repoe = 0, dois = 0;
+  for (uint32_t s : { 0xC0FFEEu, 0xBEEFu, 0x5EEDu }) {
+    static ResumoDvsT r0, r1;
+    randomSeed(5 + s);
+    combateDvsT(0, s, 16, false, r0);
+    randomSeed(99 + s);
+    combateDvsT(1, s, 23, true, r1);
+    printf("    [dupla vs tela] pontos %d/%d turnos %d relevos %d repoe %d (%d dos dois) toques %d perdidos %d/%d venceu %d/%d\n",
+           (int)r0.hashes.size(), (int)r1.hashes.size(), r0.turnos, r0.relevos, r0.repoe, r0.repoeDois,
+           r0.toques, r0.perdidos, r1.perdidos, (int)r0.venceu, (int)r1.venceu);
+    CHECK_MSG(r0.acabou && r1.acabou, "o combate nao chegou ao fim");
+    CHECK_MSG(r0.hashes == r1.hashes, "as duas placas viram combates diferentes");
+    CHECK_EQ((int)r0.venceu, (int)r1.venceu);
+    CHECK_EQ(r0.baixoErrado + r1.baixoErrado, 0);
+    CHECK_EQ(r0.bolsaForaDoTick + r1.bolsaForaDoTick, 0);
+    CHECK_EQ(r0.desobedeceu + r1.desobedeceu, 0);
+    CHECK_EQ(r0.saveForaDoTick + r1.saveForaDoTick, 0);
+    CHECK_MSG(r0.olhadas > 6, "premissa: quase nao joguei pela tela");
+    turnos += r0.turnos; relevos += r0.relevos; repoe += r0.repoe; dois += r0.repoeDois;
+  }
+  CHECK_MSG(turnos >= 9 && repoe >= 3, "premissa: combates curtos demais");
+  CHECK_MSG(relevos >= 1, "premissa: nenhum Ida e Volta a meio da ronda");
+  CHECK_MSG(!btRngLigado(), "o dado proprio ficou ligado");
+  CHECK_MSG(!bt.pvp && !bt.dupla && !dp.vs && !dp.on && dp.eu == 0, "ficou estado do combate para tras");
+  todoCerradoT();
+}
+
+// Abre um 2v2 parado no cartao, do lado `eu`, com golpes mansos.
+static bool abreDvsT(uint8_t eu, uint8_t itens, const char *g0 = "SPLASH", const char *g1 = "SPLASH") {
+  uint8_t a[2][TROCA_MON], b[2][TROCA_MON];
+  regPvpT(a[0], 131, g0, "SURF", "SPLASH", "TACKLE");
+  regPvpT(a[1], 135, g0, "THUNDER", "SPLASH", "TACKLE");
+  regPvpT(b[0], 143, g1, "BODYSLAM", "SPLASH", "TACKLE");
+  regPvpT(b[1], 94, g1, "THUNDER", "SPLASH", "TACKLE");
+  if (!battleStartPvp(a, b, 2, eu, 77, (uint8_t)(duRegras(DF_1V1, itens) | DR_DUPLA))) return false;
+  for (int i = 0; i < 4000 && dp.fase != DF_ESCOLHE; i++) avanza(16);
+  return dp.fase == DF_ESCOLHE && pvpPonto == PT_TURNO;
+}
+
+// Os meus estao embaixo tambem quando sou a convidada: com a vida do lado 1
+// quase no fim e a do lado 0 cheia, o vermelho so aparece na metade de baixo.
+TEST(dupla_vs_tela, a_convidada_ve_os_seus_embaixo) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  for (uint8_t eu = 0; eu < 2; eu++) {
+    CHECK(abreDvsT(eu, DI_PROIBIDO));
+    avanza(300);
+    for (uint8_t mal = 0; mal < 2; mal++) {
+      for (uint8_t l = 0; l < 2; l++)
+        for (uint8_t p = 0; p < 2; p++) {
+          Combatant &c = *dp.d.em(l, p);
+          c.hp = l == mal ? (uint16_t)(c.hpMax / 10) : c.hpMax;
+          dp.hpVisto[l][p] = c.hp;
+        }
+      avanza(200);
+      if (getenv("TAMA_DUPLA")) volcaPantalla((std::string("dvs_barra_") + char('0' + eu) + char('0' + mal)).c_str());
+      const int cima = corNaFaixaT(0xEA87, 20, 140), baixo = corNaFaixaT(0xEA87, 200, 330);
+      if (mal == eu) CHECK_MSG(baixo > 20 && cima == 0, "a minha barra nao esta embaixo: eu=" + std::to_string(eu) + " cima=" + std::to_string(cima) + " baixo=" + std::to_string(baixo));
+      else CHECK_MSG(cima > 20 && baixo == 0, "a barra da outra nao esta em cima: eu=" + std::to_string(eu) + " cima=" + std::to_string(cima) + " baixo=" + std::to_string(baixo));
+    }
+    if (getenv("TAMA_DUPLA")) volcaPantalla(eu ? "dvs_convidada" : "dvs_anfitria");
+    recogeTodoT();
+  }
+}
+
+TEST(dupla_vs_tela, os_dois_ultimos_caem_juntos_e_empate) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  CHECK(abreDvsT(0, DI_PROIBIDO, "EXPLOSION"));
+  for (uint8_t l = 0; l < 2; l++)
+    for (uint8_t p = 0; p < 2; p++) { dp.d.em(l, p)->hp = 1; dp.d.em(l, p)->ability = 0; }
+  dp.d.em(1, 1)->hp = 0;                  // o fantasma nao leva de EXPLOSION
+  dp.d.em(0, 1)->hp = 0;
+  DueloDecisao d[2];
+  d[0].tipo = DD_GOLPE;
+  pvpDecidePar(1, d);
+  pvpDecidePar(0, d);
+  for (int i = 0; i < 6000 && bt.open; i++) avanza(16);
+  CHECK(!bt.open && pvpAcabou);
+  CHECK_EQ((int)pvpVenceu, 0xFF);
+  todoCerradoT();
+}
+
+TEST(dupla_vs_tela, aos_60s_o_que_marquei_fica_e_a_placa_escolhe_o_resto) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  CHECK(abreDvsT(1, DI_PROIBIDO));
+  const uint32_t t0 = pvpAbertoEm;
+  avanzaAteT(t0 + 30000);
+  dp.sel[0] = 2;
+  onTap(233, 377);                        // o primeiro escolhe aos 30 s
+  CHECK_MSG(dp.vez == 1 && dp.d.escolheu[1][0], "o primeiro nao escolheu");
+  // os 60 s sao POR ESCOLHA: aos 61 do primeiro, o segundo ainda pode
+  avanzaAteT(t0 + 61500);
+  CHECK_MSG(!(pvpTem & 2) && dp.fase == DF_ESCOLHE, "o tempo do segundo foi o do primeiro");
+  avanzaAteT(t0 + 90700);
+  CHECK_MSG(pvpTem & 2, "aos 60 s ninguem escolheu por mim");
+  CHECK_EQ((int)pvpQuer[1].tipo, (int)DD_GOLPE);
+  CHECK_EQ((int)pvpQuer[1].arg, 2);       // o que eu marquei
+  CHECK_EQ((int)pvpQuerB[1].tipo, (int)DD_GOLPE);
+  CHECK_MSG(DU2_LADO(pvpQuerB[1].alvo) == 0, "a placa mirou no meu proprio lado");
+  recogeTodoT();
+}
+
+// A mega e um botao que LIGA E DESLIGA: o meu rascunho ja a tem ligada quando
+// a jogada volta para se executar. Aplicada por cima dele, desligava-se aqui
+// e ligava-se na outra placa. E o registo de megas e a Pokedex sao do save.
+TEST(dupla_vs_tela, a_mega_marcada_na_tela_sai_e_nao_se_regista) {
+  for (uint8_t eu = 0; eu < 2; eu++) {
+    preparaElMundoT();
+    RaizSdT raiz;
+    memset(pet.dexSeen, 0, sizeof(pet.dexSeen));
+    memset(pet.dexMegaReg, 0, sizeof(pet.dexMegaReg));
+    const Pet p0 = pet;
+    CHECK(abreDvsT(eu, DI_PROIBIDO));
+    poeBeedrillT(eu, 0);
+    TOCA_MEGA_D();
+    CHECK_MSG(dp.d.mega[eu][0], "o botao da mega nao marcou");
+    dp.sel[0] = dp.sel[1] = 0;
+    for (int i = 0; i < 4 && !(pvpTem & (1u << eu)); i++) {
+      if (dp.fase == DF_ALVO) onTap(285, 140); else onTap(233, 377);
+    }
+    CHECK_MSG(pvpTem & (1u << eu), "a jogada nao saiu");
+    CHECK_EQ((int)pvpQuer[eu].extra, 1);
+    DueloDecisao d[2];
+    for (auto &x : d) { x.tipo = DD_GOLPE; x.arg = 2; }       // SPLASH
+    pvpDecidePar((uint8_t)(eu ^ 1), d);
+    for (int i = 0; i < 4000 && bt.open && !(pvpPonto == PT_TURNO && pvpPrecisa == 3 && !pvpTem); i++) avanza(16);
+    CHECK_MSG(dp.d.em(eu, 0) && dp.d.em(eu, 0)->isMega(), "a mega marcada na tela nao saiu");
+    CHECK_MSG(!memcmp(p0.dexMegaReg, pet.dexMegaReg, sizeof(pet.dexMegaReg)), "a mega entre placas foi para o registo");
+    CHECK_MSG(!memcmp(p0.dexSeen, pet.dexSeen, sizeof(pet.dexSeen)), "a Pokedex viu os da outra placa");
+    recogeTodoT();
+  }
+}
+
+// "Ate 3" conta os DOIS pedidos da ronda; proibida, o botao nao abre.
+TEST(dupla_vs_tela, a_bolsa_segue_a_regra_e_o_save_fica) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  memset(pet.bag, 0, sizeof(pet.bag));
+  const uint8_t pot = itemT("Super Potion");
+  pet.bag[pot] = 5;
+  const uint32_t antes = saveHashT();
+  CHECK(abreDvsT(0, DI_PROIBIDO));
+  onTap(400, 296);
+  onTap(400, 322);
+  CHECK_MSG(dp.fase == DF_ESCOLHE, "com a bolsa proibida ela abriu");
+  recogeTodoT();
+
+  CHECK(abreDvsT(0, DI_ATE3));
+  pvpL[0].itensUsados = 2;                // falta um dos 3
+  for (uint8_t p = 0; p < 2; p++) { dp.d.em(0, p)->hp = 30; dp.hpVisto[0][p] = 30; }
+  onTap(400, 322);
+  CHECK_MSG(dp.fase == DF_BOLSA, "a bolsa nao abriu");
+  onTap(233, 164 + 17);
+  CHECK_MSG(dp.fase == DF_ITEM, "nao perguntou em quem");
+  tocaLinhaDvsT(0, 2);
+  CHECK_MSG(dp.vez == 1 && dp.d.item[0][0] == pot, "a pocao nao ficou pedida");
+  onTap(400, 322);
+  if (dp.fase == DF_BOLSA) onTap(233, 164 + 17);
+  CHECK_MSG(dp.fase != DF_ITEM, "o segundo pediu o 4o objeto numa regra de 3");
+  if (dp.fase == DF_BOLSA) onTap(233, 450);
+  if (bt.msg[0]) onTap(233, 377);
+  dp.sel[1] = 0;
+  onTap(233, 377);
+  CHECK(pvpTem & 1);
+  DueloDecisao d[2];
+  for (auto &x : d) x.tipo = DD_GOLPE;
+  pvpDecidePar(1, d);
+  for (int i = 0; i < 400; i++) avanza(16);
+  CHECK_EQ((int)pvpL[0].itensUsados, 3);
+  CHECK_MSG(dp.d.time[0][0].hp > 30, "a pocao nao curou");
+  CHECK_MSG(saveHashT() == antes, "a bolsa da dupla mexeu no save");
+  recogeTodoT();
+}
+
+// ---- pela rede, contra a placa fantasma
+
+// O titular e mais cinco, com golpes que derrubam a fantasma.
+static void timeDeSeisT() {
+  timeDeTresT();
+  const int16_t esp[3] = { 59, 65, 149 };
+  uint8_t pos = 0;
+  for (uint8_t i = 0; i < TEAM_SLOTS && pos < 3; i++) {
+    if (i == pet.mainSlot || pet.team[i].used()) continue;
+    StoredMon m{};
+    m.species = esp[pos++];
+    m.exp = Pet::expForLevel(30);
+    m.hpLeft = 50;
+    m.flags |= SM_MOVES_PICKED;
+    const char *g[4] = { "EARTHQUAKE", "SHADOWBALL", "FLAMETHROWER", "ICEBEAM" };
+    for (uint8_t k = 0; k < 4; k++) { m.moves[k] = golpeT(g[k]); m.ppLeft[k] = 5; }
+    pet.team[i] = m;
+  }
+}
+
+// Joga o meu lado com o dedo ate acabar.
+static int jogaDuplaRedeT() {
+  int minhas = 0;
+  for (int it = 0; it < 90000 && bt.open; it++) {
+    avanza(16);
+    if (pvpPonto == PT_NADA || (pvpTem & (1u << pvpEu))) continue;
+    if (dp.fase == DF_ESCOLHE) { onTap(233, 377); minhas++; }
+    else if (dp.fase == DF_ALVO) onTap(dp.d.vivo(dp.eu ^ 1, 0) ? 285 : 380, 140);
+    else if (dp.fase == DF_REPOE) onTap(233, 392);
+  }
+  return minhas;
+}
+
+TEST(dupla_vs_rede, convidar_pela_tela_e_jogar_o_4v4_e_o_6v6_ate_o_fim) {
+  for (int seis = 0; seis < 2; seis++) {
+    preparaElMundoT();
+    RaizSdT raiz;
+    timeDeSeisT();
+    const uint32_t antes = saveHashT();
+    randomSeed(21 + seis);
+    abreConectarT();
+    onTap(304, 282);                                 // BATALHAR
+    avanza(400);
+    CHECK(!duDupla);
+    onTap(311, 105);                                 // DUPLA
+    CHECK_MSG(duDupla, "o botao DUPLA nao pegou");
+    if (getenv("TAMA_DUPLA") && !seis) { avanza(100); volcaPantalla("dvs_regras"); }
+    onTap(155, 105);                                 // SIMPLES
+    CHECK(!duDupla);
+    onTap(311, 105);
+    onTap(seis ? 337 : 233, 170);
+    onTap(162, 338);                                 // CONVIDAR
+    for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
+    CHECK_EQ((int)duelo.regras, (int)(duRegras(seis ? DF_6V6 : DF_3V3, DI_PROIBIDO) | DR_DUPLA));
+    const uint8_t n = seis ? 6 : 4;
+    CHECK_EQ((int)duelo.n, (int)n);
+    avanza(400);
+    if (!seis) for (uint8_t i = 0; i < n; i++) onTap(celXT(i), celYT(i, 96));   // (6 de 6 ja vem marcados)
+    CHECK_EQ((int)duNEsc, (int)n);
+    onTap(162, 368);                                 // PRONTO
+    for (int i = 0; i < 200 && !bt.open; i++) avanza(50);
+    CHECK_MSG(bt.open && bt.pvp && bt.dupla && pvpRede, "a dupla pela rede nao abriu");
+    if (!bt.open) { todoCerradoT(); return; }
+    CHECK_EQ((int)dp.d.n[0], (int)n);
+    CHECK_EQ((int)dp.d.n[1], (int)n);
+    const uint16_t pv[3] = { pet.duV, pet.duD, pet.duE };
+    const int minhas = jogaDuplaRedeT();
+    printf("    [dupla rede] %dv%d: %d jogadas, %d pontos, resultado %d\n", n, n, minhas, (int)pvpPontos, (int)duResultado);
+    CHECK_MSG(!bt.open, "a dupla pela rede nao acabou");
+    CHECK_EQ((int)duelo.motivo, (int)DM_FIM);
+    CHECK_MSG(!pvpCortado, "acabou cortada e nao pelo combate");
+    const uint16_t agora[3] = { pet.duV, pet.duD, pet.duE };
+    for (uint8_t k = 0; k < 3; k++) CHECK_EQ((int)agora[k], (int)pv[k] + (k == duResultado ? 1 : 0));
+    CHECK_MSG(saveHashT() == antes, "a dupla pela rede mexeu no save");
+    avanza(400);
+    onTap(233, 368);
+    avanza(200);
+    CHECK_EQ((int)troca.estado, (int)TE_PROCURA);
+    todoCerradoT();
+  }
+}
+
+TEST(dupla_vs_rede, convidada_joga_o_4v4_ate_o_fim) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  timeDeSeisT();
+  const uint32_t antes = saveHashT();
+  randomSeed(31);
+  abreConectarT();
+  avanza(400);
+  radioFantasmaConvida((uint8_t)(duRegras(DF_3V3, DI_PROIBIDO) | DR_DUPLA));
+  for (int i = 0; i < 100 && troca.estado != TE_CONVIDADO; i++) avanza(50);
+  CHECK_EQ((int)troca.estado, (int)TE_CONVIDADO);
+  avanza(800);
+  if (getenv("TAMA_DUPLA")) volcaPantalla("dvs_convite");
+  onTap(162, 338);                                   // SIM
+  for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
+  avanza(400);
+  for (uint8_t i = 0; i < 4; i++) onTap(celXT(i), celYT(i, 96));
+  onTap(162, 368);
+  for (int i = 0; i < 200 && !bt.open; i++) avanza(50);
+  CHECK_MSG(bt.open && bt.dupla && dp.vs, "a dupla como convidada nao abriu");
+  CHECK_EQ((int)dp.eu, 1);
+  jogaDuplaRedeT();
+  CHECK(!bt.open);
+  CHECK_EQ((int)duelo.motivo, (int)DM_FIM);
+  CHECK(!pvpCortado);
+  CHECK_MSG(saveHashT() == antes, "a dupla como convidada mexeu no save");
+  todoCerradoT();
+}
+
+static bool entraNaDuplaRedeT() {
+  abreConectarT();
+  onTap(304, 282);
+  avanza(400);
+  onTap(311, 105);
+  onTap(129, 170);                                   // 2v2
+  onTap(162, 338);
+  for (int i = 0; i < 100 && troca.estado != TE_DUELO; i++) avanza(50);
+  avanza(400);
+  for (uint8_t i = 0; i < 2; i++) onTap(celXT(i), celYT(i, 96));
+  onTap(162, 368);
+  for (int i = 0; i < 200 && !bt.open; i++) avanza(50);
+  for (int i = 0; i < 4000 && bt.open && dp.fase != DF_ESCOLHE; i++) avanza(16);
+  return bt.open && dp.vs && dp.fase == DF_ESCOLHE;
+}
+
+TEST(dupla_vs_rede, a_bandeira_pede_dois_toques_e_conta_derrota) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  timeDeTresT();
+  randomSeed(41);
+  CHECK(entraNaDuplaRedeT());
+  const uint16_t d0 = pet.duD;
+  onTap(50, 252);
+  CHECK_MSG(pvpDesistirAte != 0 && bt.open, "o 1o toque nao armou");
+  onTap(233, 377);
+  CHECK_MSG(pvpDesistirAte == 0 && dp.fase == DF_ESCOLHE && dp.vez == 0 && !dp.d.escolheu[0][0],
+            "tocar fora da bandeira armada escolheu um golpe escondido");
+  onTap(50, 252);
+  onTap(50, 252);
+  for (int i = 0; i < 400 && bt.open; i++) avanza(16);
+  CHECK(!bt.open && !bt.dupla && !dp.vs);
+  CHECK_EQ((int)duelo.motivo, (int)DM_SAI);
+  CHECK_EQ((int)pet.duD, (int)d0 + 1);
+  todoCerradoT();
+}
+
+TEST(dupla_vs_rede, combates_diferentes_nas_duas_placas_cortam_sem_placar) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  timeDeTresT();
+  const uint32_t antes = saveHashT();
+  randomSeed(42);
+  CHECK(entraNaDuplaRedeT());
+  const uint32_t placar = (uint32_t)pet.duV + pet.duD + pet.duE;
+  radioFantasmaHashErrado(true);
+  for (int i = 0; i < 3000 && bt.open; i++) {
+    if (dp.fase == DF_ESCOLHE) onTap(233, 377);
+    else if (dp.fase == DF_ALVO) onTap(285, 140);
+    avanza(16);
+  }
+  radioFantasmaHashErrado(false);
+  CHECK(!bt.open && !bt.dupla && !dp.vs);
+  CHECK_EQ((int)duelo.motivo, (int)DM_DESSINCRONIA);
+  CHECK(pvpCortado);
+  CHECK_EQ((uint32_t)pet.duV + pet.duD + pet.duE, placar);
+  CHECK_MSG(saveHashT() == antes, "a dessincronia mexeu no save");
+  todoCerradoT();
+}
+
+// DUPLA so se oferece a quem sabe, e so com dois no time.
+TEST(dupla_vs_rede, sem_dois_no_time_ou_com_a_outra_velha_a_dupla_nao_se_escolhe) {
+  preparaElMundoT();
+  RaizSdT raiz;
+  timeDeTresT();
+  abreConectarT();
+  onTap(304, 282);
+  avanza(400);
+  CHECK(troca.nViz >= 1);
+  CHECK_MSG(troca.viz[0].sabe & TROCA_SABE_DUPLA, "premissa: a fantasma anuncia que sabe");
+  troca.viz[0].sabe = 0;
+  onTap(311, 105);
+  CHECK_MSG(!duDupla, "ofereceu a dupla a uma placa antiga");
+  if (getenv("TAMA_DUPLA")) {
+    for (int i = 0; i < 20; i++) { troca.viz[0].sabe = 0; avanza(16); }
+    volcaPantalla("dvs_velha");
+  }
+  troca.viz[0].sabe = TROCA_SABE_DUPLA;
+  onTap(311, 105);
+  CHECK(duDupla);
+  todoCerradoT();
+  for (uint8_t i = 0; i < TEAM_SLOTS; i++)
+    if (i != pet.mainSlot) pet.team[i] = StoredMon{};
+  abreConectarT();
+  onTap(304, 282);
+  avanza(400);
+  onTap(311, 105);
+  CHECK_MSG(!duDupla, "dupla com um so no time");
+  todoCerradoT();
+}
+
+// Poder Secreto em dupla le o cenario (na grama, sono), como no 1x1. Vinha
+// sempre vazio (paralisia). Olha-se o estado que ele deixa, nao a variavel.
+TEST(dupla_vs_tela, poder_secreto_na_grama_adormece_tambem_em_dupla) {
+  duplaTimeT(1);
+  int sono = 0, outro = 0;
+  randomSeed(3);
+  CHECK(duplaStart(16, 10, 19, 10) && duplaAteEscolherT());
+  static Dupla guarda;
+  guarda = dp.d;
+  const uint16_t sp = golpePorNomeT("SECRETPOWER"), nada = golpePorNomeT("SPLASH");
+  CHECK(sp && nada);
+  for (int k = 0; k < 200; k++) {
+    dp.d = guarda;
+    for (uint8_t l = 0; l < 2; l++)
+      for (uint8_t p = 0; p < 2; p++) {
+        Combatant &c = *dp.d.em(l, p);
+        c.ability = 0; c.item = 0; c.nMoves = 1;
+        c.moves[0] = l || p ? nada : sp;
+        c.usesLeft[0] = 20;
+        if (l) c.hp = c.hpMax = 900;
+        dp.d.escolhe(l, p, 0, DU2_POS(l ^ 1, 0));
+      }
+    dp.d.iniciaRonda();
+    DuplaAcao ac;
+    while (dp.d.proximaAcao(ac)) {}
+    const uint8_t st = dp.d.em(1, 0)->status;
+    if (st == ST_SLEEP) sono++; else if (st != ST_NONE) outro++;
+  }
+  CHECK_MSG(sono > 20 && outro == 0, "sono " + std::to_string(sono) + " outro " + std::to_string(outro));
+  dp.d = guarda;
+  recogeTodoT();
+}
+
+// Com o cartao de verdade (os sprites); TAMA_MANUAL=en em ingles. So com TAMA_DUPLA.
+TEST(dupla_vs_tela, fotos) {
+  if (!getenv("TAMA_DUPLA")) return;
+  preparaElMundoT();
+  const Lang antes = gLang;
+  const char *man = getenv("TAMA_MANUAL");
+  setLang(man && !strcmp(man, "en") ? LANG_EN : LANG_PT);
+  applyLangFont();
+  timeDeSeisT();
+  abreConectarT();
+  onTap(304, 282);
+  avanza(400);
+  onTap(311, 105);
+  onTap(233, 170);
+  avanza(200);
+  volcaPantalla("dvs_f_regras");
+  for (int i = 0; i < 20; i++) { troca.viz[0].sabe = 0; duDupla = false; avanza(16); }
+  volcaPantalla("dvs_f_velha");
+  todoCerradoT();
+  for (uint8_t eu = 0; eu < 2; eu++) {
+    CHECK(abreDvsT(eu, DI_LIVRE, "SURF", "BODYSLAM"));
+    avanza(400);
+    volcaPantalla(eu ? "dvs_f_convidada" : "dvs_f_anfitria");
+    onTap(233, 377);
+    if (dp.fase == DF_ALVO) onTap(285, 140);
+    onTap(233, 377);
+    if (dp.fase == DF_ALVO) onTap(285, 140);
+    avanza(400);
+    volcaPantalla(eu ? "dvs_f_espera_b" : "dvs_f_espera");
+    recogeTodoT();
+  }
+  setLang(antes);
+  applyLangFont();
+  todoCerradoT();
 }

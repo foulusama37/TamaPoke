@@ -3,6 +3,7 @@
 // estado do que se ve. Vai num .h porque o gerador de prototipos dos .ino
 // corre antes de qualquer struct que esteja neles.
 #include "dupla.h"
+#include "duelo.h"
 
 enum : uint8_t {
   DF_INTRO,     // "um X selvagem!" (e o segundo)
@@ -27,6 +28,8 @@ enum : uint8_t {
   DF_SAI,       // o que sai encolhe para a bola
   DF_MEGA,      // a escena da mega (os aneis, o branco)
   DF_ITEM,      // em qual do time uso o objeto? (fora = volta a bolsa)
+  DF_ESPERA,    // entre placas: ja decidi (ou nao me cabe) e falta a outra
+  DF_VSFIM,     // entre placas: a frase de como acabou, e fecha (pvpEsperaTick)
 };
 
 struct DuplaUi {
@@ -97,6 +100,14 @@ struct DuplaUi {
   bool guardado = false;        // ja se cobrou a captura
   int16_t capturado = 0;        // a especie, para abrir a ficha ao sair
   uint16_t ronda = 0;           // rondas inteiras ja jogadas (Timer Ball)
+  // ENTRE PLACAS (leva 94). `d` e SEMPRE canonico (o anfitriao e o lado 0 nas
+  // duas placas) e so o desenho troca: `eu` e o lado que fica embaixo. Contra
+  // a maquina, eu = 0 e nada muda.
+  bool vs = false;
+  uint8_t eu = 0;
+  uint8_t vsLado = 0;                   // de quem e o relevo a meio da ronda
+  int8_t vsQuem[2] = { -1, -1 };        // quem mando entrar (ainda nao enviado)
+  int8_t vsEntra[2][2] = { { -1, -1 }, { -1, -1 } };   // quem falta entrar, dos dois lados
 };
 extern DuplaUi dp;
 // De quem (indice no time) e o desenho carregado naquela posicao; -1 = nenhum.
@@ -107,6 +118,16 @@ int16_t dpEspecieNaTela(uint8_t l, uint8_t p);
 bool dpDuasAbas();              // ha a aba das bolas?
 bool dpPodeMirar();             // um rival so? senao diz porque e volta ao cartao
 uint8_t dpReservado(uint8_t id);   // os que o primeiro ja pediu nesta ronda
+// ENTRE PLACAS: o combate aberto pela battleStartPvp; o resto do controle e o
+// do 1x1 (pvpAbre, pvpDecidePar...), que chama estes quando bt.dupla.
+bool dpVsComeca(uint8_t n);
+void dpVsEspera();                 // ja decidi: "esperando a outra"
+void dpVsExecuta(uint8_t ponto);   // as duas jogadas estao na mesa
+void dpVsTempo();                  // acabaram os 60 s: a placa escolhe por mim
+void dpVsFantasma(uint8_t lado, DueloDecisao d[2]);   // a placa do PC joga
+void dpVsSolta();                  // fechar: larga os desenhos e o estado
+uint32_t dpVsHash();
+uint8_t dpItensPedidos();          // objetos que ja pedi nesta ronda
 
 // Abre o encontro que o aviso ou o matinho escolheu: em dupla se ha segundo
 // e ainda ha dois de pe; senao, o 1x1 de sempre com o primeiro.

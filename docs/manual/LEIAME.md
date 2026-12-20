@@ -469,14 +469,27 @@ perto e com a mesma tela aberta. Toque nela e escolha **TROCAR** ou
 <img src="img/pt_troca_resumo.png" width="230" alt="Confirmar">
 </p>
 
-**Batalha.** Quem convida escolhe as regras: 1 contra 1, 3 contra 3 ou 6 contra 6,
-e itens (nenhum, até 3, ou livres). Todos lutam no **nível 50** e ninguém
+**Batalha.** Quem convida escolhe as regras: simples (1 contra 1, 3 contra 3 ou 6
+contra 6) ou em dupla, e itens (nenhum, até 3, ou livres). Todos lutam no **nível 50** e ninguém
 desobedece. Cada escolha tem 60 segundos, e a bandeira desiste (tocando 2 vezes).
 **O save não muda**: só o placar de vitórias, derrotas e empates.
 
 <p align="center">
 <img src="img/pt_duelo_regras.png" width="230" alt="Regras">
 <img src="img/pt_duelo_escolha.png" width="230" alt="Escolher o time">
+</p>
+
+**Em dupla, entre placas (v1.61).** Na tela das regras, toque **DUPLA** e escolha
+2 contra 2, 4 contra 4 ou 6 contra 6. Cada um luta com dois Pokémon ao mesmo
+tempo, como nas [batalhas em dupla](#5-batalhas). As outras regras são as mesmas, e
+os 60 segundos valem para cada um dos dois. Funciona de perto e na sala online.
+- As duas placas precisam estar na v1.61 ou mais nova. Se a outra for mais
+  antiga, o botão fica apagado.
+- É preciso ter pelo menos dois Pokémon no time.
+
+<p align="center">
+<img src="img/pt_dupla_regras.png" width="230" alt="Regras em dupla">
+<img src="img/pt_dupla_placas.png" width="230" alt="Dupla entre placas">
 </p>
 
 **De longe, pela internet (v1.55).** Na tela de **CONECTAR**, toque **ONLINE**.

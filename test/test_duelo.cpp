@@ -349,3 +349,118 @@ TEST(duelo, a_ultima_decisao_chega_mesmo_depois_de_um_acabar) {
     CHECK_MSG(b.d.temAsDuas(), "o B nunca soube da ultima decisao do A");
   }
 }
+
+// ---- leva 94: em DUPLA
+
+TEST(duelo, regras_da_dupla_sao_2_4_e_6_e_o_1x1_fica_como_era) {
+  CHECK_EQ((int)duTamanho(duRegras(DF_1V1, DI_LIVRE) | DR_DUPLA), 2);
+  CHECK_EQ((int)duTamanho(duRegras(DF_3V3, DI_LIVRE) | DR_DUPLA), 4);
+  CHECK_EQ((int)duTamanho(duRegras(DF_6V6, DI_LIVRE) | DR_DUPLA), 6);
+  uint8_t r = (uint8_t)(duRegras(DF_3V3, DI_ATE3) | DR_DUPLA);
+  CHECK(duRegrasValidas(r));
+  CHECK(duEmDupla(r));
+  CHECK_EQ((int)DR_ITENS(r), (int)DI_ATE3);
+  CHECK(!duEmDupla(duRegras(DF_3V3, DI_ATE3)));
+  // o bit nao pisa no do anfitriao, que viaja no mesmo byte
+  CHECK_EQ((int)(r & TROCA_SOU_ANFITRIAO), 0);
+}
+
+TEST(duelo, a_placa_diz_no_anuncio_que_sabe_jogar_em_dupla) {
+  ArD ar;
+  Placa a, b;
+  ligaD(a, 0, ar);
+  ligaD(b, 1, ar);
+  a.t.comeca(MACD[0]);
+  b.t.comeca(MACD[1]);
+  anda(ar, 60);
+  CHECK_EQ((int)a.t.nViz, 1);
+  CHECK_MSG(a.t.viz[0].sabe & TROCA_SABE_DUPLA, "o anuncio nao disse que sabe");
+  // uma de antes: o mesmo anuncio com esse campo a 0
+  TrocaPacote p;
+  CHECK(!ar.fila.empty() || (anda(ar, 60), true));
+  memset((void *)&p, 0, sizeof(p));
+  p.magia = TROCA_MAGIA;
+  p.ver = TROCA_VER;
+  p.tipo = TP_OLA;
+  memcpy(p.de, MACD[1], 6);
+  memset(p.para, 0xFF, 6);
+  p.crc = trocaCrc(&p, (int)offsetof(TrocaPacote, crc));
+  a.t.recebe((const uint8_t *)&p, (int)sizeof(p), relogio);
+  CHECK_MSG(!(a.t.viz[0].sabe & TROCA_SABE_DUPLA), "uma placa de antes passou por nova");
+}
+
+// As duas decisoes de cada lado viajam juntas e inteiras (com o alvo), mesmo
+// com o ar ruim e os reenvios.
+TEST(duelo, em_dupla_as_quatro_decisoes_chegam_iguais_nas_duas) {
+  ArD ar;
+  ar.perdaPct = 33;
+  Placa a, b;
+  ligaD(a, 0, ar);
+  ligaD(b, 1, ar);
+  pareia(a, b, ar, (uint8_t)(duRegras(DF_3V3, DI_ATE3) | DR_DUPLA));
+  CHECK_EQ((int)a.d.n, 4);
+  daTime(a);
+  daTime(b);
+  for (int i = 0; i < 3000 && !(a.d.prontos() && b.d.prontos()); i++) passo(ar);
+  CHECK(a.d.prontos() && b.d.prontos());
+  auto par = [](int lado, uint16_t k, DueloDecisao d[2]) {
+    d[0] = escolha(lado, k);
+    d[1] = escolha(lado + 2, k);
+    d[0].alvo = (uint8_t)(k % 4);
+    d[1].alvo = (uint8_t)((k + lado) % 4);
+  };
+  const int PONTOS = 200;
+  Placa *ps[2] = { &a, &b };
+  int certos[2] = { 0, 0 }, errados = 0;
+  for (int it = 0; it < 200000 && (certos[0] < PONTOS || certos[1] < PONTOS); it++) {
+    for (int p = 0; p < 2; p++) {
+      Placa &pl = *ps[p];
+      const uint16_t k = pl.d.ponto();
+      if (k >= PONTOS) continue;
+      if (!pl.d.jaDecidi()) {
+        DueloDecisao d[2];
+        par(pl.d.meuLado(), k, d);
+        pl.d.decidePar(d, 0xDEF00000u + k);
+      } else if (pl.d.temAsDuas()) {
+        for (int l = 0; l < 2; l++) {
+          DueloDecisao q[2];
+          par(l, k, q);
+          const DueloDecisao *v = pl.d.parDoLado((uint8_t)l);
+          if (!(v[0] == q[0]) || !(v[1] == q[1])) errados++;
+        }
+        certos[p]++;
+        pl.d.avanca();
+      }
+    }
+    passo(ar);
+  }
+  CHECK_EQ(certos[0], PONTOS);
+  CHECK_EQ(certos[1], PONTOS);
+  CHECK_EQ(errados, 0);
+}
+
+// Uma placa de antes (v1.60) joga 1x1 com uma nova: o pacote da decisao tem
+// de sair byte a byte como saia, com `mon` e o 4o byte da decisao a zero.
+TEST(duelo, no_1x1_o_pacote_da_decisao_e_o_de_sempre) {
+  static std::vector<uint8_t> saiu;
+  Duelo d;
+  d.g.enviar = [](void *, const uint8_t *, const uint8_t *b, int n) { saiu.assign(b, b + n); };
+  d.comeca(MACD[0], MACD[1], 7, true, duRegras(DF_1V1, DI_LIVRE));
+  d.estado = DU_BATALHA;
+  DueloDecisao g;
+  g.tipo = DD_GOLPE;
+  g.arg = 2;
+  g.extra = 1;
+  saiu.clear();
+  d.decide(g, 0x12345678u);
+  CHECK_EQ((int)saiu.size(), (int)sizeof(DueloPacote));
+  DueloPacote p;
+  memcpy(&p, saiu.data(), sizeof(p));
+  CHECK_EQ((int)p.ver, 1);
+  CHECK(p.dec == g);
+  CHECK_EQ((int)p.dec.alvo, 0);
+  int lixo = 0;
+  for (int i = 0; i < TROCA_MON; i++) lixo += p.mon[i] != 0;
+  CHECK_EQ(lixo, 0);
+  CHECK_EQ((int)sizeof(DueloPacote), 92);
+}

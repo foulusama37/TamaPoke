@@ -164,6 +164,7 @@ void Troca::mandaCom(uint8_t tipo, const uint8_t *para, uint32_t s) {
   p.sessao = s;
   p.hashMeu = tenhoMeu ? trocaHash(meu, s) : 0;
   p.hashSeu = tenhoDele ? trocaHash(dele, s) : 0;
+  if (tipo == TP_OLA) p.hashSeu = TROCA_SABE_DUPLA;
   p.titular = titular;
   p.nivel = nivel;
   // As regras viajam em todos, e com elas se EU sou o anfitriao: o SIM de
@@ -235,6 +236,7 @@ void Troca::recebe(const uint8_t *buf, int n, uint32_t agora) {
     viz[i].aparencia = p.aparencia;
     viz[i].nivel = p.nivel;
     viz[i].visto = agora;
+    viz[i].sabe = p.hashSeu;
     return;
   }
 

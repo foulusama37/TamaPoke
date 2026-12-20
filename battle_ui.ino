@@ -91,6 +91,7 @@ uint8_t pvpPonto = PT_NADA;         // o ponto de decisao aberto
 uint8_t pvpPrecisa = 0;             // bit s: o lado s decide neste ponto
 uint8_t pvpTem = 0;                 // bit s: ja decidiu
 DueloDecisao pvpQuer[2];
+DueloDecisao pvpQuerB[2];           // em dupla (leva 94), a da segunda posicao
 uint32_t pvpAbertoEm = 0;           // quando abriu (os 60 s)
 uint16_t pvpPontos = 0;             // quantos pontos ja se fecharam
 // A fila do turno: megas, trocas e golpes, na ordem em que acontecem.
@@ -109,7 +110,8 @@ void (*pvpAoAbrir)() = nullptr;
 void (*pvpAoAcabar)() = nullptr;
 // PELA REDE (troca_ui): a minha jogada sai por aqui, com o hash do ponto.
 // Nulo = as duas jogadas chegam por pvpDecide (os testes, sem radio).
-void (*pvpEnvia)(const DueloDecisao &d, uint32_t hash) = nullptr;
+// (sao sempre duas decisoes; no 1x1 a segunda e NADA)
+void (*pvpEnvia)(const DueloDecisao d[2], uint32_t hash) = nullptr;
 // Desistir pela tela, na rede: quem avisa a outra placa e a troca_ui.
 void (*pvpAoDesistir)() = nullptr;
 bool pvpRede = false;          // a jogada do outro lado chega pelo radio
@@ -129,14 +131,15 @@ bool btItemNoCombatente(Combatant &c, uint8_t id, bool aplicar);
 // 60 s por escolha, os ultimos 10 contando na tela (decidido com o dono).
 #define PVP_TEMPO_MS 60000u
 #define PVP_AVISO_MS 10000u
-bool pvpChegou(const DueloDecisao &dele);
+bool pvpChegou(const DueloDecisao *dele);
 void pvpInterrompe(const char *msg, uint8_t vence);
-bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao &d, uint32_t &hash);
+bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao d[2], uint32_t &hash);
 uint32_t pvpRestaMs();
 static void pvpTalvezExecuta();
 static void pvpRelogioTick(uint32_t now);
 bool pvpSegue();
 void pvpDecide(uint8_t lado, const DueloDecisao &d);
+void pvpDecidePar(uint8_t lado, const DueloDecisao d[2]);
 static bool pvpMeioDoTurno();
 static bool btMeioDoTurno();
 static void pvpDesmaio();
@@ -4320,8 +4323,10 @@ static void pvpAbre(uint8_t ponto, uint8_t precisa) {
   bt.pvpMega = false;
   // A impressao digital do combate NESTE ponto: vai com a minha jogada e
   // o Duelo confere com a da outra placa (diferente = dessincronia).
-  pvpHashPonto = pvpHash(bt.b, pvpL);
-  if (ponto == PT_REPOE) {
+  pvpHashPonto = bt.dupla ? dpVsHash() : pvpHash(bt.b, pvpL);
+  if (bt.dupla) {
+    bt.mustSwitch = false;       // a tela da dupla cuida do resto (dupla_ui)
+  } else if (ponto == PT_REPOE) {
     if (precisa & (1u << pvpEu)) {
       bt.mustSwitch = true;
       bt.partyScroll = 0;
@@ -4338,7 +4343,7 @@ static void pvpAbre(uint8_t ponto, uint8_t precisa) {
   // Nao me cabe decidir (so a outra repoe): digo NADA ja, senao a outra
   // espera por mim e o Duelo nao passa ao ponto seguinte.
   if (pvpRede && pvpEnvia && !(precisa & (1u << pvpEu))) {
-    DueloDecisao nada;
+    DueloDecisao nada[2];
     pvpEnvia(nada, pvpHashPonto);
   }
   if (pvpAoAbrir) pvpAoAbrir();
@@ -4479,6 +4484,10 @@ static void pvpFim(uint8_t vence) {
   bt.secondPending = false;
   bt.mustSwitch = false;
   pvpDisseFim = false;
+  if (bt.dupla) {
+    dp.fase = DF_VSFIM;
+    dp.anim = false;
+  }
   bt.phase = BP_ESPERA;
   bt.until = millis() + (bt.msg[0] ? 1800 : 0);
 }
@@ -4490,6 +4499,11 @@ static void pvpExecuta() {
   pvpPontos++;
   bt.msg[0] = 0;
   bt.mustSwitch = false;
+  if (bt.dupla && (ponto == PT_REPOE ||
+                   (pvpQuer[0].tipo != DD_DESISTE && pvpQuer[1].tipo != DD_DESISTE))) {
+    dpVsExecuta(ponto);
+    return;
+  }
   if (ponto == PT_REPOE) {
     // Os relevos entram NA FRENTE do que sobrou da fila: depois de um
     // U-turn, o golpe do outro ainda vem.
@@ -4564,10 +4578,16 @@ static void pvpExecuta() {
 }
 
 void pvpDecide(uint8_t lado, const DueloDecisao &d) {
+  const DueloDecisao par[2] = { d, DueloDecisao() };
+  pvpDecidePar(lado, par);
+}
+
+void pvpDecidePar(uint8_t lado, const DueloDecisao d[2]) {
   if (lado > 1 || pvpPonto == PT_NADA || pvpAcabou) return;
   uint8_t bit = (uint8_t)(1u << lado);
   if (!(pvpPrecisa & bit) || (pvpTem & bit)) return;
-  pvpQuer[lado] = d;
+  pvpQuer[lado] = d[0];
+  pvpQuerB[lado] = d[1];
   pvpTem |= bit;
   if (lado == pvpEu && pvpRede && pvpEnvia) pvpEnvia(d, pvpHashPonto);
   if (lado == pvpEu) pvpDesistirAte = 0;
@@ -4581,7 +4601,9 @@ static void pvpTalvezExecuta() {
   if ((pvpTem & pvpPrecisa) != pvpPrecisa || (pvpRede && !pvpRedeOk)) {
     uint8_t bit = (uint8_t)(1u << pvpEu);
     bool minhaFeita = !(pvpPrecisa & bit) || (pvpTem & bit);
-    if (minhaFeita && bt.phase != BP_ESPERA) {
+    if (minhaFeita && bt.dupla) {
+      dpVsEspera();
+    } else if (minhaFeita && bt.phase != BP_ESPERA) {
       bt.phase = BP_ESPERA;
       snprintf(bt.msg, sizeof(bt.msg), T(S_BM_WAITING_FOR_THE_OTHER));
     }
@@ -4592,18 +4614,20 @@ static void pvpTalvezExecuta() {
 
 // A troca_ui: o Duelo tem as duas do ponto aberto. true = consumi (ela
 // avanca o Duelo). A minha ja esta na mesa: o Duelo so as tem se eu mandei.
-bool pvpChegou(const DueloDecisao &dele) {
+bool pvpChegou(const DueloDecisao *dele) {
   if (!bt.open || !bt.pvp || !pvpRede || pvpPonto == PT_NADA || pvpAcabou || pvpRedeOk)
     return false;
   uint8_t o = (uint8_t)(pvpEu ^ 1), bit = (uint8_t)(1u << o);
   pvpRedeOk = true;
   if (pvpPrecisa & bit) {
-    if (dele.tipo == DD_NADA) {
+    // (em dupla um lado pode nao ter mesmo ninguem de pe; ai fala o hash)
+    if (dele[0].tipo == DD_NADA && !bt.dupla) {
       // ela acha que nao decide aqui: as duas ja nao veem o mesmo combate
       pvpInterrompe(T(S_BM_THE_BOARDS_FELL_OUT), 0xFF);
       return true;
     }
-    pvpQuer[o] = dele;
+    pvpQuer[o] = dele[0];
+    pvpQuerB[o] = dele[1];
     pvpTem |= bit;
   }
   pvpTalvezExecuta();
@@ -4655,9 +4679,14 @@ static void pvpRelogioTick(uint32_t now) {
   // a bandeira armada e nao confirmada desarma sozinha
   if (pvpDesistirAte && (int32_t)(now - pvpDesistirAte) >= 0) {
     pvpDesistirAte = 0;
-    if (bt.phase == BP_CHOOSE) bt.msg[0] = 0;
+    if (bt.phase == BP_CHOOSE || (bt.dupla && dp.fase == DF_ESCOLHE)) bt.msg[0] = 0;
   }
   if (pvpRestaMs() != 0) return;
+  if (bt.dupla) {
+    sfxPlay(SFX_DENY);
+    dpVsTempo();
+    return;
+  }
   DueloDecisao d = pvpEscolhaSozinha();
   bt.mustSwitch = false;
   if ((bt.phase == BP_PARTY || bt.phase == BP_BAG) && pvpPonto == PT_TURNO)
@@ -4670,12 +4699,14 @@ static void pvpRelogioTick(uint32_t now) {
 // A placa fantasma do PC (troca_radio.cpp) joga pelo outro lado lendo o
 // ponto aberto AQUI (e o mesmo processo). `k` = o ponto em que ela esta:
 // so joga se for o mesmo que esta aberto na tela.
-bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao &d, uint32_t &hash) {
+bool pvpFantasmaJoga(uint8_t lado, uint16_t k, DueloDecisao par[2], uint32_t &hash) {
   if (!bt.open || !bt.pvp || pvpPonto == PT_NADA || pvpAcabou || lado > 1) return false;
   if (pvpPontos != k) return false;
   hash = pvpHashPonto;
-  d = DueloDecisao();
+  par[0] = par[1] = DueloDecisao();
+  DueloDecisao &d = par[0];
   if (!(pvpPrecisa & (1u << lado))) return true;      // NADA
+  if (bt.dupla) { dpVsFantasma(lado, par); return true; }
   if (pvpPonto == PT_REPOE) {
     d.tipo = DD_TROCA;
     for (uint8_t i = 0; i < pvpL[lado].n; i++)
@@ -4711,6 +4742,9 @@ bool pvpBolsaPode() {
   if (!pvpBolsaNaRegra() || !bt.open || pvpAcabou || pvpPonto != PT_TURNO) return false;
   uint8_t bit = (uint8_t)(1u << pvpEu);
   if (!(pvpPrecisa & bit) || (pvpTem & bit)) return false;
+  // em dupla o primeiro pode ja ter pedido um nesta ronda
+  if (bt.dupla && DR_ITENS(pvpRegras) == DI_ATE3 &&
+      pvpL[pvpEu].itensUsados + dpItensPedidos() >= 3) return false;
   return pvpPodeUsarItem(pvpRegras, pvpL[pvpEu]);
 }
 
@@ -4852,6 +4886,7 @@ static void pvpEsperaTick(uint32_t now) {
 
 static void pvpFecha() {
   btRngDesliga();
+  if (bt.dupla) dpVsSolta();
   bt.open = false;
   bt.pvp = false;
   bt.pvpMega = false;
@@ -4930,6 +4965,7 @@ bool battleStartPvp(const uint8_t r0[][TROCA_MON], const uint8_t r1[][TROCA_MON]
   // O cenario sai da semente: o entorno (Camuflaje, Poder Secreto) tem de
   // ser o mesmo nas duas placas.
   bt.bg = (int8_t)bgPick(CITY_BGS, semente % 1000u);
+  if (duEmDupla(regras)) return dpVsComeca(n);   // leva 94: dois de cada lado
   bgImg.load((uint8_t)bt.bg);
   pvpComeca(bt.b, pvpL);
   bt.b.fleeTries = 0;

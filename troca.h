@@ -35,6 +35,9 @@
 #define TROCA_VIZINHOS 6
 // no byte das regras (rsv do pacote): quem manda e o anfitriao
 #define TROCA_SOU_ANFITRIAO 0x40
+// O que esta placa sabe, dito no OLA (no hashSeu, que ali era sempre 0: uma
+// placa de antes manda 0 e nao olha para ele).
+#define TROCA_SABE_DUPLA 1u       // leva 94: batalhar em dupla
 
 enum : uint8_t {
   TP_OLA = 1,     // broadcast: estou na tela de troca (titular, aparencia)
@@ -102,6 +105,7 @@ struct TrocaVizinho {
   int16_t titular;
   uint8_t forma, aparencia, nivel;
   uint32_t visto;   // ms do ultimo OLA
+  uint32_t sabe;    // TROCA_SABE_*
 };
 
 struct TrocaGanchos {
