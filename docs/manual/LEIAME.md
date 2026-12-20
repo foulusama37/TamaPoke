@@ -135,8 +135,32 @@ com o que ele precisa.
 | Deslizar para baixo | [Ajustes e relógio](#13-ajustes-e-energia) |
 | Deslizar para a esquerda | [Pokédex](#8-pokédex-e-caçada) |
 | Deslizar para a direita | [Mapa das regiões](#6-ginásios-regiões-e-revanche) |
-| Tocar no Pokémon | Carinho: +5 alegria, +1 de laço |
+| Tocar no Pokémon | Carinho: +5 alegria, +1 de laço ([outros carinhos](#carinhos)) |
 | Segurar 3 s no Pokémon | Pergunta se quer soltá-lo |
+
+<a id="carinhos"></a>
+**Carinhos (v1.62).** Ele reage diferente a cada toque:
+
+| Com o dedo, em cima dele | O que ele faz |
+|---|---|
+| Tocar na cabeça | Faz que sim |
+| Tocar na barriga | Balança |
+| Alisar de um lado para o outro | Se derrete todo, e conta como carinho |
+| Toque duplo | Dá um pulinho |
+| 5 toques seguidos | Cócegas: fica pulando |
+| 14 toques seguidos | Se irrita e vira de costas. Por 5 segundos, carinho não dá alegria |
+| Desenhar um círculo | Dá duas voltas |
+
+<p align="center"><img src="img/mimos.gif" width="260" alt="Carinhos"></p>
+
+Ele também pode reagir ao **movimento da placa**. Vem desligado: ligue no botão
+da Pokébola, ao lado da hora, nos [Ajustes](#13-ajustes-e-energia).
+
+| Com a placa | O que ele faz |
+|---|---|
+| Inclinar para um lado | Desce a ladeira |
+| Chacoalhar forte | Fica tonto (−4 de alegria) |
+| Tela para baixo por 2 s | Vai dormir. O botão da Luz acorda |
 
 **Visitas.** De vez em quando aparece alguém na tela. Toque para atender:
 
@@ -550,6 +574,9 @@ Deslize para **baixo** na tela inicial. Ali ficam a hora e os minutos, o volume
 duas confirmações). Toque **OK** para aplicar, ou deslize para cancelar.
 O **sol**, à direita do OK, troca o **brilho** da tela (normal, alto, baixo) na
 hora, e a escolha fica guardada.
+A **Pokébola**, ao lado da hora (v1.62), liga e desliga o **movimento**: com ela
+verde, ele reage quando você inclina, chacoalha ou vira a placa
+([Carinhos](#carinhos)).
 
 No topo fica o botão **MANUAL**: ele mostra um QR code. Aponte a câmera do
 celular e abre este manual (em português o LEIAME, nas outras línguas o README

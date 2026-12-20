@@ -114,8 +114,10 @@ void imuTick() {
   // bicho se creeria zarandeado estando quieto.
   AccelerometerData a;
   if (imu.readAccel(a)) {
-    lector.muestra(a.mps2.x / G_POR_MS2, a.mps2.y / G_POR_MS2,
-                   a.mps2.z / G_POR_MS2, ahora);
+    float x, y, z;
+    ejesDePantalla(a.mps2.x / G_POR_MS2, a.mps2.y / G_POR_MS2,
+                   a.mps2.z / G_POR_MS2, &x, &y, &z);
+    lector.muestra(x, y, z, ahora);
   }
 
   // Las tapas las cuenta el chip; aqui solo se recoge el aviso. Hay que
@@ -133,3 +135,4 @@ Gestos imuGestos() {
 }
 
 float imuModulo() { return lector.ultimoModulo(); }
+void imuEixos(float *x, float *y, float *z) { lector.eixos(x, y, z); }

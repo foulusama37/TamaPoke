@@ -38,6 +38,31 @@
 #define GESTO_BOCABAJO_G  -0.75f
 #define GESTO_BOCABAJO_MS  2000   // y que aguante asi dos segundos
 
+// Leva 95. Do chip para a TELA, medido com a placa do dono na mao
+// (2026-12-20): deitada com a tela para cima o chip da z = -1,01, e virada
+// para baixo z = +0,90 -- ao contrario do que estava escrito aqui, e por isso
+// ela se achava de bruços parada na mesa. O eixo de lado a lado e o Y do chip
+// (esquerda +0,8, direita -0,8). Depois disto: x = direita, z = para cima.
+inline void ejesDePantalla(float cx, float cy, float cz, float *x, float *y, float *z) {
+  *x = -cy;
+  *y = cx;
+  *z = -cz;
+}
+
+// TONTO: TEMPO acima do limite, e nao numero de picos. O laco so olha o chip
+// a cada ~100 ms (o resto e desenho), entao contar picos perde quase todos.
+// Na gravacao, chacoalhar da 3 a 5 g por meio segundo; andar e mexer nao
+// passam de 2,5 e so por uma amostra.
+#define GESTO_TONTO_G      2.2f
+#define GESTO_TONTO_MS      400
+#define GESTO_TONTO_AMOSTRA 120   // uma amostra sozinha nunca vale mais
+
+// LADEIRA: a placa inclinada para um lado e mantida assim. Histerese larga,
+// para nao tremer no limite, e 0,6 s de espera.
+#define GESTO_LADEIRA_G    0.38f
+#define GESTO_LADEIRA_SAI  0.24f
+#define GESTO_LADEIRA_MS     600
+
 // Un paso es un pico suave y ritmico, nada que ver con un meneo: la gente
 // no sacude el bolsillo, lo balancea.
 #define GESTO_PASO_G       1.25f
@@ -57,6 +82,8 @@ struct Gestos {
   // Cuanta fuerza llevo el ultimo meneo, 0..255. Lo pide la captura: no
   // es lo mismo un golpecito que una sacudida de verdad.
   uint8_t fuerza = 0;
+  bool tonto = false;        // chacoalhao de verdade
+  int8_t ladeira = 0;        // -1 esquerda, +1 direita. NAO se consome: e postura
 };
 
 // La maquina de estados. Se le dan muestras (x,y,z en g y el reloj en ms)
@@ -74,6 +101,7 @@ class LectorGestos {
 
   // Para los tests y para la pantalla de depuracion.
   float ultimoModulo() const { return modulo_; }
+  void eixos(float *x, float *y, float *z) const { *x = x_; *y = y_; *z = z_; }
   uint8_t tapasSeguidas() const { return tapasN_; }
 
  private:
@@ -89,4 +117,10 @@ class LectorGestos {
   // empuja y se confirma si llega el frenazo a tiempo.
   uint32_t empujonEn_ = 0;
   bool subiendo_ = false;
+  float x_ = 0, y_ = 0, z_ = 1;
+  uint32_t ultMs_ = 0;
+  float tontoMs_ = 0;
+  float ladX_ = 0;
+  int8_t ladeira_ = 0, ladQuer_ = 0;
+  uint32_t ladDesde_ = 0;
 };

@@ -383,6 +383,23 @@ extern SdTreinador treinadorSd[3];   // [0] o do caminho e o 1o da casa; [1],[2]
 // testada (a bateria compila o sdmon, nao o audio).
 bool sdFirmaGolpes(uint16_t n, const char *(*nome)(uint16_t));
 
+// A cara de TONTO (leva 95): /por/tonto.bin, formato em tools/gen_tonto.py.
+// So a Dizzy, e so de quem tem (729 das 1025). cara() da nullptr para o resto,
+// para um cartao sem o arquivo e para o shiny sem Dizzy propria: quem chama cai
+// na cara de dor do por.bin, que tem a cor certa.
+struct SdTonto {
+  uint16_t dex = 0;        // o ultimo pedido, com ou sem cara
+  bool shiny = false;
+  Art art = { 0, 0, nullptr, nullptr, 0 };
+  uint8_t *blob = nullptr;
+  void load(uint16_t d, bool sh);          // le o cartao UMA vez por bicho
+  const Art *cara(uint16_t d, bool sh) const {
+    return (blob && dex == d && shiny == sh) ? &art : nullptr;
+  }
+  void unload();
+};
+extern SdTonto tontoMon;
+
 struct SdPor {
   uint16_t dex = 0;        // 0 = nenhum carregado
   bool shiny = false;      // qual das duas versoes esta carregada

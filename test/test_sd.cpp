@@ -1174,3 +1174,30 @@ TEST(tarjeta, put_cortado_nao_deixa_arquivo_pela_metade) {
   CHECK_MSG(tratou, "premissa: o PUT foi tratado");
   CHECK_MSG(!sobrou, "o PUT cortado deixou o arquivo truncado no cartao");
 }
+
+// Leva 95: a cara de tonto. Tem que ser DAQUELE bicho, e quem nao tem Dizzy
+// tem que dar nullptr (o desenho cai na cara de dor), nunca a do anterior.
+TEST(retratos, a_cara_de_tonto_e_do_bicho_certo_ou_de_ninguem) {
+  if (!hayTarjeta()) { CHECK_MSG(false, "sem tarjeta"); return; }
+  tontoMon.unload();
+  int com = 0, sem = 0, iguais = 0;
+  for (uint16_t d = 1; d <= DEX_COUNT; d++) {
+    tontoMon.load(d, false);
+    const Art *t = tontoMon.cara(d, false);
+    if (!t) { sem++; continue; }
+    com++;
+    CHECK(t->w == 40 && t->h == 40 && t->rleLen > 0);
+    CHECK_MSG(!tontoMon.cara((uint16_t)(d + 1), false), "entregou a cara de outro");
+    CHECK_MSG(!tontoMon.cara(d, true), "entregou a normal para o shiny");
+    if (porMon.load(d) && porMon.cara(POR_NORMAL)) {
+      const Art *n = porMon.cara(POR_NORMAL);
+      if (n->rleLen == t->rleLen && !memcmp(n->rle, t->rle, t->rleLen)) iguais++;
+    }
+  }
+  CHECK_MSG(com > 700 && sem > 250, std::to_string(com) + " com, " + std::to_string(sem) + " sem");
+  CHECK_MSG(iguais < 10, std::to_string(iguais) + " iguais a cara normal");
+  tontoMon.load(59, true);
+  CHECK_MSG(tontoMon.cara(59, true), "o Arcanine shiny tem Dizzy");
+  tontoMon.unload();
+  porMon.unload();
+}

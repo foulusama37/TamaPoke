@@ -269,7 +269,11 @@ bool usbMscSerialCommand(const String &) { return false; }
 bool imuBegin() { return false; }
 bool imuPresente() { return false; }
 void imuTick() {}
-Gestos imuGestos() { return Gestos(); }
+// Leva 95: os testes poem aqui o que o sensor "sentiu" (a ladeira fica).
+static Gestos g_gestos;
+void mockGestos(const Gestos &g) { g_gestos = g; }
+Gestos imuGestos() { Gestos g = g_gestos; g_gestos = Gestos(); g_gestos.ladeira = g.ladeira; return g; }
+void imuEixos(float *x, float *y, float *z) { *x = *y = 0; *z = 1; }
 float imuModulo() { return 1.0f; }
 
 // Cuantas veces ha sonado ALGO. El barrido de toques de test_ui.cpp lo

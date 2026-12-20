@@ -31,6 +31,7 @@
 #include "duelo.h"
 #include "pvp.h"
 #include "imu.h"
+#include "mimos.h"
 #include "sdmon.h"
 #include "retratos.h"   // POR_ESPECIES / POR_RANURAS / os estados
 #include "creditos.h"   // quem desenhou o retrato de cada especie
@@ -50,7 +51,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.61"
+#define FW_VERSION "1.62"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -221,6 +222,12 @@ struct {
   float x = 233, targetX = 233;
 } beh;
 #define PET_GROUND 304  // linea de suelo de la mascota
+
+// Leva 95: os mimos. O que o dedo pediu (mimos.h) e desde quando.
+LectorMimos mimos;
+uint8_t mimoAtual = MIMO_NADA;
+uint32_t mimoT0 = 0;
+void mimoReage(uint8_t m);
 PmdMon galleryPmd;  // sprite grande de la vista detalle de la galeria (PMD/TPK2, legal)
 // Leva 82: o "quem e esse Pokemon?" desenha o sprite do PMD em silhueta. A
 // miniatura da Pokedex ampliada nao dava: "alguns literalmente sao quase
@@ -849,6 +856,9 @@ void loop() {
   // cada quadro —— uma leitura de SD por quadro.
   if (!bt.open && !pet.isEgg() && pet.speciesId > 0)
     porMon.load((uint16_t)pet.speciesId, pet.shiny);
+  // A de tonto, so quando ele fica tonto: uma leitura por bicho, e fora do quadro.
+  if (mimoAtivo() && mimoAtual == MIMO_TONTO && pet.speciesId > 0)
+    tontoMon.load((uint16_t)pet.speciesId, pet.shiny);
 
   // O matinho: acabou o balao de decidido, entra o combate.
   // Com a tela de troca aberta o matinho espera: um combate por cima
@@ -877,16 +887,6 @@ void loop() {
   if (gestosOn) {
     Gestos g = imuGestos();
 
-    // CARICIAS a tapas. pet.caress() ya hacia todo: alegria, vinculo con
-    // tope, el corazon en pantalla y el registro de cuidado.
-    if (g.caricia) {
-      pet.caress();
-      // Su PROPIO grito, no un efecto de menu. Es lo que convierte el
-      // mimo en algo del bicho y no de la interfaz, y cambia con la
-      // especie, asi que acariciar a uno no suena como acariciar a otro.
-      if (!pet.sleeping) cryPlay((uint16_t)pet.speciesId);
-    }
-
     // DOS TAPAS: arriba. Solo despierta si fuiste TU quien lo acosto
     // (ver Pet::wakeUp): desmayado, dormir es como se cura.
     if (g.dosTapas && pet.wakeUp()) sfxPlay(SFX_TAP);
@@ -896,9 +896,24 @@ void loop() {
     if (g.bocabajo && pet.restDown()) sfxPlay(SFX_TAP);
 
     // ZARANDEO brusco: al bicho no le gusta. Es el precio de menear.
-    if (g.susto) {
+    // Leva 95: so o chacoalhao de verdade (varios picos seguidos), e ele
+    // fica tonto. Um pico solto e apoiar a placa na mesa.
+    if (g.tonto && casaLivre() && mimoAtual != MIMO_TONTO) {
       pet.scare();
-      sfxPlay(SFX_DENY);
+      mimoReage(MIMO_TONTO);
+    }
+
+    // INCLINAR: ele desce a ladeira.
+    if (g.ladeira && casaLivre() && !mimoAtivo()) {
+      const float alvo = g.ladeira > 0 ? 326 : 150;
+      if (fabsf(beh.x - alvo) >= 4) {
+        beh.mode = 1;
+        beh.targetX = alvo;
+        beh.until = millis() + 400;
+      } else {
+        beh.mode = 0;                // chegou embaixo: espera la
+        beh.until = millis() + 400;
+      }
     }
 
     // PASOS: andar con la consola encima quema peso y anima, sin gastar
@@ -1178,6 +1193,14 @@ void handleSerial() {
       g.end();
     }
     Serial.printf("gestos: %s\n", gestosOn ? "ON" : "OFF");
+    Serial.println("DONE");
+  } else if (line == "IMU") {
+    // So LE a ultima amostra (ja nos eixos da tela) e nao espera: quem mede
+    // pergunta muitas vezes. A primeira versao parava o jogo 2 s por vez.
+    float x, y, z;
+    imuEixos(&x, &y, &z);
+    Serial.printf("imu=%d x=%.2f y=%.2f z=%.2f mod=%.2f%s", imuPresente(), x, y, z,
+                  imuModulo(), "\n");
     Serial.println("DONE");
   } else if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
@@ -2225,8 +2248,41 @@ bool inPetZone(int16_t x, int16_t y) {
   return x > 110 && x < 356 && y > 95 && y < 310;
 }
 
+// A tela de casa, com ele acordado e nada por cima. A mesma lista que onTap
+// vai descartando antes de chegar no bicho.
+bool casaLivre() {
+  return !introOpen && !pet.awaitingStarter() && !trocaOpen && !bt.open && !avOpen &&
+         !mapOpen && !rematchOpen && !galleryOpen && !kbOpen && !clockOpen && !quizOpen &&
+         !cardOpen && !gymOpen && !choiceKind && !apagarUntil && !confirmUntil &&
+         !feedMenuUntil && !determUntil && !pet.ceremony && !pet.isEgg() &&
+         !pet.evolving() && !pet.sleeping;
+}
+
+bool mimoAtivo() {
+  return mimoAtual != MIMO_NADA && millis() - mimoT0 < mimoDura(mimoAtual);
+}
+
+void mimoReage(uint8_t m) {
+  if (m == MIMO_NADA) return;
+  const bool ja = mimoAtivo() && mimoAtual == m;
+  // Cocegas e birra seguidas continuam de onde estao: recomecar a cada toque
+  // deixaria o bicho preso no primeiro quadro.
+  if (!(ja && (m == MIMO_COCEGAS || m == MIMO_IRRITADO))) {
+    mimoAtual = m;
+    mimoT0 = millis();
+    if (m == MIMO_IRRITADO || m == MIMO_TONTO) sfxPlay(SFX_DENY);
+    else if (m == MIMO_PULO || m == MIMO_GIRO) sfxPlay(SFX_TAP);
+    else cryPlay((uint16_t)pet.speciesId);
+  } else if (m == MIMO_COCEGAS && millis() - mimoT0 > 700) {
+    mimoT0 += 360;                   // mais um toque, mais um pouco de riso
+  }
+  beh.mode = 0;
+  beh.until = millis() + mimoDura(m) + 600;
+}
+
 // el toque se resuelve al LEVANTAR el dedo para distinguir tap de deslizar
 void handleTouch() {
+  static bool mimoDedo = false;      // este dedo comecou em cima do bicho
   static uint32_t lastPoll = 0;
   if (millis() - lastPoll < 20) return;  // 50 Hz le sobra a un dedo
   lastPoll = millis();
@@ -2272,9 +2328,21 @@ void handleTouch() {
     swallowGesture = (dimStage > 0) || screenOff;  // si estaba a oscuras, solo despierta
     screenOff = false;
     lastInteract = millis();
+    mimoDedo = !swallowGesture && inPetZone(x, y) && casaLivre();
+    if (mimoDedo) mimos.apoia(x, y);
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
+    if (mimoDedo && !holdFired) {
+      const uint8_t m = mimos.arrasta(x, y);
+      if (m != MIMO_NADA && mimos.emburrado(millis())) mimoReage(MIMO_IRRITADO);
+      else if (m != MIMO_NADA) {
+        if (m == MIMO_ALISAR) pet.caress();
+        mimoReage(m);
+      }
+      // ja virou mimo: este dedo nao solta o bicho nem abre tela nenhuma
+      if (mimos.disparou()) swallowGesture = true;
+    }
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
     if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && millis() - tStart > 3000 &&
         abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
@@ -2706,8 +2774,13 @@ void onTap(int16_t x, int16_t y) {
   // tocar al bicho = caricia
   if (inPetZone(x, y)) {
     Serial.println("PET");
-    pet.caress();
-    if (!pet.sleeping) cryPlay((uint16_t)pet.speciesId);
+    if (pet.sleeping) return;
+    const bool cabeca = y < PET_GROUND - ultimoAltoPintado * 55 / 100;
+    const uint8_t m = mimos.toque(cabeca, millis());
+    // Emburrado nao ganha carinho; e a hora em que se irrita custa alegria.
+    if (m != MIMO_IRRITADO) pet.caress();
+    else if (!mimoAtivo() || mimoAtual != MIMO_IRRITADO) pet.scare();
+    mimoReage(m);
   }
 }
 
@@ -4501,6 +4574,9 @@ void drawClockBtn(int x, int y, const char *l) {
 #define CLOCK_OK_W 144
 #define BRILHO_BTN_X 313
 #define BRILHO_BTN_W 54
+// leva 95: o movimento (inclinar, chacoalhar, virar), a direita da hora
+#define MOVI_BTN_X 352
+#define MOVI_BTN_Y 112
 // borrar la partida: en el hueco que queda entre sonido (34..130) e idioma
 #define RESET_PILL_X 152
 #define RESET_PILL_W 162
@@ -4634,6 +4710,7 @@ void renderClock() {
   printT("OK");
   drawWifiBtn();   // leva 85: a esquerda do OK (rede_ui.ino)
   drawBrilhoBtn(); // leva 90: a direita do OK
+  drawMoviBtn();   // leva 95: a direita da hora
 
   gfx->setTextColor(CARD_SOFT);
   setSize(2);
@@ -4722,6 +4799,17 @@ void clockTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
+  // leva 95: ligar e desligar o movimento
+  if (x >= MOVI_BTN_X - 8 && y >= MOVI_BTN_Y - 10 && y <= MOVI_BTN_Y + WIFI_BTN_H + 10) {
+    gestosOn = !gestosOn;
+    imuGestos();                 // o que sobrou de antes nao conta agora
+    Preferences g;
+    g.begin("tamapoke", false);
+    g.putBool("gest", gestosOn);
+    g.end();
+    sfxPlay(gestosOn ? SFX_TAP : SFX_DENY);
+    return;
+  }
   if (y >= 190 && y <= 248) {  // fila de botones +/-
     if (x >= 104 && x < 162) clockH = (clockH + 23) % 24;
     else if (x >= 170 && x < 228) clockH = (clockH + 1) % 24;
@@ -4773,6 +4861,33 @@ void brilhoAvanca() {
   lastInteract = millis();
   updateBrightness(millis());
   sfxPlay(SFX_TAP);
+}
+
+// A placa redonda balancando, com um risco por cima quando esta desligado:
+// nada para traduzir, como o sol e as barrinhas do volume.
+void drawMoviBtn() {
+  const int x = MOVI_BTN_X, y = MOVI_BTN_Y, w = BRILHO_BTN_W, h = WIFI_BTN_H;
+  gfx->fillRoundRect(x, y, w, h, 14, gestosOn ? UI_BAR_OK : CARD_PAPER);
+  gfx->drawRoundRect(x, y, w, h, 14, CARD_INK);
+  const int cx = x + w / 2, cy = y + h / 2;
+  // uma Pokebola deitada de lado (a placa mora numa), com os riscos do balanco
+  const uint16_t cima = gestosOn ? C565(0xe8, 0x3b, 0x2e) : CARD_SOFT;
+  const uint16_t baixo = gestosOn ? UI_WHITE : CARD_DIM;
+  gfx->fillCircle(cx, cy, 14, INK_K);
+  for (int j = -12; j <= 12; j++)
+    for (int i = -12; i <= 12; i++) {
+      if (i * i + j * j > 148) continue;
+      const int d = j * 9 - i * 4;             // a faixa, inclinada
+      if (d > -14 && d < 14) continue;
+      gfx->fillRect(cx + i, cy + j, 1, 1, d < 0 ? cima : baixo);
+    }
+  gfx->fillCircle(cx, cy, 4, INK_K);
+  gfx->fillCircle(cx, cy, 2, UI_WHITE);
+  for (int l = -1; l <= 1; l += 2)
+    for (int i = -7; i <= 7; i++)
+      gfx->fillRect(cx + l * (21 - (i * i) / 12) - 1, cy + i, 3, 2, gestosOn ? CARD_PAPER : CARD_SOFT);
+  if (!gestosOn)
+    for (int i = -15; i <= 15; i++) gfx->fillRect(cx + i - 1, cy + i - 1, 4, 3, UI_BAR_BAD);
 }
 
 // Um sol: o miolo e os raios crescem com o nivel, e tres pontinhos embaixo
@@ -8967,6 +9082,99 @@ PetFx petFxFor(uint8_t act, uint32_t now, bool moving) {
   return f;
 }
 
+// As curvas de cada mimo. Os sprites so tem frente, lados e costas, entao o
+// movimento sai da deformacao de sempre (PetFx) e o giro, das costas.
+static PetFx mimoFx(uint8_t m, uint32_t t, uint8_t *act, bool *espelho) {
+  const float PI2 = 2.0f * (float)PI;
+  PetFx f;
+  *act = PMD_IDLE;
+  *espelho = false;
+  switch (m) {
+    case MIMO_CABECA: {              // dois "sim"
+      float s = sinf(PI2 * t / 900.0f * 2.0f);
+      if (s < 0) s = 0;
+      f.sy = 1.0f - 0.13f * s;
+      f.sx = 1.0f + 0.07f * s;
+      break;
+    }
+    case MIMO_BARRIGA: {             // gelatina
+      float s = sinf(PI2 * t / 240.0f) * expf(-(float)t / 380.0f);
+      f.sx = 1.0f + 0.16f * s;
+      f.sy = 1.0f - 0.13f * s;
+      break;
+    }
+    case MIMO_ALISAR:                // derrete para um lado e para o outro
+      f.phase = PI2 * t / 800.0f;
+      f.lean = 13.0f;
+      f.lag = 0.5f;
+      f.sy = 0.96f;
+      f.sx = 1.03f;
+      break;
+    case MIMO_PULO: {
+      if (t < 110) { f.sy = 0.84f; f.sx = 1.12f; }
+      else if (t < 470) {
+        float u = (t - 110) / 360.0f;
+        f.dy = -52.0f * 4.0f * u * (1.0f - u);
+        f.sy = 1.06f;
+        f.sx = 0.96f;
+      } else {
+        float u = (t - 470) / 150.0f;
+        f.sy = 0.86f + 0.14f * u;
+        f.sx = 1.10f - 0.10f * u;
+      }
+      break;
+    }
+    case MIMO_COCEGAS: {             // ri sem parar no lugar
+      float s = fabsf(sinf(PI2 * t / 360.0f));
+      f.dy = -15.0f * s;
+      f.dx = ((t / 90) % 2) ? 4.0f : -4.0f;
+      f.sy = 0.94f + 0.08f * s;
+      f.sx = 1.05f - 0.06f * s;
+      *act = ((t / 360) % 2) ? PMD_WALKR : PMD_IDLE;
+      break;
+    }
+    case MIMO_IRRITADO:              // treme e vira as costas
+      if (t < 800) { *act = PMD_HURT; f.dx = ((t / 60) % 2) ? 5.0f : -5.0f; }
+      else *act = PMD_SLEEP;
+      break;
+    case MIMO_GIRO: {                // duas voltas: frente, lado, costas, lado
+      const int q = (t / 140) % 4;
+      *act = q == 0 ? PMD_IDLE : q == 1 ? PMD_WALKR : PMD_SLEEP;
+      *espelho = q == 3;
+      f.dy = -9.0f * fabsf(sinf(PI2 * t / 1120.0f));
+      break;
+    }
+    case MIMO_TONTO: {
+      float k = 1.0f - (float)t / 2800.0f;
+      f.phase = PI2 * t / 900.0f;
+      f.lean = 22.0f * k;
+      f.dx = 9.0f * k * sinf(PI2 * t / 900.0f);
+      f.sy = 0.96f;
+      break;
+    }
+    default: break;
+  }
+  return f;
+}
+
+// As estrelinhas rodando na cabeca de quem ficou tonto.
+static void mimoEstrelas(int cx, int topo, uint32_t t) {
+  const uint16_t cor = C565(0xff, 0xd8, 0x3a);
+  for (int i = 0; i < 4; i++) {
+    const float a = 2.0f * (float)PI * (t / 900.0f + i / 4.0f);
+    const int x = cx + (int)(44 * cosf(a)), y = topo - 4 + (int)(11 * sinf(a));
+    const int r = sinf(a) > 0 ? 12 : 9;     // as de tras, menores
+    for (int k = 1; k >= 0; k--) {          // contorno e depois o miolo
+      const int g = r + k * 4, n = 4 + k * 2;
+      const uint16_t c = k ? INK_K : cor;
+      gfx->fillTriangle(x - g, y, x, y - n, x, y + n, c);
+      gfx->fillTriangle(x + g, y, x, y - n, x, y + n, c);
+      gfx->fillTriangle(x, y - g, x - n, y, x + n, y, c);
+      gfx->fillTriangle(x, y + g, x - n, y, x + n, y, c);
+    }
+  }
+}
+
 void drawPetPMD() {
   uint32_t now = millis();
 
@@ -9009,6 +9217,16 @@ void drawPetPMD() {
   }
 
   PetFx fx = petFxFor(act, now, moving);
+  const bool mimo = mimoAtivo() && m != MOOD_SLEEPING && m != MOOD_EATING;
+  bool espelho = false;
+  if (mimo) {
+    uint8_t ma;
+    fx = mimoFx(mimoAtual, now - mimoT0, &ma, &espelho);
+    act = pmd.has(ma) ? ma : PMD_IDLE;
+    loop = true;
+    moving = false;
+  }
+  gEspelho = espelho;
   // El tamano de la especie YA NO se aplica aqui: lo hace drawPmdActM, que
   // es por donde pasan los SIETE sitios que dibujan un bicho. Aqui se
   // aplicaba solo para esta animacion y las otras seis salian normalizadas.
@@ -9066,6 +9284,9 @@ void drawPetPMD() {
   }
 
   drawPmdAct(act, (int)beh.x, PET_GROUND, now - beh.t0, loop || act == PMD_IDLE, false, 5, &fx);
+  gEspelho = false;
+  if (mimo && mimoAtual == MIMO_TONTO)
+    mimoEstrelas((int)beh.x, PET_GROUND - ultimoAltoPintado, now - mimoT0);
 
   // el corazon (carino, baya favorita) manda sobre la peticion: si acabas de
   // tocarlo no tiene sentido que te conteste "tengo hambre".
@@ -9086,6 +9307,11 @@ void drawPetPMD() {
     const int lado = ((int)beh.x < CX) ? +1 : -1;
     drawNeedBubble(NEED_NONE, (int)beh.x + lado * balaoAoLado(), PET_GROUND - 92,
                    (int)beh.x, POR_SONO, &ART_ZZZ);
+  } else if (mimo && (mimoAtual == MIMO_IRRITADO || mimoAtual == MIMO_TONTO)) {
+    const int lado = ((int)beh.x < CX) ? +1 : -1;
+    const bool bravo = mimoAtual == MIMO_IRRITADO;
+    drawNeedBubble(NEED_NONE, (int)beh.x + lado * balaoAoLado(), PET_GROUND - 92,
+                   (int)beh.x, bravo ? POR_SUJO : POR_SEM_PS, bravo ? &ART_RAIVA : nullptr);
   } else if (pet.showHeart()) {
     // ACABOU DE COMER, de brincar ou de ganhar carinho. Antes era um
     // coracao solto no ar; agora e o balao com a CARA contente dele e
@@ -9381,6 +9607,10 @@ void drawNeedBubble(PetNeed n, int cx, int baseY, int haciaX,
                      porMon.shiny == pet.shiny && !porMon.mega)
                         ? porMon.cara(estado)
                         : nullptr;
+  if (mimoAtivo() && mimoAtual == MIMO_TONTO) {
+    const Art *t = tontoMon.cara((uint16_t)pet.speciesId, pet.shiny);
+    if (t) cara = t;             // quem nao tem Dizzy fica com a de dor
+  }
   const Art *simbolo = simboloForzado ? simboloForzado
                                       : simboloDeNecesidad(n);
 
@@ -9633,6 +9863,8 @@ const char *statusMsg() {
   if (bathUntil) return "Splish splash!";  // onomatopeya universal
   if (pet.sleeping) return "Zzz...";
   if (pet.eating()) return T(S_EATING);
+  // emburrado ou tonto: a cara do balao ja diz, e "esta contente" mentiria
+  if (mimoAtivo() && (mimoAtual == MIMO_IRRITADO || mimoAtual == MIMO_TONTO)) return "";
   if (pet.showHeart()) return T(S_LIKES);
   if (pet.fullness < 25) return T(S_HUNGRY);
   if (pet.hygiene < 25) return T(S_NEEDS_BATH);

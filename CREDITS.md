@@ -55,6 +55,12 @@ restyled for the round screen. Credit to both teams and to the graphics
 contributors listed in their own credits (Project Vanguard: `Credits/General
 Development.txt`).
 
+## Ideas
+
+The touch and motion reactions (v1.62: stroking, tickling, hopping, spinning,
+tilting, dizziness) were inspired by [Mu-Muu's TamaPoke fork](https://github.com/Mu-Muu/TamaPoke),
+suggested on Discord by slark s dagonom. The code here was written from scratch.
+
 ## Software / hardware
 
 | Component | Author / source |

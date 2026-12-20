@@ -20,3 +20,4 @@ Gestos imuGestos();     // lee y CONSUME los gestos pendientes
 
 // Para la pantalla de depuracion.
 float imuModulo();
+void imuEixos(float *x, float *y, float *z);   // a ultima amostra, em g

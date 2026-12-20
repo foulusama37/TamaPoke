@@ -585,6 +585,52 @@ bool SdPor::load(uint16_t d, bool sh) {
   return true;
 }
 
+SdTonto tontoMon;
+
+void SdTonto::unload() {
+  if (blob) { free(blob); blob = nullptr; }
+  dex = 0;
+  shiny = false;
+}
+
+void SdTonto::load(uint16_t d, bool sh) {
+  if (dex == d && shiny == sh) return;     // ja e esse, ou ja se viu que nao tem
+  unload();
+  if (!d || !sdUsable()) return;
+  dex = d;
+  shiny = sh;
+  File f = SD_MMC.open("/por/tonto.bin", FILE_READ);
+  if (!f) return;
+  uint8_t cab[8], e[12];
+  uint16_t n = 0, de = 0, rl = 0;
+  uint32_t off = 0;
+  bool ok = f.read(cab, 8) == 8 && memcmp(cab, "TPTO", 4) == 0 && cab[4] == 1;
+  memcpy(&n, cab + 6, 2);
+  ok = ok && d <= n && f.seek(8 + 4UL * ((uint32_t)d * 2 + (sh ? 1 : 0))) &&
+       f.read((uint8_t *)&off, 4) == 4 && off && f.seek(off) && f.read(e, 12) == 12;
+  if (ok) {
+    memcpy(&de, e, 2);
+    memcpy(&rl, e + 8, 2);
+    // a entrada tem que ser DESTE bicho
+    ok = de == d && e[2] == (sh ? 1 : 0) && e[4] && e[5] && e[6] && rl;
+  }
+  if (ok) {
+    const uint32_t pal = (uint32_t)e[6] * 2, total = pal + rl;
+    blob = (uint8_t *)ps_malloc(total);
+    if (blob && f.read(blob, total) == total) {
+      art.w = e[4];
+      art.h = e[5];
+      art.pal = (const uint16_t *)blob;
+      art.rle = blob + pal;
+      art.rleLen = rl;
+    } else if (blob) {
+      free(blob);
+      blob = nullptr;
+    }
+  }
+  f.close();
+}
+
 bool SdPor::loadMega(uint16_t base, uint8_t forma, bool sh) {
   if (dex == base && mega == forma && shiny == sh && blob) return true;   // ja e esse
   unload();

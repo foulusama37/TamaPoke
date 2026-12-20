@@ -134,8 +134,32 @@ scene appears. At the bottom are the four bars and the six buttons.
 | Swipe down | [Settings and clock](#13-settings-and-power) |
 | Swipe left | [Pokédex](#8-pokédex-and-hunting) |
 | Swipe right | [Region map](#6-gyms-regions-and-rematch) |
-| Tap the Pokémon | Pet it: +5 joy, +1 bond |
+| Tap the Pokémon | Pet it: +5 joy, +1 bond ([more ways to pet](#petting)) |
 | Hold the Pokémon for 3 s | Asks whether to release it |
+
+<a id="petting"></a>
+**Petting (v1.62).** It reacts differently to each touch:
+
+| With your finger, on the Pokémon | What it does |
+|---|---|
+| Tap the head | Nods |
+| Tap the belly | Wobbles |
+| Stroke from side to side | Melts, and it counts as petting |
+| Double tap | Hops |
+| 5 taps in a row | Tickles: it keeps bouncing |
+| 14 taps in a row | Gets annoyed and turns its back. For 5 seconds, petting gives no joy |
+| Draw a circle | Spins around twice |
+
+<p align="center"><img src="img/mimos.gif" width="260" alt="Petting"></p>
+
+It can also react to **moving the board**. This is off by default: turn it on
+with the Poké Ball button next to the time, in [Settings](#13-settings-and-power).
+
+| With the board | What it does |
+|---|---|
+| Tilt to one side | Walks downhill |
+| Shake it hard | Gets dizzy (−4 joy) |
+| Screen down for 2 s | Goes to sleep. The Light button wakes it |
 
 **Visitors.** Now and then someone shows up on screen. Tap them:
 
@@ -545,6 +569,9 @@ Swipe **down** on the home screen. There you set the hour and minutes, the volum
 (which asks twice). Tap **OK** to apply, or swipe to cancel.
 The **sun** to the right of OK switches the screen **brightness** (normal, high,
 low) right away, and your choice is saved.
+The **Poké Ball** next to the time (v1.62) turns **motion** on and off: when it is
+green, your Pokémon reacts when you tilt, shake or turn over the board
+([Petting](#petting)).
 
 At the top is the **MANUAL** button: it shows a QR code. Point your phone camera
 at it to open this manual (the Portuguese LEIAME when the game is in Portuguese,

@@ -14765,3 +14765,168 @@ TEST(dupla_vs_tela, fotos) {
   applyLangFont();
   todoCerradoT();
 }
+
+// ---------------------------------------------------------------- leva 95
+// Os mimos, com o dedo de verdade (handleTouch) e na tela de casa.
+#include "../mimos.h"
+#include "../gestos.h"
+extern uint8_t mimoAtual;
+extern uint32_t mimoT0;
+extern LectorMimos mimos;
+extern bool mapOpen;
+extern uint32_t confirmUntil;
+bool casaLivre();
+bool mimoAtivo();
+void mimoReage(uint8_t m);
+void mockGestos(const Gestos &g);
+
+static void casa95(int16_t dex) {
+  arranca();
+  cierraElCombate();
+  if (pet.awaitingStarter()) pet.chooseStarter(1);
+  while (pet.isEgg()) pet.eggTap();
+  galleryOpen = cardOpen = mapOpen = clockOpen = false;
+  confirmUntil = 0;
+  determUntil = 0;
+  gestosOn = false;
+  mockGestos(Gestos());
+  pet.speciesId = dex;
+  pet.sleeping = false;
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 90;
+  mimos.reset();
+  mimoAtual = MIMO_NADA;
+  avanza(6000);
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 90;
+}
+
+static void dedo95(const int16_t (*pts)[2], int n, int porTrecho) {
+  mockTouchSet(pts[0][0], pts[0][1], true);
+  mockTouchTick();
+  avanza(32);
+  for (int i = 1; i < n; i++)
+    for (int k = 1; k <= porTrecho; k++) {
+      mockTouchSet((int16_t)(pts[i-1][0] + (pts[i][0] - pts[i-1][0]) * k / porTrecho),
+                   (int16_t)(pts[i-1][1] + (pts[i][1] - pts[i-1][1]) * k / porTrecho), true);
+      mockTouchTick();
+      avanza(32);
+    }
+  mockTouchSet(pts[n-1][0], pts[n-1][1], false);
+  mockTouchTick();
+  avanza(64);
+}
+
+TEST(mimos_ui, alisar_da_carinho_e_nao_abre_tela) {
+  casa95(59);
+  CHECK_MSG(casaLivre(), "premissa: a tela de casa tem que estar livre");
+  pet.joy = 40;
+  const int16_t vai[][2] = { {190,220}, {270,222}, {190,224}, {275,222}, {160,220} };
+  dedo95(vai, 5, 4);
+  CHECK_MSG(mimoAtual == MIMO_ALISAR, "saiu " + std::to_string(mimoAtual));
+  CHECK_MSG(pet.joy > 40, "alisar e carinho");
+  CHECK_MSG(!galleryOpen && !mapOpen && !cardOpen, "e nao pode abrir tela nenhuma");
+}
+
+TEST(mimos_ui, deslizar_por_cima_dele_continua_abrindo) {
+  casa95(59);
+  const int16_t esq[][2] = { {320,200}, {140,205} };
+  dedo95(esq, 2, 5);
+  CHECK_MSG(galleryOpen, "esquerda abre a Pokedex");
+  galleryOpen = false;
+  const int16_t dir[][2] = { {140,200}, {320,205} };
+  dedo95(dir, 2, 5);
+  CHECK_MSG(mapOpen, "direita abre o mapa");
+  mapOpen = false;
+  const int16_t cima[][2] = { {233,290}, {236,120} };
+  dedo95(cima, 2, 5);
+  CHECK_MSG(cardOpen, "para cima abre a ficha");
+  cardOpen = false;
+}
+
+TEST(mimos_ui, alisar_mais_de_3s_nao_pergunta_se_quer_soltar) {
+  casa95(59);
+  int16_t v[40][2];
+  for (int i = 0; i < 40; i++) { v[i][0] = (i % 2) ? 222 : 244; v[i][1] = 220; }
+  dedo95(v, 40, 4);
+  CHECK_MSG(!confirmUntil, "alisando, apareceu a pergunta de soltar");
+  avanza(3000);
+  // e parado 3 s continua perguntando
+  mockTouchSet(233, 220, true); mockTouchTick();
+  for (int i = 0; i < 200 && !confirmUntil; i++) { mockTouchTick(); avanza(32); }
+  CHECK_MSG(confirmUntil != 0, "segurar parado 3 s tem que perguntar");
+  mockTouchSet(233, 220, false); mockTouchTick(); avanza(60);
+  confirmUntil = 0;
+}
+
+TEST(mimos_ui, cocegas_demais_para_de_dar_alegria) {
+  casa95(59);
+  for (int i = 0; i < MIMO_DEMAIS_N; i++) toca(233, 270);
+  CHECK_MSG(mimoAtual == MIMO_IRRITADO, "saiu " + std::to_string(mimoAtual));
+  pet.joy = 50;
+  for (int i = 0; i < 5; i++) toca(233, 270);
+  CHECK_MSG(pet.joy <= 50, "emburrado nao ganha alegria: " + std::to_string(pet.joy));
+}
+
+TEST(mimos_ui, movimento_so_com_o_botao_ligado) {
+  casa95(59);
+  Gestos g;
+  g.tonto = true;
+  mockGestos(g);
+  avanza(64);
+  CHECK_MSG(mimoAtual != MIMO_TONTO, "desligado nao pode reagir");
+  clockOpen = true;
+  avanza(400);
+  volcaPantalla("mimo_ajustes_off");
+  toca(379, 136);
+  CHECK_MSG(gestosOn, "o botao dos ajustes liga");
+  avanza(400);
+  volcaPantalla("mimo_ajustes_on");
+  mockGestos(g);
+  avanza(64);
+  CHECK_MSG(mimoAtual != MIMO_TONTO, "com os ajustes abertos ele nem esta na tela");
+  clockOpen = false;
+  avanza(64);
+  mockGestos(g);
+  avanza(64);
+  CHECK_MSG(mimoAtual == MIMO_TONTO, "ligado, fica tonto");
+  clockOpen = true;
+  toca(379, 136);
+  CHECK_MSG(!gestosOn, "e desliga");
+  clockOpen = false;
+}
+
+// So para OLHAR: TAMA_MIMOS=1 despeja os quadros de cada reacao.
+TEST(mimos_ui, preview_dos_mimos) {
+  if (!getenv("TAMA_MIMOS")) return;
+  static const struct { const char *nome; uint8_t m; } L[] = {
+    {"cabeca", MIMO_CABECA}, {"barriga", MIMO_BARRIGA}, {"alisar", MIMO_ALISAR},
+    {"pulo", MIMO_PULO}, {"cocegas", MIMO_COCEGAS}, {"irritado", MIMO_IRRITADO},
+    {"giro", MIMO_GIRO}, {"tonto", MIMO_TONTO} };
+  static const int16_t D[] = { 25, 59, 143 };
+  for (int16_t d : D)
+    for (auto &e : L) {
+      casa95(d);
+      if (e.m != MIMO_IRRITADO && e.m != MIMO_TONTO && e.m != MIMO_GIRO) pet.caress();
+      mimoReage(e.m);
+      for (uint32_t t = 0, i = 0; t < mimoDura(e.m) + 200; t += 48, i++) {
+        avanza(48);
+        char n[64];
+        snprintf(n, sizeof(n), "mimo_%d_%s_%02u", d, e.nome, (unsigned)i);
+        volcaPantalla(n);
+      }
+    }
+  casa95(59);
+  gestosOn = true;
+  Gestos g;
+  for (int lado = 1; lado >= -1; lado -= 2) {
+    g.ladeira = (int8_t)lado;
+    mockGestos(g);
+    for (int i = 0; i < 45; i++) {
+      avanza(48);
+      char n[64];
+      snprintf(n, sizeof(n), "mimo_59_ladeira%c_%02d", lado > 0 ? 'a' : 'b', i);
+      volcaPantalla(n);
+    }
+  }
+  mockGestos(Gestos());
+  gestosOn = false;
+}

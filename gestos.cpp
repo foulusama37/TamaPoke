@@ -10,6 +10,10 @@ void LectorGestos::reset() {
   bocabajoDesde_ = 0;
   bocabajoAvisado_ = false;
   subiendo_ = false;
+  ultMs_ = 0;
+  tontoMs_ = 0;
+  ladX_ = 0;
+  ladeira_ = ladQuer_ = 0;
 }
 
 void LectorGestos::muestra(float x, float y, float z, uint32_t ms) {
@@ -34,6 +38,28 @@ void LectorGestos::muestra(float x, float y, float z, uint32_t ms) {
     if (f > pend_.fuerza) pend_.fuerza = f;   // se guarda el mas fuerte
     if (modulo_ >= GESTO_SUSTO_G) pend_.susto = true;
   }
+
+  x_ = x; y_ = y; z_ = z;
+
+  // --- TONTO (leva 95) -----------------------------------------------
+  const uint32_t dt = ultMs_ ? ms - ultMs_ : 0;
+  ultMs_ = ms;
+  if (modulo_ >= GESTO_TONTO_G) {
+    tontoMs_ += dt < GESTO_TONTO_AMOSTRA ? dt : GESTO_TONTO_AMOSTRA;
+    if (tontoMs_ >= GESTO_TONTO_MS) { pend_.tonto = true; tontoMs_ = 0; }
+  } else {
+    tontoMs_ -= dt / 3.0f;
+    if (tontoMs_ < 0) tontoMs_ = 0;
+  }
+
+  // --- LADEIRA (leva 95) ---------------------------------------------
+  // Filtrado: andar com a placa na mao balanca o eixo e nao e inclinar.
+  ladX_ += (x - ladX_) * (dt / (dt + 170.0f));   // pelo relogio: o passo varia
+  const float lim = ladeira_ ? GESTO_LADEIRA_SAI : GESTO_LADEIRA_G;
+  const int8_t quer = ladX_ > lim ? 1 : (ladX_ < -lim ? -1 : 0);
+  if (quer != ladQuer_) { ladQuer_ = quer; ladDesde_ = ms; }
+  if (!quer) ladeira_ = 0;
+  else if (quer != ladeira_ && ms - ladDesde_ >= GESTO_LADEIRA_MS) ladeira_ = quer;
 
   // --- LANZAMIENTO ---------------------------------------------------
   // Un meneo va y vuelve; un lanzamiento acelera y PARA. Asi que no se
@@ -108,5 +134,6 @@ Gestos LectorGestos::leer() {
   // Se consume todo menos el ritmo de tapas, que tiene que sobrevivir
   // entre lecturas para que una caricia larga siga contando.
   pend_ = Gestos();
+  g.ladeira = ladeira_;
   return g;
 }
