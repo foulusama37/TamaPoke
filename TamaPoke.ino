@@ -53,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.63"
+#define FW_VERSION "1.64"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -7388,7 +7388,14 @@ void cardTeamTap(int x, int y) {
     trocaAbre();
     return;
   }
-  if (y >= 66 && y <= 96 && x >= 116 && x <= 346) {   // las dos pestanas
+  // AS DUAS ABAS. Desenhadas com 24 px (2,3 mm), o alvo era so 4 px maior:
+  // um jogador (video de 23/12) tocava em cima da CAIXA e o toque caia
+  // logo abaixo: nada, ou a fila 0 abria os golpes. O alvo agora desce ate
+  // a fila 0 (106) ou a barra da caixa (98). Em cima fica no 66: acima
+  // disso comeca o fechar (y < 50), e o fosso de 16 px tem de caber entre os dois.
+  if (y >= 66 && y <= (bankView ? BANK_BAR_Y0 - 2 : 104) &&
+      x >= 100 && x <= 366) {
+    // as abas
     bankView = (x >= 234);
     cardScroll = 0;
     sfxPlay(SFX_TAP);

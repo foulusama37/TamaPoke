@@ -15390,3 +15390,45 @@ TEST(mimos_ui, preview_dos_mimos) {
   mockGestos(Gestos());
   gestosOn = false;
 }
+
+// O video do unidead (23/12): ele tocava em cima da aba CAIXA e nada.
+// A aba tem 24 px; o toque dele caia logo abaixo. Pelo caminho de verdade
+// (o dedo, nao onTap), os cantos de um alvo folgado tem de abrir a caixa,
+// e a fila 0 e a barra da caixa continuam sendo delas.
+TEST(ficha_time, a_aba_da_caixa_pega_o_toque_que_cai_perto) {
+  preparaElMundoT();
+  const int toques[][2] = { { 300, 82 }, { 300, 68 }, { 300, 102 }, { 238, 100 },
+                            { 362, 70 }, { 350, 104 } };
+  for (auto &t : toques) {
+    todoCerradoT();
+    cardOpen = true;
+    cardPage = 4;
+    bankView = false;
+    avanza(400);
+    toca((int16_t)t[0], (int16_t)t[1]);
+    CHECK_MSG(cardOpen && bankView, "tocar em (" + std::to_string(t[0]) + "," +
+                                        std::to_string(t[1]) + ") nao abriu a caixa");
+  }
+  // e volta pelo mesmo alvo folgado, do lado do time
+  toca(130, 96);
+  CHECK_MSG(cardOpen && !bankView, "(130,96) nao voltou para o time");
+
+  // A fila 0 continua sendo a fila 0: o corpo abre os golpes.
+  todoCerradoT();
+  cardOpen = true;
+  cardPage = 4;
+  bankView = false;
+  avanza(400);
+  toca(200, 112);
+  CHECK_MSG(cardOpen && !bankView && cardPage == 2, "a fila 0 deixou de abrir os golpes");
+
+  // Na caixa, a barra (y 98..122) continua trocando de caixa, nao de aba.
+  todoCerradoT();
+  cardOpen = true;
+  cardPage = 4;
+  bankView = true;
+  avanza(400);
+  toca(366, 104);
+  CHECK_MSG(cardOpen && bankView, "a seta da barra da caixa virou aba");
+  todoCerradoT();
+}
