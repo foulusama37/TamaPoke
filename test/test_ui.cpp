@@ -15451,3 +15451,44 @@ TEST(quiz_ui, deslizar_no_quiz_nao_abre_a_ficha_por_cima) {
   quizOpen = false;
   todoCerradoT();
 }
+
+// O log DEDO do unidead (23/12, v1.65): o chip de toque dele le toda a
+// faixa de cima como y=3. Os tres toques dele na CAIXA, como chegaram,
+// tem de abrir a caixa; do lado do time, voltar. E so isso: num painel
+// bom o topo de verdade (y 6..49) continua fechando, e em outra pagina
+// o y=3 continua fechando.
+TEST(ficha_time, o_painel_de_topo_travado_ainda_alcanca_a_caixa) {
+  preparaElMundoT();
+  const int dele[][2] = { { 300, 3 }, { 282, 3 }, { 294, 3 } };
+  for (auto &t : dele) {
+    todoCerradoT();
+    cardOpen = true;
+    cardPage = 4;
+    bankView = false;
+    avanza(400);
+    toca((int16_t)t[0], (int16_t)t[1]);
+    CHECK_MSG(cardOpen && bankView, "o toque dele em (" + std::to_string(t[0]) +
+                                        ",3) nao abriu a caixa");
+  }
+  toca(150, 3);
+  CHECK_MSG(cardOpen && !bankView, "(150,3) nao voltou para o time");
+
+  const int fecham[][2] = { { 233, 8 }, { 233, 20 }, { 300, 40 } };
+  for (auto &t : fecham) {
+    todoCerradoT();
+    cardOpen = true;
+    cardPage = 4;
+    bankView = false;
+    avanza(400);
+    toca((int16_t)t[0], (int16_t)t[1]);
+    CHECK_MSG(!cardOpen, "o topo (" + std::to_string(t[0]) + "," + std::to_string(t[1]) +
+                             ") deixou de fechar a ficha");
+  }
+  todoCerradoT();
+  cardOpen = true;
+  cardPage = 3;
+  avanza(400);
+  toca(300, 3);
+  CHECK_MSG(!cardOpen, "y=3 fora da pagina do time deixou de fechar");
+  todoCerradoT();
+}

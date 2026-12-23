@@ -53,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.65"
+#define FW_VERSION "1.66"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -7410,7 +7410,13 @@ void cardTeamTap(int x, int y) {
   // logo abaixo: nada, ou a fila 0 abria os golpes. O alvo agora desce ate
   // a fila 0 (106) ou a barra da caixa (98). Em cima fica no 66: acima
   // disso comeca o fechar (y < 50), e o fosso de 16 px tem de caber entre os dois.
-  if (y >= 66 && y <= (bankView ? BANK_BAR_Y0 - 2 : 104) &&
+  // PAINEL COM O TOPO TRAVADO (v1.66): numa placa de jogador (log DEDO de
+  // 23/12) o chip de toque le QUALQUER toque da faixa de cima como y=3
+  // (cru 463), e o toque na aba caia no fechar. y<=3 com o x debaixo das
+  // abas vale como aba: num painel bom isso e fora do vidro (o barrido
+  // do fosso para em 229 px do centro), entao ninguem mais cai aqui.
+  const bool topoTravado = y <= 3;
+  if ((topoTravado || (y >= 66 && y <= (bankView ? BANK_BAR_Y0 - 2 : 104))) &&
       x >= 100 && x <= 366) {
     // as abas
     bankView = (x >= 234);
