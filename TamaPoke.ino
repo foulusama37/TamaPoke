@@ -53,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.64"
+#define FW_VERSION "1.65"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -2367,11 +2367,25 @@ void handleTouch() {
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
     uint32_t dt = millis() - tStart;
+    // O DIARIO DO DEDO (v1.65): uma linha por gesto, so ao soltar, para um
+    // jogador mandar o que a placa dele le, pelo USB.
+    // Diz onde comecou e acabou, quanto durou, no que deu e o que estava
+    // aberto: uma tela escondida comendo o toque aparece aqui.
+    char antes[112];   // o estado ANTES do gesto: e ele que diz quem comeu o toque
+    snprintf(antes, sizeof(antes),
+             "ficha=%d pag=%d caixa=%d quiz=%d ativ=%d av=%d mapa=%d troca=%d luta=%d brilho=%d",
+             (int)cardOpen, (int)cardPage, (int)bankView, (int)quizOpen, (int)atOpen,
+             (int)avOpen, (int)mapOpen, (int)trocaOpen, (int)bt.open, (int)dimStage);
+    const char *deu = "nada";
+    if (holdFired) deu = "segurou";
+    else if (swallowGesture) deu = "engolido";
     if (!holdFired && !swallowGesture) {
-      if (abs(dx) > 80 && abs(dy) < 70 && dt < 800) onSwipe(dx > 0 ? 1 : -1);
-      else if (abs(dy) > 80 && abs(dx) < 70 && dt < 800) onSwipeV(dy > 0 ? 1 : -1);
-      else if (dt < 1500 && abs(dx) < 40 && abs(dy) < 40) onTap(tX0, tY0);
+      if (abs(dx) > 80 && abs(dy) < 70 && dt < 800) { deu = "deslize-h"; onSwipe(dx > 0 ? 1 : -1); }
+      else if (abs(dy) > 80 && abs(dx) < 70 && dt < 800) { deu = "deslize-v"; onSwipeV(dy > 0 ? 1 : -1); }
+      else if (dt < 1500 && abs(dx) < 40 && abs(dy) < 40) { deu = "toque"; onTap(tX0, tY0); }
     }
+    Serial.printf("DEDO %d,%d -> %d,%d %ums %s | %s\n", tX0, tY0, tXl, tYl, (unsigned)dt,
+                  deu, antes);
   }
   wasPressed = pressed;
 }
@@ -2396,6 +2410,9 @@ void onSwipeV(int dir) {
   if (btBagSwipeV(dir)) return;     // la bolsa del combate: mueve la lista
   if (rematchSwipeV(dir)) return;   // y la de la revancha
   if (gymOpen || galleryOpen || kbOpen || pet.ceremony) return;
+  // O quiz se pinta DEPOIS da ficha, mas onTap o atende ANTES: aberta por
+  // cima dele, a ficha ficava na tela e cada toque ia para o quiz escondido.
+  if (quizOpen) return;
   if (clockOpen && manualQrOpen) { manualQrOpen = false; return; }  // so fecha o QR
   if (clockOpen && redeTela) { redeVolta(); return; }              // o Wi-Fi volta um passo
   if (clockOpen) { clockOpen = false; resetStep = 0; return; }

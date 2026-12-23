@@ -15432,3 +15432,22 @@ TEST(ficha_time, a_aba_da_caixa_pega_o_toque_que_cai_perto) {
   CHECK_MSG(cardOpen && bankView, "a seta da barra da caixa virou aba");
   todoCerradoT();
 }
+
+// O quiz do Professor se pinta DEPOIS da ficha, mas onTap o atende ANTES.
+// Deslizar para cima no quiz abria a ficha por cima dele: a ficha na tela
+// e todo toque indo para o quiz escondido (os deslizes funcionavam). E o
+// quadro do video do unidead (23/12). Dentro do quiz a ficha nao abre.
+void quizStart();
+TEST(quiz_ui, deslizar_no_quiz_nao_abre_a_ficha_por_cima) {
+  preparaElMundoT();
+  todoCerradoT();
+  quizStart();
+  avanza(300);
+  CHECK(quizOpen);
+  onSwipeV(-1);
+  avanza(300);
+  CHECK_MSG(!cardOpen, "a ficha abriu por cima do quiz: os toques iriam para o quiz");
+  CHECK(quizOpen);
+  quizOpen = false;
+  todoCerradoT();
+}
