@@ -15492,3 +15492,34 @@ TEST(ficha_time, o_painel_de_topo_travado_ainda_alcanca_a_caixa) {
   CHECK_MSG(!cardOpen, "y=3 fora da pagina do time deixou de fechar");
   todoCerradoT();
 }
+
+// O mesmo painel no ginasio (23/12, v1.66): "nao consigo lutar com o
+// treinador no alto, no meio". As casas dos tres moram em y 72..176; o
+// toque dele chega com y=3. Debaixo da casa da vez, luta; o topo de
+// verdade (y 20) segue fechando sem lutar.
+TEST(ficha_gimnasio, o_painel_de_topo_travado_ainda_luta_com_o_treinador) {
+  for (uint8_t vez = 0; vez < 3; vez++) {
+    preparaElMundoT();
+    todoCerradoT();
+    pet.gymTrainers = vez;
+    cardOpen = true;
+    cardPage = 5;
+    avanza(400);
+    const int cx = 75 + vez * (100 + 8) + 50;   // GYMTR_X0/W/GAP
+    toca((int16_t)cx, 3);
+    CHECK_MSG(bt.open, "o toque dele (y=3) na casa " + std::to_string(vez) +
+                           " nao comecou a luta");
+    if (bt.open) cierraElCombate();
+    avanza(200);
+  }
+  preparaElMundoT();
+  todoCerradoT();
+  pet.gymTrainers = 1;
+  cardOpen = true;
+  cardPage = 5;
+  avanza(400);
+  toca(233, 20);
+  CHECK_MSG(!cardOpen && !bt.open, "o topo de verdade (233,20) deixou de so fechar");
+  if (bt.open) cierraElCombate();
+  todoCerradoT();
+}

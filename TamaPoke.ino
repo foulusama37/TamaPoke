@@ -53,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.66"
+#define FW_VERSION "1.67"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -6215,7 +6215,14 @@ void renderCardGym() {
   printT(et);
 }
 
+// PAINEL COM O TOPO TRAVADO (v1.67): o chip de toque de um jogador le
+// toda a faixa de cima como y=3 (ver cardTeamTap). Na pagina do ginasio
+// as tres casas dos treinadores (y 72..176) ficavam fora de alcance. y<=3
+// vale como um toque na altura delas: num painel bom e fora do vidro.
+// So aqui e nas abas do time: numa varredura das 58 telas, so nestas
+// duas o que mora em y~86 e o alvo que o jogador queria.
 void cardGymTap(int16_t x, int16_t y) {
+  if (y <= 3) y = GYMTR_Y0 + 14;
   bool enBoton = (x >= GYM_BTN_X && x <= GYM_BTN_X + GYM_BTN_W &&
                   y >= GYM_BTN_Y && y <= GYM_BTN_Y + GYM_BTN_H);
   // Un pelo al lado del boton (o de la casilla que toca) no cierra.
