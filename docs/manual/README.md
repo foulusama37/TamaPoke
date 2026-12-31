@@ -22,7 +22,7 @@ the board.
 6. [Gyms, regions and rematch](#6-gyms-regions-and-rematch)
 7. [The card](#7-the-card)
 8. [Pokédex and hunting](#8-pokédex-and-hunting)
-9. [Activities: adventure, Mega Expedition and mining](#9-activities)
+9. [Activities: adventure, Mega Expedition, mining and fishing](#9-activities)
 10. [Professor's quiz](#10-professors-quiz)
 11. [Connecting two boards: trade and battle](#11-connecting-two-boards-trade-and-battle)
 12. [Evolution, farewell, running away and release](#12-evolution-farewell-running-away-and-release)
@@ -120,9 +120,9 @@ scene appears. At the bottom are the four bars and the six buttons.
 | Button | What it does |
 |---|---|
 | 🍓 Food | Opens the berries (see [Care](#3-care)) |
-| 🥊 Train | The punching-bag minigame ([Training](#4-training)) |
+| 🥊 Train | A minigame for each stat ([Training](#4-training)) |
 | 🌿 Grass | Looks for a wild Pokémon to battle |
-| 🗺️ Activities | Adventure, Mega Expedition and mining ([Activities](#9-activities)) |
+| 🗺️ Activities | Adventure, Mega Expedition, mining and fishing ([Activities](#9-activities)) |
 | 🌙 Light | Turns the light off to sleep, or wakes it up |
 | 🛁 Bath | Cleans up the mess and fills hygiene |
 
@@ -208,23 +208,66 @@ leaves at farewell weaker.
 
 ## 4. Training
 
-The train button opens the punching bag. Pick a stat to train, then hit the
-weakness of the type shown on the bag for 15 seconds.
+The train button opens the stat picker. Since **v2.0**, every stat has **its own
+minigame**:
+
+| Stat | Minigame |
+|---|---|
+| HP | **Breath**: rhythm |
+| Attack | **Rock Smash**: fast taps |
+| Defense | **Guard**: block the side of the attack |
+| Sp. Atk | **Punching bag**: hit the weakness |
+| Sp. Def | **Focus**: repeat the sequence |
+| Speed | **Race**: hold and release |
 
 <p align="center">
 <img src="img/en_treino_escolha.png" width="250" alt="Pick a stat">
-<img src="img/en_treino_rodada.png" width="250" alt="The round">
 </p>
 
-- **Super-effective** hit: +3 points (+1 more for every 3 in a row).
-- **Neutral** hit: +1 point.
-- **Resisted** hit: you lose almost 1 second.
+They all count the same way: every 2 points become 1 training point (EV) in that
+stat, up to 12 per session. The cap is 100 per stat and 200 in total. It needs 30
+energy and costs 12. Every 12 points earn a Poké Ball (at most 2 per session), and
+high scores give Great and Ultra Balls.
 
-Every 2 points become 1 training point (EV) in that stat, up to 12 per session.
-The cap is 100 per stat and 200 in total.
+<p align="center">
+<img src="img/en_treino_folego.png" width="230" alt="Breath">
+<img src="img/en_treino_quebra.png" width="230" alt="Rock Smash">
+<img src="img/en_treino_guarda.png" width="230" alt="Guard">
+</p>
+<p align="center">
+<img src="img/en_treino_rodada.png" width="230" alt="Punching bag">
+<img src="img/en_treino_concentra.png" width="230" alt="Focus">
+<img src="img/en_treino_corrida.png" width="230" alt="Race">
+</p>
 
-It needs 30 energy and costs 12. Every 12 points earn a Poké Ball (at most 2 per
-session), and high scores give Great and Ultra Balls.
+**Breath (HP).** Notes fall down two lanes. When one reaches its ring, tap **that
+half** of the screen. There are 16 notes, and the beat speeds up little by little.
+- On time: +2. Close: +1. Every 5 in a row: +2.
+
+**Rock Smash (Attack).** Tap fast to break the rock, in 15 seconds. Each rock is
+harder than the last, and the damage does not heal.
+- Every 3 punches: +1. Every rock broken: +2.
+
+**Guard (Defense).** The attack comes from one of 4 sides. Tap that side (the
+screen is split into an X) before it arrives. There are 12 attacks.
+- Block: +2. At the last moment (perfect): +3. From 3 in a row: +1 more.
+- Wrong side or too late: the attack lands.
+
+**Punching bag (Sp. Atk).** Hit the weakness of the type shown on the bag, for 15
+seconds.
+- Super effective: +3 (+1 more for every 3 in a row). Neutral: +1.
+- Resisted: you lose almost 1 second.
+
+**Focus (Sp. Def).** The 4 slices of the X light up in an order, then you repeat
+it. A tap anywhere in a slice counts. The sequence starts at 3 and grows up to 8.
+- Each right tap: +1. Each full sequence: +2.
+- A wrong slice, or 6 seconds without tapping, uses 1 of 3 chances, and the same
+  sequence is shown again.
+
+**Race (Speed).** Hold your finger to fill the bar and release in the **green
+band** for a sprint. Holding too long tires your Pokémon out. It ends when you or
+the rival crosses the flag.
+- In the green: +2. In the middle of the green: +3. Beating the rival: +5.
 
 ## 5. Battles
 
@@ -524,6 +567,35 @@ Pokémon needs 30 energy and spends 12, as in [training](#4-training).
 
 You can find Revives, evolution stones, other items and the **Mega Shard** (up to 3 a
 day), which works for **any** Mega Stone: on the stone screen, tap **USE**.
+
+### Fishing
+
+Cast the line and fish for items (v2.0). As in mining, your main Pokémon needs 30
+energy and spends 12. Each game has **3 casts**.
+
+<p align="center">
+<img src="img/en_at_pesca.png" width="230" alt="Cast">
+<img src="img/en_at_pesca_morde.png" width="230" alt="The bite">
+<img src="img/en_at_pesca_puxa.png" width="230" alt="Reel in">
+</p>
+
+1. **Cast:** tap the water. The float lands there.
+2. **Hook:** a shadow swims to the float, nibbles a few times as a feint, then
+   bites for real: a **"!"** appears. Tap right then. Tap too early and the
+   shadow swims off and another one comes (the cast is not lost). Wait too long
+   and it gets away.
+3. **Reel in:** hold your finger to move the green band on the right up, and let
+   go to move it down. While the fish is inside the band, the bar on the left
+   fills. When it is full, you caught it.
+
+The size of the shadow tells you what is coming: **small** ones bring Poké Balls,
+Potions and berries; **medium** ones, Great Balls, Net Balls, Revives and Mystic
+Water; **large** ones, Ultra Balls, Water Stones, Rare Candy, King's Rock, Prism
+Scale and other rare items. A **Water**-type main Pokémon gets more time to hook,
+a bigger band and more large shadows.
+
+At the end, what you caught shows up under **YOU FOUND** and goes to the bag. Two
+taps at the top of the screen leave early.
 
 ## 10. Professor's quiz
 

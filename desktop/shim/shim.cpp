@@ -267,14 +267,19 @@ bool usbMscExpulsada() { return false; }
 bool usbMscSerialCommand(const String &) { return false; }
 
 bool imuBegin() { return false; }
-bool imuPresente() { return false; }
+// Leva 101: a Corrida le a inclinacao direto. Os testes ligam o sensor e
+// dizem para que lado a placa esta (e com que forca, para o tonto).
+static bool g_imuOk = false;
+static float g_imuX = 0, g_imuMod = 1.0f;
+void mockImu(bool presente, float x, float modulo) { g_imuOk = presente; g_imuX = x; g_imuMod = modulo; }
+bool imuPresente() { return g_imuOk; }
 void imuTick() {}
 // Leva 95: os testes poem aqui o que o sensor "sentiu" (a ladeira fica).
 static Gestos g_gestos;
 void mockGestos(const Gestos &g) { g_gestos = g; }
 Gestos imuGestos() { Gestos g = g_gestos; g_gestos = Gestos(); g_gestos.ladeira = g.ladeira; return g; }
-void imuEixos(float *x, float *y, float *z) { *x = *y = 0; *z = 1; }
-float imuModulo() { return 1.0f; }
+void imuEixos(float *x, float *y, float *z) { *x = g_imuX; *y = 0; *z = 1; }
+float imuModulo() { return g_imuMod; }
 
 // Cuantas veces ha sonado ALGO. El barrido de toques de test_ui.cpp lo
 // mira para saber si un toque acerto a un blanco aunque no cambie nada

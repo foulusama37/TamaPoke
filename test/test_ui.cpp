@@ -5230,14 +5230,14 @@ static void ativT(uint8_t tela) {
   atTela = 0;
   if (tela == 5) {
     pet.energy = 100;
-    atTap(233, 315);
+    atTap(233, 252);
     mina.nova(5, 2);
     return;
   }
   pet.registerSpecies(6, false);
   pet.registerSpecies(94, false);
   pet.registerSpecies(15, false);
-  atTap(233, 227);
+  atTap(233, 184);
   if (tela == 3) {
     ExpCand q[3];
     q[0].dex = 16; q[1].dex = 10; q[2].dex = 11;
@@ -9098,11 +9098,53 @@ TEST(manual, as_fotos_do_manual) {
   startGym();
   avanza(160);
   fotoMan("treino_escolha");
-  gymStartRound(0);
-  avanza(600);
-  fotoMan("treino_rodada");
-  todoCerradoT();
-  avanza(100);
+  // a v2.0 tem um minijogo por stat: uma foto de cada (o saco ficou no Atq. Esp.)
+  {
+    static const struct { uint8_t ev; uint32_t ms; const char *nome; } J[] = {
+      { 3, 600, "treino_rodada" },      // Atq. Esp.: o saco de pancadas
+      { 0, 1500, "treino_folego" },     // PS
+      { 1, 900, "treino_quebra" },      // Ataque
+      { 2, 2200, "treino_guarda" },     // Defesa
+      { 4, 820, "treino_concentra" },   // Def. Esp.
+      { 5, 900, "treino_corrida" },     // Velocidade
+    };
+    for (auto &j : J) {
+      startGym();
+      avanza(160);
+      gymStartRound(j.ev);
+      if (j.ev == 5) { mockTouchSet(233, 300, true); mockTouchTick(); }   // a barra enchendo
+      avanza(j.ms);
+      fotoMan(j.nome);
+      if (j.ev == 5) { mockTouchSet(233, 300, false); mockTouchTick(); }
+      todoCerradoT();
+      avanza(100);
+    }
+  }
+
+  // ---- a pesca (atividades, v2.0)
+  {
+    extern int8_t peFundoFixo;
+    extern uint32_t peMorde;
+    peFundoFixo = 9;
+    pet.energy = 100;
+    pet.sleeping = false;
+    onTap(270, 419);
+    onTap(233, 320);
+    avanza(200);
+    fotoMan("at_pesca");
+    toca(200, 230);
+    for (int i = 0; i < 400 && !peMorde; i++) avanza(20);
+    avanza(120);
+    fotoMan("at_pesca_morde");
+    toca(233, 230);
+    mockTouchSet(400, 250, true); mockTouchTick();
+    avanza(700);
+    fotoMan("at_pesca_puxa");
+    mockTouchSet(400, 250, false); mockTouchTick();
+    peFundoFixo = -1;
+    todoCerradoT();
+    avanza(100);
+  }
 
   // ---- relogio / ajustes
   openClock();
@@ -9674,7 +9716,7 @@ static void corpo73_as_atividades() {
   pet.ativ.livres = 3;
   pet.fragPoe(pedraDeT(94), 12);
   mockTextoTodoReset();
-  onTap(233, 227);
+  onTap(233, 184);
   avanza(400);
   CHECK_EQ((int)atTela, 1);
   CHECK_EQ((int)atPedra, (int)pedraDeT(94));
@@ -9716,7 +9758,7 @@ static void corpo73_as_atividades() {
   confere73("menu com eles de volta", { S_AT_CHEGOU });
   foto("menu_volta");
   mockTextoTodoReset();
-  onTap(233, 227);
+  onTap(233, 184);
   avanza(1700);
   CHECK_EQ((int)atTela, 4);
   confere73("volta", { S_EX_VOLTARAM, S_EX_MAIS_FMT, S_EX_DE_NOVO });
@@ -9760,11 +9802,11 @@ static void corpo73_as_atividades() {
   avanza(200);
   confere73("menu cansado", { S_GYM_TIRED });
   foto("menu_cansado");
-  onTap(233, 315);
+  onTap(233, 252);
   CHECK_MSG(atTela == 0, "minerou sem energia");
   pet.energy = 100;
   mockTextoTodoReset();
-  onTap(233, 315);
+  onTap(233, 252);
   CHECK_EQ((int)atTela, 5);
   mina.nova(5, 2);
   avanza(200);
@@ -9786,7 +9828,7 @@ static void corpo73_as_atividades() {
   foto("fim_nada");
   onTap(233, 400);
   pet.energy = 100;
-  onTap(233, 315);
+  onTap(233, 252);
   mina.nova(5, 0);
   memset(mina.terra, 0, sizeof(mina.terra));
   mina.terra[0][0] = 1;
@@ -9828,7 +9870,7 @@ TEST(ativ_ui, com_a_tela_aberta_nao_ha_fome_nem_descuidos) {
         q[0].dex = 1; q[1].dex = 4; q[2].dex = 7;
         CHECK(pet.expComeca(1760000000, pedraDeT(6), q));
       }
-      onTap(233, caso ? 315 : 227);
+      onTap(233, caso ? 252 : 184);
       CHECK_EQ((int)atTela, caso ? 5 : 3);
     }
     const uint8_t en = pet.energy, care = pet.careMistakes;
@@ -9860,7 +9902,7 @@ TEST(ativ_ui, minerar_paga_uma_vez_e_sair_pede_dois_toques) {
   pet.ativ = SvAtiv();
   memset(pet.bag, 0, sizeof(pet.bag));
   onTap(270, 419);
-  onTap(233, 315);
+  onTap(233, 252);
   CHECK_EQ((int)atTela, 5);
   CHECK_MSG(pet.energy < 100, "nao gastou energia");
   mina.nova(5, 2);
@@ -9924,7 +9966,7 @@ TEST(ativ_ui, rodar_as_pedras_da_a_volta_e_deslizar_tambem) {
   preparaElMundoT();
   for (int16_t d : { 6, 94, 15 }) pet.registerSpecies(d, false);
   onTap(270, 419);
-  onTap(233, 227);
+  onTap(233, 184);
   avanza(100);
   const uint8_t p0 = atPedra;
   onTap(44, 206);
@@ -9990,7 +10032,7 @@ TEST(filme96, uma_expedicao_e_uma_parede) {
   };
   grava("exp", 6);
   onTap(270, 419); grava("exp", 14); retrato("at_menu");
-  onTap(233, 227); grava("exp", 22);
+  onTap(233, 184); grava("exp", 22);
   CHECK_EQ((int)atPedra, (int)pedraDeT(445));
   retrato("at_pedra");
   onTap(233, 400); grava("exp", 10);
@@ -10002,13 +10044,13 @@ TEST(filme96, uma_expedicao_e_uma_parede) {
   onTap(233, 440); grava("exp", 4);
   relogioT(1760000000 + 8 * 3600 + 300); avanza(1200); grava("exp", 10);
   onTap(270, 419); grava("exp", 10);
-  onTap(233, 227); grava("exp", 40); retrato("at_volta");
+  onTap(233, 184); grava("exp", 40); retrato("at_volta");
   CHECK_EQ((int)pet.bag[pedraDeT(445)], 1);
   todoCerradoT();
   n = 0;
   pet.energy = 100;
   onTap(270, 419); grava("mina", 8);
-  onTap(233, 315);
+  onTap(233, 252);
   for (uint32_t s = 1; s < 300; s++) {   // uma parede com um Fragmento Mega
     mina.nova(s, 2);
     bool f = false;
@@ -15521,5 +15563,822 @@ TEST(ficha_gimnasio, o_painel_de_topo_travado_ainda_luta_com_o_treinador) {
   toca(233, 20);
   CHECK_MSG(!cardOpen && !bt.open, "o topo de verdade (233,20) deixou de so fechar");
   if (bt.open) cierraElCombate();
+  todoCerradoT();
+}
+
+// ---- leva 101: os minijogos do treino (treino_mini.ino) ----
+extern uint8_t gymJogo, gymPhase, gymChain, gymGain;
+extern uint16_t gymScore;
+extern uint32_t gymUntil;
+extern bool gdAtivo;
+extern uint8_t gdDir, gdFeitos;
+extern uint32_t gdT0, gdDur;
+extern float crDist, crVel;
+extern uint16_t crPiques;
+extern bool crBonusDado;
+bool corridaCansado(uint32_t now);
+extern int16_t crRivalDex;
+struct FoNota { uint32_t t; uint8_t lado, res; };
+extern FoNota foN[];
+extern uint32_t foT0;
+extern uint8_t foFeitas;
+extern uint8_t coSeq[];
+extern uint8_t coLen, coPos, coFase, coChances, coFeitas;
+int8_t concentraMostra(uint32_t now);
+void startGym();
+void mockImu(bool presente, float x, float modulo);
+
+// abre o treino ja na rodada do atributo pedido
+static void treinoT(uint8_t ev) {
+  preparaElMundoT();
+  todoCerradoT();
+  mockImu(false, 0, 1);
+  startGym();
+  avanza(100);
+  gymStartRound(ev);
+  avanza(60);
+}
+
+// espera o proximo ataque da Guarda sair (devolve false se nao saiu)
+static bool esperaAtaqueT() {
+  for (int i = 0; i < 60 && !gdAtivo; i++) avanza(40);
+  return gdAtivo;
+}
+
+// o ponto da tela no lado `d` (0 cima, 1 direita, 2 baixo, 3 esquerda)
+static void ladoT(uint8_t d, int16_t *x, int16_t *y) {
+  static const int8_t DX[4] = { 0, 1, 0, -1 }, DY[4] = { -1, 0, 1, 0 };
+  *x = (int16_t)(233 + DX[d] * 130);
+  *y = (int16_t)(236 + DY[d] * 130);
+}
+
+TEST(treino_mini, cada_atributo_vai_para_o_seu_jogo) {
+  const uint8_t esperado[EV_N] = { 4, 3, 1, 0, 5, 2 };   // HP ATK DEF SPA SPD SPE
+  for (uint8_t ev = 0; ev < EV_N; ev++) {
+    treinoT(ev);
+    CHECK_MSG(gymJogo == esperado[ev], "o EV " + std::to_string(ev) + " foi para o jogo " +
+                                           std::to_string(gymJogo));
+    todoCerradoT();
+  }
+}
+
+TEST(treino_mini, guarda_bloquear_o_lado_certo_pontua_e_o_errado_gasta_a_tentativa) {
+  treinoT(EV_DEF);
+  CHECK(gymJogo == 1);
+  CHECK_MSG(esperaAtaqueT(), "nenhum ataque saiu");
+  int16_t x, y;
+  ladoT(gdDir, &x, &y);
+  toca(x, y);
+  CHECK_MSG(gymScore >= 2, "bloquear o lado certo nao pontuou");
+  CHECK_MSG(!gdAtivo, "o ataque bloqueado continuou vindo");
+  CHECK_MSG(gymOpen, "o toque fechou o treino");
+
+  // o lado errado: nada de ponto, e a tentativa vai embora
+  CHECK(esperaAtaqueT());
+  uint16_t antes = gymScore;
+  uint8_t feitos = gdFeitos;
+  ladoT((uint8_t)((gdDir + 2) % 4), &x, &y);
+  toca(x, y);
+  CHECK_MSG(gymScore == antes, "o lado errado pontuou");
+  CHECK_MSG(gdFeitos == feitos + 1, "o lado errado nao gastou a tentativa");
+
+  // deixar chegar: zera a sequencia e nao pontua
+  CHECK(esperaAtaqueT());
+  for (int i = 0; i < 80 && gdAtivo; i++) avanza(40);
+  CHECK(!gdAtivo);
+  CHECK_MSG(gymScore == antes, "o ataque que acertou deu ponto");
+  CHECK_EQ((int)gymChain, 0);
+  todoCerradoT();
+}
+
+TEST(treino_mini, guarda_em_cima_da_hora_e_perfeito_e_o_alto_nao_sai) {
+  treinoT(EV_DEF);
+  CHECK(esperaAtaqueT());
+  // forca um ataque de CIMA quase chegando
+  gdDir = 0;
+  gdT0 = millis() - (uint32_t)(gdDur * 0.8f);
+  uint16_t antes = gymScore;
+  toca(233, 60);     // no alto: na Guarda isto e o escudo de cima, nao o sair
+  CHECK_MSG(gymOpen, "tocar no alto durante a Guarda fechou o treino");
+  CHECK_MSG(gymScore - antes >= 3, "bloquear em cima da hora nao foi perfeito (+3)");
+  todoCerradoT();
+}
+
+// segura o dedo `ms` e solta (o caminho de verdade: handleTouch)
+static void seguraT(int16_t x, int16_t y, uint32_t ms) {
+  mockTouchSet(x, y, true);
+  mockTouchTick();
+  avanza(ms);
+  mockTouchSet(x, y, false);
+  mockTouchTick();
+  avanza(40);
+}
+
+TEST(treino_mini, corrida_soltar_no_verde_da_pique_e_cedo_vale_pouco) {
+  treinoT(EV_SPE);
+  CHECK(gymJogo == 2);
+  seguraT(233, 300, 200);           // cedo: quase nada
+  CHECK_EQ((int)gymScore, 0);
+  CHECK_EQ((int)crPiques, 0);
+  avanza(600);
+  const float d0 = crDist;
+  seguraT(233, 300, 740);           // no miolo do verde
+  CHECK_MSG(crPiques == 1, "soltar no verde nao contou pique");
+  CHECK_MSG(gymScore >= 2, "o pique deu " + std::to_string(gymScore) + " pontos");
+  CHECK_MSG(crVel > 1.5f, "o pique nao deu embalo");
+  avanza(600);
+  CHECK_MSG(crDist > d0 + 1.0f, "o pique nao levou ele para frente");
+  todoCerradoT();
+}
+
+TEST(treino_mini, corrida_segurar_demais_cansa) {
+  treinoT(EV_SPE);
+  seguraT(233, 300, 1250);
+  CHECK_MSG(corridaCansado(millis()), "segurou demais e nao cansou");
+  CHECK_EQ((int)gymScore, 0);
+  CHECK_MSG(crVel == 0, "cansado e ainda com embalo");
+  seguraT(233, 300, 740);           // cansado: o dedo nao conta
+  CHECK_EQ((int)crPiques, 0);
+  avanza(1000);
+  seguraT(233, 300, 740);           // passou: volta
+  CHECK_EQ((int)crPiques, 1);
+  todoCerradoT();
+}
+
+TEST(treino_mini, corrida_quem_acerta_o_verde_vence_o_rival_e_quem_cutuca_nao) {
+  treinoT(EV_SPE);
+  while (gymPhase != 2) seguraT(233, 300, 740), avanza(120);
+  CHECK_MSG(crBonusDado, "acertando o verde sempre, perdeu do rival");
+  todoCerradoT();
+  treinoT(EV_SPE);
+  while (gymPhase != 2) seguraT(233, 300, 250), avanza(60);
+  CHECK_MSG(!crBonusDado, "so cutucando, venceu o rival");
+  todoCerradoT();
+}
+
+TEST(treino_mini, a_rodada_acaba_e_os_pontos_viram_ev) {
+  treinoT(EV_SPE);
+  CHECK_MSG(crRivalDex > 0, "a Corrida comecou sem rival");
+  CHECK_MSG(crRivalDex != pet.speciesId, "o rival e o proprio bicho");
+  uint8_t ev0 = pet.evOf(EV_SPE);
+  for (int i = 0; i < 8; i++) seguraT(233, 300, 740), avanza(100);   // ~7 s de piques
+  avanza(16000);
+  CHECK_MSG(gymPhase == 2, "a rodada da Corrida nao terminou");
+  CHECK_MSG(gymGain > 0, "a Corrida nao deu EV");
+  CHECK_EQ((int)pet.evOf(EV_SPE), (int)(ev0 + gymGain));
+  CHECK_MSG(crRivalDex == 0, "o rival ficou na memoria depois da rodada");
+  todoCerradoT();
+}
+
+TEST(treino_mini, guarda_nunca_manda_tres_seguidos_do_mesmo_lado) {
+  int total = 0;
+  for (int rodada = 0; rodada < 4; rodada++) {
+    treinoT(EV_DEF);
+    int seguidos = 0, ultimo = -1;
+    while (gymPhase != 2 && esperaAtaqueT()) {
+      const uint8_t d = gdDir;
+      seguidos = d == ultimo ? seguidos + 1 : 1;
+      ultimo = d;
+      total++;
+      CHECK_MSG(seguidos < 3, "o lado " + std::to_string(d) + " veio 3 vezes seguidas");
+      int16_t x, y;
+      ladoT(d, &x, &y);
+      toca(x, y);   // bloqueia e o proximo sai
+    }
+    todoCerradoT();
+  }
+  CHECK_MSG(total >= 30, "so sairam " + std::to_string(total) + " ataques");
+}
+
+// Previa para aprovar (so roda com TAMA_TREINO): uma Guarda e uma Corrida.
+TEST(treino_mini, preview_dos_minijogos) {
+  if (!getenv("TAMA_TREINO")) return;
+  gLang = LANG_PT;
+  char n[64];
+  int q = 0;
+  // Guarda: bloqueia uns em cima da hora, erra um lado, deixa um passar
+  treinoT(EV_DEF);
+  for (int k = 0; k < 7 && gymPhase != 2; k++) {
+    for (int i = 0; i < 80 && gymPhase != 2; i++) {
+      avanza(48);
+      snprintf(n, sizeof(n), "gd_%03d", q++);
+      volcaPantalla(n);
+      if (!gdAtivo) continue;
+      const float p = (float)(millis() - gdT0) / gdDur;
+      if (k == 3) continue;                       // deixa este chegar: "Ai!"
+      const float alvo = k % 2 ? 0.4f : 0.75f;    // alterna bloqueio e perfeito
+      if (p >= alvo) {
+        int16_t x, y;
+        ladoT(k == 5 ? (uint8_t)((gdDir + 1) % 4) : gdDir, &x, &y);   // k=5 erra
+        toca(x, y);
+        for (int j = 0; j < 14; j++) { avanza(48); snprintf(n, sizeof(n), "gd_%03d", q++); volcaPantalla(n); }
+        break;
+      }
+    }
+  }
+  todoCerradoT();
+  // Corrida: uns piques no verde, um cedo demais, um segurado ate cansar
+  q = 0;
+  treinoT(EV_SPE);
+  static const uint16_t H[] = { 740, 760, 300, 720, 1250, 740, 750, 740, 740, 745, 740, 750, 740, 740, 745, 740, 740, 740 };
+  for (uint16_t h : H) {
+    if (gymPhase == 2) break;
+    mockTouchSet(233, 300, true);
+    mockTouchTick();
+    for (uint32_t t = 0; t < h; t += 48) { avanza(48); snprintf(n, sizeof(n), "cr_%03d", q++); volcaPantalla(n); }
+    mockTouchSet(233, 300, false);
+    mockTouchTick();
+    for (int k = 0; k < (h > 1000 ? 22 : 4); k++) { avanza(48); snprintf(n, sizeof(n), "cr_%03d", q++); volcaPantalla(n); }
+  }
+  for (int k = 0; k < 40 && gymPhase != 2; k++) { avanza(48); snprintf(n, sizeof(n), "cr_%03d", q++); volcaPantalla(n); }
+  for (int k = 0; k < 20; k++) { avanza(48); snprintf(n, sizeof(n), "cr_%03d", q++); volcaPantalla(n); }   // o placar
+  mockImu(false, 0, 1);
+  todoCerradoT();
+  // Folego: acerta quase todas, erra uma de proposito
+  q = 0;
+  treinoT(EV_HP);
+  gLang = LANG_PT;
+  for (int i = 0; i < 16; i++) {
+    const int32_t alvo = (int32_t)foN[i].t - (i == 6 ? -400 : i % 3 ? 0 : 100) - 10;
+    while ((int32_t)(millis() - foT0) < alvo) { avanza(48); snprintf(n, sizeof(n), "fo_%03d", q++); volcaPantalla(n); }
+    if (i == 6) continue;   // deixa passar
+    const int16_t x = foN[i].lado ? 360 : 106;
+    mockTouchSet(x, 300, true); mockTouchTick(); avanza(30);
+    mockTouchSet(x, 300, false); mockTouchTick();
+  }
+  for (int k = 0; k < 40; k++) { avanza(48); snprintf(n, sizeof(n), "fo_%03d", q++); volcaPantalla(n); }
+  todoCerradoT();
+  // Quebra-pedra: soca rapido as primeiras, depois devagar (a pedra escapa)
+  q = 0;
+  treinoT(EV_ATK);
+  gLang = LANG_PT;
+  for (int i = 0; i < 70 && gymPhase != 2; i++) {
+    mockTouchSet(330, 250, true); mockTouchTick();
+    avanza(48); snprintf(n, sizeof(n), "qp_%03d", q++); volcaPantalla(n);
+    mockTouchSet(330, 250, false); mockTouchTick();
+    avanza(48 + (i > 45 ? 500 : 60)); snprintf(n, sizeof(n), "qp_%03d", q++); volcaPantalla(n);
+  }
+  for (int k = 0; k < 30; k++) { avanza(48); snprintf(n, sizeof(n), "qp_%03d", q++); volcaPantalla(n); }
+  todoCerradoT();
+  gLang = LANG_DEFAULT;
+}
+
+// Previa: o rival de tamanhos bem diferentes, para ver que fica pequeno no fundo
+extern PmdMon crRivalPmd;
+TEST(treino_mini, preview_rivais_da_corrida) {
+  if (!getenv("TAMA_TREINO")) return;
+  static const int16_t D[] = { 859, 321, 25, 95, 6, 143 };   // Impidimp Wailord Pikachu Onix Charizard Snorlax
+  for (int16_t d : D) {
+    treinoT(EV_SPE);
+    crRivalPmd.unload();
+    crRivalDex = crRivalPmd.load(d) ? d : 0;
+    avanza(400);
+    char n[64];
+    snprintf(n, sizeof(n), "rv_%d", d);
+    volcaPantalla(n);
+    todoCerradoT();
+  }
+}
+
+// Relato na placa (leva 101): na Guarda o dedo nao para, e o toque logo depois
+// do fim fechava o resultado. O placar tem de ficar; depois, tocar ainda sai.
+TEST(treino_mini, tocar_no_fim_da_rodada_nao_esconde_o_resultado) {
+  treinoT(EV_DEF);
+  while (gymPhase != 2 && gdFeitos < 11) avanza(40);   // deixa 11 chegarem
+  CHECK(esperaAtaqueT());
+  int16_t x, y;
+  ladoT(gdDir, &x, &y);
+  toca(x, y);                                           // bloqueia o 12o...
+  for (int i = 0; i < 60 && gymPhase != 2; i++) avanza(20);
+  toca(233, 100);
+  toca(233, 380);   // ja caem no resultado
+  CHECK_MSG(gymOpen, "o toque logo depois do fim fechou o treino");
+  CHECK_MSG(gymPhase == 2, "nao esta no resultado");
+  avanza(1500);
+  toca(233, 236);
+  CHECK_MSG(!gymOpen, "depois da trava, tocar devia sair do resultado");
+  todoCerradoT();
+}
+
+TEST(treino_mini, guarda_sao_doze_tentativas_e_esperar_o_perfeito_compensa) {
+  // so perfeitos: espera cada ataque chegar perto e bloqueia
+  treinoT(EV_DEF);
+  int n = 0;
+  while (gymPhase != 2 && esperaAtaqueT()) {
+    while (gdAtivo && (float)(millis() - gdT0) / gdDur < 0.75f) avanza(20);
+    int16_t x, y;
+    ladoT(gdDir, &x, &y);
+    toca(x, y);
+    n++;
+    for (int i = 0; i < 60 && gymPhase != 2 && !gdAtivo; i++) avanza(20);
+  }
+  for (int i = 0; i < 100 && gymPhase != 2; i++) avanza(20);
+  CHECK_EQ(n, 12);
+  CHECK_MSG(gymPhase == 2, "a Guarda nao fechou depois da 12a");
+  const uint16_t perfeitos = gymScore;
+  todoCerradoT();
+  // so bloqueios cedo
+  treinoT(EV_DEF);
+  while (gymPhase != 2 && esperaAtaqueT()) {
+    int16_t x, y;
+    ladoT(gdDir, &x, &y);
+    toca(x, y);
+    for (int i = 0; i < 60 && gymPhase != 2 && !gdAtivo; i++) avanza(20);
+  }
+  for (int i = 0; i < 100 && gymPhase != 2; i++) avanza(20);
+  CHECK_MSG(perfeitos > gymScore, "esperar o perfeito deu " + std::to_string(perfeitos) +
+                                   ", bloquear cedo deu " + std::to_string(gymScore));
+  todoCerradoT();
+}
+
+TEST(treino_mini, corrida_acaba_quando_alguem_chega_e_nao_pelo_relogio) {
+  // parado: o rival chega (15 s) e a rodada fecha sem bonus
+  treinoT(EV_SPE);
+  const uint32_t t0 = millis();
+  while (gymPhase != 2 && millis() - t0 < 40000) avanza(100);
+  CHECK_MSG(gymPhase == 2, "o rival chegou e a corrida nao acabou");
+  CHECK_MSG(!crBonusDado, "parado e ganhou o bonus");
+  CHECK_MSG(millis() - t0 >= 15000, "acabou antes do rival chegar");
+  todoCerradoT();
+  // so verde: chega antes dos 15 s e leva o bonus
+  treinoT(EV_SPE);
+  const uint32_t t1 = millis();
+  while (gymPhase != 2 && millis() - t1 < 40000) seguraT(233, 300, 740), avanza(120);
+  CHECK_MSG(crBonusDado, "acertando o verde nao chegou primeiro");
+  CHECK_MSG(millis() - t1 < 15000 + 1600, "a vitoria nao encurtou a corrida");
+  todoCerradoT();
+}
+
+extern uint8_t qpPedra;
+extern bool qpFxOk;
+
+// soco rapido: ~8 por segundo (o toca() normal leva 180 ms)
+static void socoT() {
+  mockTouchSet(330, 250, true); mockTouchTick(); avanza(60);
+  mockTouchSet(330, 250, false); mockTouchTick(); avanza(60);
+}
+extern float qpHp;
+
+TEST(treino_mini, quebra_socar_quebra_e_a_arte_e_a_do_rock_smash) {
+  treinoT(EV_ATK);
+  CHECK(gymJogo == 3);
+  CHECK_MSG(qpFxOk, "a pedra do Rock Smash nao carregou do fx.bin");
+  for (int i = 0; i < 12; i++) socoT();
+  CHECK_MSG(qpPedra == 1, "12 socos nao quebraram a 1a pedra");
+  CHECK_EQ((int)gymScore, 12 / 3 + 2);   // 1 a cada 3 socos + 2 pela pedra
+  avanza(700);
+  CHECK_EQ((int)qpHp, 16);   // a seguinte e mais dura
+  todoCerradoT();
+}
+
+TEST(treino_mini, quebra_a_pedra_nao_se_recupera) {
+  treinoT(EV_ATK);
+  for (int i = 0; i < 5; i++) socoT();
+  const float hp = qpHp;
+  avanza(4000);
+  CHECK_MSG(qpHp == hp, "parada, a pedra recuperou vida");
+  todoCerradoT();
+}
+
+TEST(treino_mini, quebra_tem_relogio_e_5_socos_por_segundo_ja_dao_o_maximo) {
+  treinoT(EV_ATK);
+  const uint32_t t0 = millis();
+  while (gymPhase != 2 && millis() - t0 < 40000) toca(330, 250);   // ~5,5 por segundo
+  const uint32_t durou = millis() - t0;
+  CHECK_MSG(gymPhase == 2, "o Quebra-pedra nao acabou");
+  CHECK_MSG(durou > 13000 && durou < 17000, "a rodada durou " + std::to_string(durou) + " ms");
+  CHECK_MSG(gymScore >= 24, "5 socos/s deram so " + std::to_string(gymScore) + " pontos");
+  CHECK_MSG(qpPedra >= 3, "5 socos/s quebraram so " + std::to_string(qpPedra) + " pedras");
+  CHECK_MSG(gymGain > 0, "o Quebra-pedra nao deu EV");
+  todoCerradoT();
+}
+
+
+// toca o lado da nota `i` `adiantado` ms antes (negativo = atrasado) dela
+// chegar no anel
+static void tocaNotaT(int i, int32_t adiantado, bool ladoCerto = true) {
+  const int32_t alvo = (int32_t)foN[i].t - adiantado - 10;
+  while ((int32_t)(millis() - foT0) < alvo) avanza(5);
+  const uint8_t l = ladoCerto ? foN[i].lado : (uint8_t)(foN[i].lado ^ 1);
+  const int16_t x = l ? 360 : 106;
+  mockTouchSet(x, 300, true); mockTouchTick(); avanza(30);
+  mockTouchSet(x, 300, false); mockTouchTick(); avanza(5);
+}
+
+TEST(treino_mini, folego_no_tempo_e_perfeito_perto_e_bom) {
+  treinoT(EV_HP);
+  CHECK(gymJogo == 4);
+  tocaNotaT(0, 0);
+  CHECK_MSG(foN[0].res == 2, "no tempo nao foi perfeito (" + std::to_string(foN[0].res) + ")");
+  CHECK_EQ((int)gymScore, 2);
+  tocaNotaT(1, 115);
+  CHECK_MSG(foN[1].res == 1, "115 ms adiantado nao foi bom (" + std::to_string(foN[1].res) + ")");
+  CHECK_EQ((int)gymScore, 3);
+  todoCerradoT();
+}
+
+TEST(treino_mini, folego_lado_errado_nao_conta_e_a_nota_passa) {
+  treinoT(EV_HP);
+  tocaNotaT(0, 0, false);
+  CHECK_MSG(foN[0].res == 0, "o lado errado resolveu a nota");
+  avanza(250);
+  CHECK_MSG(foN[0].res == 3, "a nota passou do anel e nao contou como perdida");
+  CHECK_EQ((int)gymScore, 0);
+  CHECK_EQ((int)gymChain, 0);
+  todoCerradoT();
+}
+
+TEST(treino_mini, folego_sao_16_notas_sem_relogio_e_acertar_tudo_da_o_maximo) {
+  treinoT(EV_HP);
+  for (int i = 0; i < 16; i++) tocaNotaT(i, 0);
+  for (int i = 0; i < 100 && gymPhase != 2; i++) avanza(20);
+  CHECK_EQ((int)foFeitas, 16);
+  CHECK_MSG(gymPhase == 2, "as 16 notas acabaram e a rodada nao fechou");
+  CHECK_MSG(gymScore >= 24, "acertando tudo deu so " + std::to_string(gymScore));
+  CHECK_MSG(gymGain > 0, "o Folego nao deu EV");
+  todoCerradoT();
+}
+
+// toca a fatia `l` da Concentracao (o mesmo X da Guarda)
+static void fatiaT(uint8_t l) {
+  int16_t x, y;
+  ladoT(l, &x, &y);
+  mockTouchSet(x, y, true); mockTouchTick(); avanza(30);
+  mockTouchSet(x, y, false); mockTouchTick(); avanza(30);
+}
+
+// espera a mostra acabar e chegar a vez do jogador
+static bool vezT() {
+  for (int i = 0; i < 400 && coFase != 1; i++) avanza(20);
+  return coFase == 1;
+}
+
+TEST(treino_mini, concentracao_mostra_a_sequencia_e_ai_e_a_vez_dele) {
+  treinoT(EV_SPD);
+  CHECK(gymJogo == 5);
+  CHECK_EQ((int)coLen, 3);
+  // na mostra as fatias acendem na ordem da sequencia
+  uint8_t vistas[8], n = 0;
+  int8_t ant = -1;
+  for (int i = 0; i < 300 && coFase == 0; i++) {
+    int8_t m = concentraMostra(millis());
+    if (m >= 0 && m != ant && n < 8) vistas[n++] = (uint8_t)m;
+    ant = m;
+    avanza(10);
+  }
+  CHECK_EQ((int)n >= 1, 1);
+  CHECK_EQ((int)vistas[0], (int)coSeq[0]);
+  CHECK(coFase == 1);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_tocar_na_mostra_nao_custa) {
+  treinoT(EV_SPD);
+  CHECK(coFase == 0);
+  fatiaT((uint8_t)((coSeq[0] + 1) % 4));
+  CHECK_EQ((int)coChances, 3);
+  CHECK_EQ((int)coPos, 0);
+  CHECK_EQ((int)gymScore, 0);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_repetir_certo_cresce_e_pontua) {
+  treinoT(EV_SPD);
+  CHECK(vezT());
+  for (int i = 0; i < 3; i++) fatiaT(coSeq[i]);
+  CHECK_EQ((int)coFeitas, 1);
+  CHECK_EQ((int)coLen, 4);
+  CHECK_EQ((int)gymScore, 3 + 2);
+  CHECK_EQ((int)coChances, 3);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_errar_a_ordem_gasta_chance_e_repete_a_mesma) {
+  treinoT(EV_SPD);
+  CHECK(vezT());
+  uint8_t antes[3] = { coSeq[0], coSeq[1], coSeq[2] };
+  fatiaT(coSeq[0]);
+  fatiaT((uint8_t)((coSeq[1] + 2) % 4));
+  CHECK_EQ((int)coChances, 2);
+  CHECK_EQ((int)coLen, 3);
+  CHECK_EQ((int)coPos, 0);
+  CHECK(vezT());   // mostrou de novo
+  for (int i = 0; i < 3; i++) CHECK_EQ((int)coSeq[i], (int)antes[i]);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_um_lado_qualquer_da_fatia_conta) {
+  // o toque perto da borda da tela, na diagonal da fatia, ainda e dela
+  treinoT(EV_SPD);
+  CHECK(vezT());
+  const uint8_t l = coSeq[0];
+  static const int8_t DX[4] = { 0, 1, 0, -1 }, DY[4] = { -1, 0, 1, 0 };
+  // 30 graus fora do eixo, longe do anel desenhado
+  int16_t x = (int16_t)(233 + DX[l] * 190 + DY[l] * 100), y = (int16_t)(236 + DY[l] * 190 + DX[l] * 100);
+  mockTouchSet(x, y, true); mockTouchTick(); avanza(30);
+  mockTouchSet(x, y, false); mockTouchTick(); avanza(30);
+  CHECK_EQ((int)coPos, 1);
+  CHECK_EQ((int)coChances, 3);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_parado_demais_conta_como_erro) {
+  treinoT(EV_SPD);
+  CHECK(vezT());
+  avanza(6200);
+  CHECK_EQ((int)coChances, 2);
+  todoCerradoT();
+}
+
+TEST(treino_mini, concentracao_tres_erros_acabam_e_sem_relogio) {
+  treinoT(EV_SPD);
+  for (int k = 0; k < 3; k++) {
+    CHECK(vezT());
+    fatiaT((uint8_t)((coSeq[0] + 1) % 4));
+  }
+  CHECK_EQ((int)coChances, 0);
+  for (int i = 0; i < 100 && gymPhase != 2; i++) avanza(20);
+  CHECK_MSG(gymPhase == 2, "tres erros e a rodada nao fechou");
+  todoCerradoT();
+}
+
+TEST(treino_mini, preview_da_concentracao) {
+  if (!getenv("TAMA_TREINO")) return;
+  char n[64];
+  int q = 0;
+  treinoT(EV_SPD);
+  gLang = LANG_PT;
+  if (getenv("TAMA_WAILORD")) { pet.speciesId = 321; pet.form = 0; pmd.load(321); }
+  auto quadro = [&](int k) { for (int i = 0; i < k; i++) { avanza(48); snprintf(n, sizeof(n), "co_%03d", q++); volcaPantalla(n); } };
+  auto vez = [&]() { for (int i = 0; i < 300 && coFase != 1 && gymPhase != 2; i++) quadro(1); };
+  auto toque = [&](uint8_t l) {
+    int16_t x, y;
+    ladoT(l, &x, &y);
+    mockTouchSet(x, y, true); mockTouchTick(); quadro(1);
+    mockTouchSet(x, y, false); mockTouchTick(); quadro(6);
+  };
+  // 3 e 4 certas; na de 5 erra o 3o passo; repete certo; depois 2 erros e fim
+  const int plano[][2] = { { 3, -1 }, { 4, -1 }, { 5, 2 }, { 5, -1 }, { 6, 0 }, { 6, 1 } };
+  for (auto &p : plano) {
+    vez();
+    if (gymPhase == 2) break;
+    for (int i = 0; i < p[0]; i++) {
+      if (i == p[1]) { toque((uint8_t)((coSeq[i] + 1) % 4)); break; }
+      toque(coSeq[i]);
+    }
+  }
+  quadro(60);
+  todoCerradoT();
+}
+
+extern float gymMonDiag, gymMonK;
+TEST(treino_mini, concentracao_bicho_grande_encolhe_para_nao_cobrir_as_fatias) {
+  // pedido do dono: um Wailord no meio batia nas cores
+  treinoT(EV_SPD);
+  pet.speciesId = 1;   // Bulbasaur: pequeno, fica como sempre
+  pet.form = 0;
+  CHECK(pmd.load(1));
+  avanza(60);
+  CHECK_MSG(gymMonK == 1.0f, "o bicho pequeno do teste foi encolhido (k=" + std::to_string(gymMonK) + ")");
+  pet.speciesId = 321;   // Wailord
+  pet.form = 0;
+  CHECK(pmd.load(321));
+  avanza(60);
+  CHECK_MSG(gymMonK < 1.0f, "o Wailord nao encolheu");
+  CHECK_MSG(gymMonDiag <= 2 * (96 - 12) + 1, "o Wailord ainda passa do miolo (diag " + std::to_string(gymMonDiag) + ")");
+  todoCerradoT();
+}
+
+TEST(treino_mini, guarda_bicho_grande_fica_dentro_dos_escudos) {
+  treinoT(EV_DEF);
+  pet.speciesId = 1;   // Bulbasaur: pequeno, fica como sempre
+  pet.form = 0;
+  CHECK(pmd.load(1));
+  avanza(60);
+  CHECK(gymMonK == 1.0f);
+  pet.speciesId = 321;   // Wailord
+  pet.form = 0;
+  CHECK(pmd.load(321));
+  avanza(60);
+  CHECK_MSG(gymMonK < 1.0f, "o Wailord nao encolheu na Guarda");
+  CHECK_MSG(gymMonDiag <= 2 * (92 - 14) + 1, "o Wailord passa dos escudos (diag " + std::to_string(gymMonDiag) + ")");
+  todoCerradoT();
+}
+
+// ---------------------------------------------------------------- a pesca
+extern uint8_t peFase, peLance, peItem, peTam;
+extern uint32_t peMorde, peJanela;
+extern float pePeixe, peFaixa, peBarra;
+extern float peSy0;
+bool atPescando();
+
+// abre as atividades e toca o 4o cartao
+static void pescaT() {
+  preparaElMundoT();
+  todoCerradoT();
+  pet.energy = 100;
+  pet.sleeping = false;
+  onTap(270, 419);
+  onTap(233, 320);
+  avanza(60);
+}
+
+// lanca e espera a mordida de verdade (devolve false se nao veio)
+static bool mordidaT() {
+  toca(233, 200);
+  for (int i = 0; i < 400 && !peMorde; i++) avanza(20);
+  return peMorde != 0;
+}
+
+// segue o peixe: segura quando ele esta acima do meio da faixa
+static void puxaT(bool joga, uint32_t ms) {
+  bool seg = false;
+  for (uint32_t t = 0; t < ms && peFase == 2; t += 20) {
+    const bool quer = joga && pePeixe > peFaixa + 0.18f;
+    if (quer != seg) { mockTouchSet(400, 250, quer); mockTouchTick(); seg = quer; }
+    avanza(20);
+  }
+  if (seg) { mockTouchSet(400, 250, false); mockTouchTick(); }
+}
+
+TEST(pesca, o_quarto_cartao_abre_a_pesca_e_gasta_energia) {
+  pescaT();
+  CHECK_MSG(atPescando(), "o cartao da pesca nao abriu a pesca");
+  CHECK_MSG(pet.energy < 100, "a pesca nao gastou energia");
+  CHECK_EQ((int)peFase, 0);
+  todoCerradoT();
+  preparaElMundoT();
+  pet.energy = 0;
+  onTap(270, 419);
+  onTap(233, 320);
+  CHECK_MSG(!atPescando(), "pescou sem energia");
+  todoCerradoT();
+}
+
+TEST(pesca, tocar_antes_da_mordida_espanta_mas_nao_gasta_o_lance) {
+  pescaT();
+  toca(233, 200);
+  CHECK_EQ((int)peFase, 1);
+  avanza(300);
+  toca(233, 200);   // cedo demais
+  CHECK_EQ((int)peFase, 1);
+  CHECK_EQ((int)peLance, 0);
+  CHECK(mordidaT() || peMorde);
+  todoCerradoT();
+}
+
+TEST(pesca, perder_a_janela_da_mordida_escapa) {
+  pescaT();
+  CHECK(mordidaT());
+  avanza(peJanela + 100);
+  CHECK_EQ((int)peFase, 3);
+  CHECK_EQ((int)peLance, 1);
+  todoCerradoT();
+}
+
+TEST(pesca, fisgar_e_seguir_o_peixe_pesca_facil) {
+  for (int k = 0; k < 15; k++) {   // varias sementes e sombras: pequena, media, grande
+    randomSeed(9000 + k);
+    pescaT();
+    CHECK(mordidaT());
+    toca(233, 200);
+    CHECK_EQ((int)peFase, 2);
+    const uint8_t id = peItem, tinha = pet.bag[id];
+    puxaT(true, 8000);
+    CHECK_MSG(peFase == 3 && peBarra >= 1.0f, "seguindo o peixe nao pescou em 8 s (sombra " + std::to_string(peTam) + ")");
+    for (int i = 0; i < 150 && peLance < 3; i++) avanza(20);
+    (void)tinha;
+    todoCerradoT();
+  }
+}
+
+TEST(pesca, sem_fazer_nada_no_puxar_nao_pesca) {
+  int pescou = 0;
+  for (int k = 0; k < 15; k++) {   // varias sementes: o peixe nada diferente em cada
+    randomSeed(7000 + k);
+    pescaT();
+    CHECK(mordidaT());
+    toca(233, 200);
+    CHECK_EQ((int)peFase, 2);
+    puxaT(false, 8000);
+    if (peFase == 3 && peBarra >= 1.0f) pescou++;
+    todoCerradoT();
+  }
+  CHECK_MSG(pescou == 0, "pescou sem segurar nunca em " + std::to_string(pescou) + " de 15");
+}
+
+TEST(pesca, tres_lances_e_os_peixes_vao_para_a_mochila) {
+  pescaT();
+  uint16_t antes = 0;
+  for (int i = 1; i < ITEM_COUNT; i++) antes += pet.bag[i];
+  for (int l = 0; l < 3; l++) {
+    CHECK_MSG(mordidaT(), "lance " + std::to_string(l) + " sem mordida");
+    toca(233, 200);
+    puxaT(true, 8000);
+    for (int i = 0; i < 200 && peFase != 0 && atPescando(); i++) avanza(20);
+  }
+  CHECK_MSG(!atPescando() && atOpen, "depois de 3 lances nao foi para os achados");
+  uint16_t depois = 0;
+  for (int i = 1; i < ITEM_COUNT; i++) depois += pet.bag[i];
+  CHECK_EQ((int)depois, (int)antes + 3);
+  todoCerradoT();
+}
+
+TEST(pesca, so_sai_item_da_tabela_e_nunca_pokemon) {
+  pescaT();
+  for (int k = 0; k < 200; k++) {
+    toca(233, 200);   // espanta e sorteia outra sombra
+    CHECK_MSG(peItem > 0 && peItem < ITEM_COUNT, "item fora da tabela: " + std::to_string(peItem));
+    // pedido do dono: a sombra nao vem da paisagem de cima nem de fora da agua
+    CHECK_MSG(peSy0 >= 140 + 12 && peSy0 <= 372 - 24, "a sombra nasceu fora da agua (y " + std::to_string((int)peSy0) + ")");
+  }
+  todoCerradoT();
+}
+
+TEST(pesca, preview_da_pesca) {
+  if (!getenv("TAMA_PESCA")) return;
+  char n[64];
+  int q = 0;
+  extern int8_t peFundoFixo;
+  peFundoFixo = getenv("TAMA_FUNDO") ? (int8_t)atoi(getenv("TAMA_FUNDO")) : -1;
+  // o menu com os 4 cartoes, antes de entrar
+  preparaElMundoT();
+  todoCerradoT();
+  gLang = LANG_PT;
+  pet.energy = 100;
+  onTap(270, 419);
+  avanza(100);
+  volcaPantalla("menu_ativ");
+  todoCerradoT();
+  pescaT();
+  peFundoFixo = -1;
+  gLang = LANG_PT;
+  auto quadro = [&](int k) { for (int i = 0; i < k; i++) { avanza(48); snprintf(n, sizeof(n), "pe_%03d", q++); volcaPantalla(n); } };
+  quadro(20);
+  for (int l = 0; l < 3; l++) {
+    mockTouchSet(200 + l * 40, 190, true); mockTouchTick(); quadro(1);
+    mockTouchSet(200 + l * 40, 190, false); mockTouchTick();
+    for (int i = 0; i < 200 && !peMorde; i++) quadro(1);
+    quadro(5);
+    if (l == 1) { quadro(30); continue; }   // deixa escapar um
+    toca(233, 200);
+    bool seg = false;
+    for (int i = 0; i < 300 && peFase == 2; i++) {
+      const bool quer = pePeixe > peFaixa + 0.18f;
+      if (quer != seg) { mockTouchSet(400, 250, quer); mockTouchTick(); seg = quer; }
+      quadro(1);
+    }
+    if (seg) { mockTouchSet(400, 250, false); mockTouchTick(); }
+    quadro(36);
+  }
+  quadro(40);
+  todoCerradoT();
+}
+
+// A dica de cada minijogo e a da pesca saem INTEIRAS em todas as linguas: o
+// circulo corta com ".." o que nao cabe (a do Folego em ingles saia
+// "Tap the side on the be..", visto na foto do manual da v2.0).
+TEST(treino_mini, as_dicas_cabem_em_todas_as_linguas) {
+  std::string mal;
+  const Lang antes = gLang;
+  for (int l = 0; l < LANG_COUNT; l++) {
+    struct { uint8_t ev; uint32_t ms; StrId id; } J[] = {
+      { 0, 300, S_FO_HINT }, { 1, 300, S_QP_HINT }, { 2, 300, S_GD_HINT },
+      { 4, 300, S_CO_HINT }, { 5, 300, S_CR_HINT } };
+    for (auto &j : J) {
+      treinoT(j.ev);
+      setLang((Lang)l);
+      applyLangFont();
+      mockTextoTodoReset();
+      avanza(j.ms);
+      if (mockTextoTodo().find(T(j.id)) == std::string::npos)
+        mal += std::string("[") + std::to_string(l) + "] " + T(j.id) + "; ";
+      todoCerradoT();
+    }
+    pescaT();
+    setLang((Lang)l);
+    applyLangFont();
+    mockTextoTodoReset();
+    avanza(200);
+    if (mockTextoTodo().find(T(S_PE_LANCA)) == std::string::npos)
+      mal += std::string("[") + std::to_string(l) + "] " + T(S_PE_LANCA) + "; ";
+    todoCerradoT();
+  }
+  setLang(antes);
+  applyLangFont();
+  CHECK_MSG(mal.empty(), "dicas cortadas: " + mal);
+}
+
+TEST(treino_mini, concentracao_ate_8_da_o_maximo) {
+  treinoT(EV_SPD);
+  for (int len = 3; len <= 8; len++) {
+    CHECK_MSG(vezT(), "nao chegou a vez na sequencia de " + std::to_string(len));
+    for (int i = 0; i < len; i++) fatiaT(coSeq[i]);
+  }
+  CHECK_EQ((int)coFeitas, 6);
+  for (int i = 0; i < 100 && gymPhase != 2; i++) avanza(20);
+  CHECK_MSG(gymPhase == 2, "a sequencia de 8 acabou e a rodada nao fechou");
+  CHECK_MSG(gymScore >= 24, "acertando tudo deu so " + std::to_string(gymScore));
+  CHECK_MSG(gymGain > 0, "a Concentracao nao deu EV");
   todoCerradoT();
 }

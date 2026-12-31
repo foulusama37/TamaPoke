@@ -22,7 +22,7 @@ placa.
 6. [Ginásios, regiões e revanche](#6-ginásios-regiões-e-revanche)
 7. [A ficha](#7-a-ficha)
 8. [Pokédex e caçada](#8-pokédex-e-caçada)
-9. [Atividades: aventura, Expedição Mega e mineração](#9-atividades)
+9. [Atividades: aventura, Expedição Mega, mineração e pesca](#9-atividades)
 10. [Quiz do Professor](#10-quiz-do-professor)
 11. [Conectar duas placas: troca e batalha](#11-conectar-duas-placas-troca-e-batalha)
 12. [Evolução, despedida, fuga e soltar](#12-evolução-despedida-fuga-e-soltar)
@@ -121,9 +121,9 @@ com o que ele precisa.
 | Botão | O que faz |
 |---|---|
 | 🍓 Comida | Abre as bagas (veja [Cuidados](#3-cuidados)) |
-| 🥊 Treinar | O minijogo do saco de pancadas ([Treino](#4-treino)) |
+| 🥊 Treinar | Um minijogo para cada stat ([Treino](#4-treino)) |
 | 🌿 Mato | Procura um Pokémon selvagem para batalhar |
-| 🗺️ Atividades | Aventura, Expedição Mega e mineração ([Atividades](#9-atividades)) |
+| 🗺️ Atividades | Aventura, Expedição Mega, mineração e pesca ([Atividades](#9-atividades)) |
 | 🌙 Luz | Apaga a luz para dormir, ou acorda |
 | 🛁 Banho | Limpa as sujeiras e enche a higiene |
 
@@ -209,23 +209,67 @@ pioram o ovo que ele deixa na despedida.
 
 ## 4. Treino
 
-O botão de treinar abre o saco de pancadas. Escolha qual stat treinar e acerte a
-fraqueza do tipo que aparece no saco, em 15 segundos.
+O botão de treinar abre a escolha do stat. Desde a **v2.0**, cada stat tem o
+**seu minijogo**:
+
+| Stat | Minijogo |
+|---|---|
+| PS | **Fôlego**: ritmo |
+| Ataque | **Quebra-pedra**: toques rápidos |
+| Defesa | **Guarda**: bloquear o lado do ataque |
+| Atq. Esp. | **Saco de pancadas**: acertar a fraqueza |
+| Def. Esp. | **Concentração**: repetir a sequência |
+| Velocidade | **Corrida**: segurar e soltar |
 
 <p align="center">
 <img src="img/pt_treino_escolha.png" width="250" alt="Escolher o stat">
-<img src="img/pt_treino_rodada.png" width="250" alt="A rodada">
 </p>
 
-- Golpe **super eficaz**: +3 pontos (+1 a mais a cada 3 seguidos).
-- Golpe **neutro**: +1 ponto.
-- Golpe **resistido**: perde quase 1 segundo.
+Todos contam do mesmo jeito: cada 2 pontos viram 1 ponto de treino (EV) naquele
+stat, até 12 por sessão. O teto é 100 por stat e 200 no total. Precisa de 30 de
+energia e gasta 12. A cada 12 pontos você ganha uma Poké Bola (no máximo 2 por
+sessão), e com pontuação alta saem Grandes Bolas e Ultra Bolas.
 
-Cada 2 pontos viram 1 ponto de treino (EV) naquele stat, até 12 por sessão.
-O teto é 100 por stat e 200 no total.
+<p align="center">
+<img src="img/pt_treino_folego.png" width="230" alt="Fôlego">
+<img src="img/pt_treino_quebra.png" width="230" alt="Quebra-pedra">
+<img src="img/pt_treino_guarda.png" width="230" alt="Guarda">
+</p>
+<p align="center">
+<img src="img/pt_treino_rodada.png" width="230" alt="Saco de pancadas">
+<img src="img/pt_treino_concentra.png" width="230" alt="Concentração">
+<img src="img/pt_treino_corrida.png" width="230" alt="Corrida">
+</p>
 
-Precisa de 30 de energia e gasta 12. A cada 12 pontos você ganha uma Poké Bola
-(no máximo 2 por sessão), e com pontuação alta saem Grandes Bolas e Ultra Bolas.
+**Fôlego (PS).** As notas descem pelas duas pistas. Quando uma chega no anel,
+toque **aquela metade** da tela. São 16 notas, e o compasso aperta aos poucos.
+- No tempo: +2. Perto: +1. A cada 5 seguidas: +2.
+
+**Quebra-pedra (Ataque).** Toque rápido para quebrar a pedra, em 15 segundos.
+Cada pedra é mais dura que a anterior, e o estrago não volta.
+- Cada 3 socos: +1. Cada pedra quebrada: +2.
+
+**Guarda (Defesa).** O ataque vem de um dos 4 lados. Toque o lado (a tela é
+dividida num X) antes de ele chegar. São 12 ataques.
+- Bloqueio: +2. Em cima da hora (perfeito): +3. A partir de 3 seguidos: +1 a mais.
+- Lado errado ou atrasado: o ataque entra.
+
+**Saco de pancadas (Atq. Esp.).** Acerte a fraqueza do tipo que aparece no saco,
+em 15 segundos.
+- Super eficaz: +3 (+1 a mais a cada 3 seguidos). Neutro: +1.
+- Resistido: perde quase 1 segundo.
+
+**Concentração (Def. Esp.).** As 4 fatias do X acendem numa ordem, e depois você
+repete. Vale tocar em qualquer ponto da fatia. A sequência começa com 3 e cresce
+até 8.
+- Cada toque certo: +1. Cada sequência completa: +2.
+- Errar a ordem, ou ficar 6 segundos parado, gasta 1 de 3 chances, e a mesma
+  sequência é mostrada de novo.
+
+**Corrida (Velocidade).** Segure o dedo para encher a barra e solte na **faixa
+verde** para dar um pique. Segurar demais cansa. Acaba quando você ou o rival
+cruza a bandeira.
+- No verde: +2. No miolo do verde: +3. Chegar antes do rival: +5.
 
 ## 5. Batalhas
 
@@ -530,6 +574,34 @@ titular precisa de 30 de energia e gasta 12, como no [treino](#4-treino).
 Saem Reviver, pedras de evolução, outros itens e o **Fragmento Mega** (até 3 por
 dia), que serve para **qualquer** Mega Stone: na tela de escolher a pedra, toque
 **USAR**.
+
+### Pesca
+
+Lance a linha e pesque itens (v2.0). Como na mineração, o titular precisa de 30
+de energia e gasta 12. Cada partida tem **3 lances**.
+
+<p align="center">
+<img src="img/pt_at_pesca.png" width="230" alt="Lançar">
+<img src="img/pt_at_pesca_morde.png" width="230" alt="A mordida">
+<img src="img/pt_at_pesca_puxa.png" width="230" alt="Puxar">
+</p>
+
+1. **Lançar:** toque na água. A boia cai ali.
+2. **Fisgar:** uma sombra vem até a boia, belisca de mentira algumas vezes e
+   depois morde de verdade: aparece o **"!"**. Toque nessa hora. Se tocar antes,
+   a sombra foge e vem outra (o lance não se perde). Se demorar, ela escapa.
+3. **Puxar:** segure o dedo para a faixa verde da direita subir, e solte para
+   descer. Com o peixe dentro da faixa, a barra da esquerda enche. Cheia, você
+   pescou.
+
+O tamanho da sombra diz o que vem: as **pequenas** trazem Poké Bolas, Poções e
+bagas; as **médias**, Grandes Bolas, Bolas Rede, Reviver e Gota Mística; as
+**grandes**, Ultra Bolas, Pedra Aquática, Doce Raro, Rocha do Rei, Escama Prisma
+e outros itens raros. Um titular do tipo **Água** fisga com mais folga, tem a faixa
+maior e acha mais sombras grandes.
+
+No fim, o que você pescou aparece em **ACHADOS** e vai para a mochila. Dois
+toques no alto da tela saem antes do fim.
 
 ## 10. Quiz do Professor
 

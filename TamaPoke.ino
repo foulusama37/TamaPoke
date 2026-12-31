@@ -53,7 +53,7 @@
 
 // Version del firmware. Subir este numero en cada release (y manifest.json para
 // el instalador web). Se muestra en la pantalla de ajustes y por serie al arrancar.
-#define FW_VERSION "1.67"
+#define FW_VERSION "2.0"
 
 // RGB de 8 bits al 565 del panel. Arriba del todo porque una macro es
 // texto: usada antes de esta linea, el compilador no la conoce.
@@ -64,7 +64,14 @@ Arduino_DataBus *bus = new Arduino_ESP32QSPI(
 Arduino_CO5300 *panel = new Arduino_CO5300(
   bus, LCD_RESET, 0 /*rotation*/, LCD_WIDTH, LCD_HEIGHT, 6, 0, 0, 0);
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
+#ifdef ESP_PLATFORM
+// leva 101: o envio ao painel roda no outro nucleo (tela_async.h)
+#include "tela_async.h"
+TelaAsync *tela = new TelaAsync(LCD_WIDTH, LCD_HEIGHT, panel);
+Arduino_Canvas *gfx = tela;
+#else
 Arduino_Canvas *gfx = new Arduino_Canvas(LCD_WIDTH, LCD_HEIGHT, panel);
+#endif
 
 TouchDrvCST92xx touch;
 // fuente CJK activa: de momento siempre false, la carga llegara con el
@@ -445,8 +452,14 @@ uint32_t feedMenuUntil = 0;   // selector de comida abierto hasta este millis
 #define GYM_PICK 0    // eligiendo que EV entrenar
 #define GYM_ROUND 1   // aporreando el saco
 #define GYM_DONE 2    // pantalla de resultado
+#define GYM_DONE_MS 4000     // quanto o resultado fica na tela
+#define GYM_DONE_TRAVA 1500  // e o comeco dele, que nao fecha com toque
 #define GYM_MS 15000  // lo que dura una sesion
 bool gymOpen = false;
+// leva 101: as quedas do minimo do heap (heapVigia, comando HEAPLOG)
+struct HeapQueda { uint32_t up, min; const char *onde; };
+HeapQueda heapLog[16];
+uint8_t heapLogN = 0;
 // El mapa de regiones. `mapView` es la que se esta MIRANDO, que no tiene por
 // que ser en la que estas: con las flechas se pasean todas las abiertas y
 // una mas —— la siguiente, con el candado ——, para que se vea que hay mas
@@ -492,6 +505,14 @@ uint8_t gymChain = 0;            // aciertos seguidos (dan bonus)
 int8_t gymVerdict = -1;          // 2 muy eficaz, 1 neutro, 0 resistido
 uint32_t gymFlash = 0;           // cuando se anuncio el ultimo golpe
 float gymShake = 0;
+// leva 101: qual minijogo a rodada joga (treino_mini.ino)
+#define JOGO_SACO 0
+#define JOGO_GUARDA 1
+#define JOGO_CORRIDA 2
+#define JOGO_QUEBRA 3
+#define JOGO_FOLEGO 4
+#define JOGO_CONCENTRA 5
+uint8_t gymJogo = JOGO_SACO;
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -718,7 +739,7 @@ void setup() {
   // QSPI a 80MHz (por defecto 40): el flush del framebuffer es el cuello de
   // botella del fps (~56ms a 40MHz). Si el panel mostrara basura, bajar a 40M.
   if (!gfx->begin(80000000)) Serial.println("gfx->begin() fallo");
-  panel->setBrightness(180);
+  painelBrilho(180);
   applyLangFont();  // fuente del idioma guardado (clasica salvo CJK)
 
   touch.setPins(TP_RESET, TP_INT);
@@ -858,7 +879,9 @@ void loop() {
   pet.quizTick(millis());
   battleTick();  // avanza las fases del combate, si hay uno abierto
   trocaLoop();   // a troca entre placas (so faz algo com a tela aberta)
+  heapVigia(telaNome());
   redeLoop(now); // o Wi-Fi: acerta o relogio uma vez por dia (rede_ui.ino)
+  heapVigia("rede");
 
   // O retrato do bicho que esta na tela, trazido AQUI e nao no
   // desenho: load() le do cartao, e uma leitura de SD dentro do
@@ -1120,8 +1143,20 @@ void loop() {
   // nota; con 40 quedan 115 y el volcado DMA tiene sitio. Techo en
   // 200 ms, que son 5 por segundo: por debajo de eso se notaria a tiron
   // y seria mejor saberlo que esconderlo.
+  // LEVA 101: o envio ao painel saiu do caminho (tela_async.h, no outro
+  // nucleo). O flush() da biblioteca era sincrono -- nao havia DMA por tras
+  // para o desenho atropelar --, entao os 40 ms de colchao nao protegiam
+  // nada: eram tempo parado. Agora o render() so desenha e copia o quadro,
+  // e um flush() novo espera o envio anterior acabar sozinho. Colchao de
+  // 10 ms; piso de 62 ms no treino (o envio leva ~57: abaixo disso a tarefa nunca descansa) e 66
+  // no resto (~15/s). Na simulacao (sem ESP_PLATFORM) fica tudo como era.
+#ifdef ESP_PLATFORM
+  uint32_t suelo = tela->async() ? (uint32_t)(gymOpen ? 62 : 66) : (uint32_t)(gymOpen ? 85 : 100);
+  uint32_t cadencia = renderPeor + (tela->async() ? 10 : 40);
+#else
   uint32_t suelo = (uint32_t)(gymOpen ? 85 : 100);
   uint32_t cadencia = renderPeor + 40;
+#endif
   if (cadencia < suelo) cadencia = suelo;
   if (cadencia > 200) cadencia = 200;
   const bool passeio = avOpen || atPasseio();
@@ -1141,6 +1176,20 @@ void loop() {
 }
 
 // brillo segun sueno + inactividad (proteccion del AMOLED)
+// todo comando ao painel fora do flush passa por aqui: o barramento e um so.
+// (Aqui embaixo e FORA de #ifdef: o gerador do simulador poe os prototipos
+// antes da 1a funcao do arquivo; no topo eles caiam antes dos tipos, e
+// dentro de um bloco cortado sumiam.)
+void painelBrilho(uint8_t v) {
+#ifdef ESP_PLATFORM
+  tela->espera();
+  panel->setBrightness(v);
+  tela->libera();
+#else
+  panel->setBrightness(v);
+#endif
+}
+
 void updateBrightness(uint32_t now) {
   // los eventos visibles despiertan la pantalla solos
   // Na aventura o bicho de casa nem aparece: um coracao dele pendente nao
@@ -1181,7 +1230,7 @@ void updateBrightness(uint32_t now) {
   static uint8_t current = 255;
   if (target != current) {
     current = target;
-    panel->setBrightness(target);
+    painelBrilho(target);
   }
 }
 
@@ -2048,6 +2097,12 @@ void handleSerial() {
       if (pet.isRegistered(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
+  } else if (line == "HEAPLOG") {
+    Serial.printf("agora=%u min=%u\n", ESP.getFreeHeap(), ESP.getMinFreeHeap());
+    for (uint8_t i = 0; i < heapLogN; i++)
+      Serial.printf("  up=%lus min=%u em %s\n", (unsigned long)heapLog[i].up,
+                    heapLog[i].min, heapLog[i].onde);
+    Serial.println("DONE");
   } else if (line == "HEALTH") {
     // `dib` es lo que tarda un repintado: de ahi sale la cadencia, y
     // es el numero que delata un parpadeo negro antes de verlo.
@@ -2055,6 +2110,14 @@ void handleSerial() {
                   (unsigned long)(millis() / 1000), ESP.getFreeHeap(),
                   ESP.getMinFreeHeap(), sdReady, pmd.loaded || mon.loaded,
                   (unsigned long)renderPeor);
+#ifdef ESP_PLATFORM
+    // o envio ao painel (outro nucleo), a copia do quadro e quanto o
+    // flush esperou o envio anterior
+    Serial.printf("tela async=%d envio=%lums copia=%lums espera=%lums pilha=%s sobra=%lu\n",
+                  tela->async() ? 1 : 0, (unsigned long)tela->envioMs,
+                  (unsigned long)tela->copiaMs, (unsigned long)tela->esperaMs,
+                  tela->pilhaPsram ? "psram" : "interna", (unsigned long)tela->pilhaSobra());
+#endif
     Serial.println("DONE");
   } else if (line.startsWith("BARS ")) {
     // BARS <com> <fel> <ene> <lim>  - pone las cuatro barras. Hace falta para
@@ -2329,6 +2392,19 @@ void handleTouch() {
       lastInteract = millis();
       gymTap(x, y);
     }
+    if (!pressed && wasPressed) gymSolta();   // a Corrida: segurar e soltar
+    wasPressed = pressed;
+    return;
+  }
+  // a pesca (atividades): o fisgar e o segurar para puxar valem na hora,
+  // sem passar pelo detector de gestos (leva 101)
+  if (atPescando() && !apagarUntil) {
+    if (pressed && !wasPressed) {
+      lastInteract = millis();
+      if (dimStage > 0 || screenOff) { screenOff = false; }
+      else pescaToca(x, y);
+    }
+    if (!pressed && wasPressed) pescaSolta();
     wasPressed = pressed;
     return;
   }
@@ -3642,6 +3718,40 @@ static void renderApagar() {
   gfx->flush();
 }
 
+// leva 101: quem derruba a memoria interna. Cada vez que o minimo
+// historico do heap cai, guarda em que tela estava (comando HEAPLOG).
+const char *telaNome() {
+  if (apagarUntil) return "apagar";
+  if (introOpen) return "intro";
+  if (pet.awaitingStarter()) return "inicial";
+  if (trocaOpen) return "troca";
+  if (bt.open) return "batalha";
+  if (avOpen) return "aventura";
+  if (atOpen) return "atividades";
+  if (galleryOpen) return "galeria";
+  if (gymOpen) return gymJogo ? "treino-mini" : "treino";
+  if (mapOpen) return "mapa";
+  if (rematchOpen) return "revanche";
+  if (kbOpen) return "teclado";
+  if (clockOpen) return "relogio";
+  if (manualQrOpen) return "manualqr";
+  if (cardOpen) return "ficha";
+  if (quizOpen) return "quiz";
+  return "casa";
+}
+
+void heapVigia(const char *onde) {
+  static uint32_t ult = 0xFFFFFFFFu;
+  uint32_t m = ESP.getMinFreeHeap();
+  if (m >= ult) return;
+  // quedas pequenas (<1 KB) so contam se ja estiver baixo
+  if (ult != 0xFFFFFFFFu && ult - m < 1024 && m > 40000) { ult = m; return; }
+  ult = m;
+  HeapQueda q = { millis() / 1000, m, onde };
+  if (heapLogN < 16) heapLog[heapLogN++] = q;
+  else { memmove(heapLog, heapLog + 1, sizeof(HeapQueda) * 15); heapLog[15] = q; }
+}
+
 void render() {
   if (apagarUntil) {            // aguantaste el PWR: guardar o apagar
     if (!timeLeft(apagarUntil)) {
@@ -3981,6 +4091,13 @@ void gymStartRound(uint8_t which) {
   gymFlash = 0;
   gymNewHi = false;
   gymNewBag();
+  // leva 101: Defesa e Velocidade tem minijogo proprio (treino_mini.ino)
+  gymJogo = jogoDoStat(which);
+  if (gymJogo == JOGO_GUARDA) guardaInicia();
+  else if (gymJogo == JOGO_CORRIDA) corridaInicia();
+  else if (gymJogo == JOGO_QUEBRA) quebraInicia();
+  else if (gymJogo == JOGO_FOLEGO) folegoInicia();
+  else if (gymJogo == JOGO_CONCENTRA) concentraInicia();
 }
 
 void gymFinishRound() {
@@ -3988,13 +4105,19 @@ void gymFinishRound() {
   gymGain = pet.trainEV(gymStat, gymScore);
   sfxPlay(gymNewHi && gymScore > 0 ? SFX_MEDAL : SFX_LEVEL);
   gymPhase = GYM_DONE;
-  gymDoneUntil = millis() + 4000;
+  gymDoneUntil = millis() + GYM_DONE_MS;
+  treinoLibera();   // o rival da Corrida e a pedra saem da memoria
 }
 
 void gymTap(int16_t x, int16_t y) {
-  if (y < 72) { gymOpen = false; return; }  // tocar arriba = salir
+  // tocar arriba = salir (menos na Guarda e na Corrida: ali o alto e jogo)
+  if (y < 72 && gymTopoSai()) { gymOpen = false; return; }
 
   if (gymPhase == GYM_DONE) {               // tocar = saltarse el resultado
+    // ...mas nao no primeiro 1,5 s: na Guarda o dedo esta tocando sem parar
+    // quando o tempo acaba, e o toque seguinte fechava o placar sem ninguem
+    // ver os pontos nem os EV (relato do dono na placa, leva 101).
+    if (timeLeft(gymDoneUntil) && gymDoneUntil - millis() > GYM_DONE_MS - GYM_DONE_TRAVA) return;
     gymOpen = false;
     return;
   }
@@ -4019,6 +4142,11 @@ void gymTap(int16_t x, int16_t y) {
 
   // ronda activa: solo cuentan los tres botones de tipo
   if (!timeLeft(gymUntil)) return;
+  if (gymJogo == JOGO_GUARDA) { guardaTap(x, y); return; }
+  if (gymJogo == JOGO_CORRIDA) { corridaTap(x, y); return; }
+  if (gymJogo == JOGO_QUEBRA) { quebraTap(x, y); return; }
+  if (gymJogo == JOGO_FOLEGO) { folegoTap(x, y); return; }
+  if (gymJogo == JOGO_CONCENTRA) { concentraTap(x, y); return; }
   for (uint8_t i = 0; i < 3; i++) {
     int bx = GYM_OPT_X0 + i * (GYM_OPT_W + GYM_OPT_GAP);
     if (x < bx || x > bx + GYM_OPT_W ||
@@ -4334,6 +4462,11 @@ static void renderGymPick(uint16_t ink) {
 }
 
 static void renderGymRound(uint32_t now, uint16_t ink) {
+  if (gymJogo == JOGO_GUARDA) { renderGuarda(now, ink); return; }
+  if (gymJogo == JOGO_CORRIDA) { renderCorrida(now, ink); return; }
+  if (gymJogo == JOGO_QUEBRA) { renderQuebra(now, ink); return; }
+  if (gymJogo == JOGO_FOLEGO) { renderFolego(now, ink); return; }
+  if (gymJogo == JOGO_CONCENTRA) { renderConcentra(now, ink); return; }
   if (!timeLeft(gymUntil)) { gymFinishRound(); return; }
 
   // Todo el texto vive ARRIBA del todo, en la franja que no pisa ni el saco

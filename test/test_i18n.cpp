@@ -250,6 +250,7 @@ static const ExpectedFmt EXPECTED[] = {
   { S_ATU_TAMANHO,     "%u,%u" },
   { S_ATU_BAIXANDO,    "%u,%u" },
   { S_ON_SALA,         "%s" },      // leva 88: o codigo da sala online
+  { S_PE_LANCES_FMT,   "%u" },      // leva 101: os lances que faltam na pesca
 };
 static const int NUM_EXPECTED = (int)(sizeof(EXPECTED) / sizeof(EXPECTED[0]));
 

@@ -502,6 +502,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "sirve para cualquier megapiedra",  // S_MN_QUALQUER
     "Nada esta vez.",  // S_MN_NADA
     "\250SALIR?",  // S_MN_SAIR
+    "\255Toca el lado del ataque!",  // S_GD_HINT
+    "\255Bloqueado!",  // S_GD_BLOQ
+    "\255Perfecto!",  // S_GD_PERF
+    "\255Ay!",  // S_GD_AI
+    "\255Mant\202n y suelta en verde!",  // S_CR_HINT
+    "\255Arrancada!",  // S_CR_PIQUE
+    "\255Ganaste al rival!",  // S_CR_VENCEU
+    "\255Se cans\242!",  // S_CR_CANSOU
+    "\255Lado equivocado!",  // S_GD_ERRO
+    "\255El rival lleg\242 antes!",  // S_CR_PERDEU
+    "\255Toca r\240pido y r\242mpela!",  // S_QP_HINT
+    "\255Rota!",  // S_QP_QUEBROU
+    "\255Pulverizada!",  // S_QP_RAPIDO
+    "\255Toca el lado al ritmo!",  // S_FO_HINT
+    "\255Bien!",  // S_FO_BOM
+    "\255Fuera de ritmo!",  // S_FO_ERROU
+    "\255Mira y repite!",  // S_CO_HINT
+    "\255Tu turno!",  // S_CO_SUA
+    "\255Orden equivocado!",  // S_CO_ERROU
+    "\255Eso es!",  // S_CO_ISSO
+    "PESCA",  // S_AT_PESCA
+    "lanza el sedal y pesca objetos",  // S_AT_PESCA_SUB
+    "\255Toca el agua para lanzar!",  // S_PE_LANCA
+    "\255Muy pronto! Se asust\242.",  // S_PE_CEDO
+    "Se escap\242...",  // S_PE_ESCAPOU
+    "\255Pescaste!",  // S_PE_PEGOU
+    "Mant\202n pulsado: sigue al pez",  // S_PE_PUXA
+    "Lances: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- EN ----------------
   {
@@ -997,6 +1025,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "works for any Mega Stone",  // S_MN_QUALQUER
     "Nothing this time.",  // S_MN_NADA
     "LEAVE?",  // S_MN_SAIR
+    "Tap the attack's side!",  // S_GD_HINT
+    "Blocked!",  // S_GD_BLOQ
+    "Perfect!",  // S_GD_PERF
+    "Ouch!",  // S_GD_AI
+    "Hold, release on green!",  // S_CR_HINT
+    "Sprint!",  // S_CR_PIQUE
+    "You beat the rival!",  // S_CR_VENCEU
+    "Tired!",  // S_CR_CANSOU
+    "Wrong side!",  // S_GD_ERRO
+    "The rival got there first!",  // S_CR_PERDEU
+    "Tap fast to smash it!",  // S_QP_HINT
+    "Smashed!",  // S_QP_QUEBROU
+    "Crushed it!",  // S_QP_RAPIDO
+    "Tap the side in time!",  // S_FO_HINT
+    "Good!",  // S_FO_BOM
+    "Off beat!",  // S_FO_ERROU
+    "Watch and repeat!",  // S_CO_HINT
+    "Your turn!",  // S_CO_SUA
+    "Wrong order!",  // S_CO_ERROU
+    "That's it!",  // S_CO_ISSO
+    "FISHING",  // S_AT_PESCA
+    "cast the line and fish items",  // S_AT_PESCA_SUB
+    "Tap the water to cast!",  // S_PE_LANCA
+    "Too soon! It got scared.",  // S_PE_CEDO
+    "It got away...",  // S_PE_ESCAPOU
+    "Caught it!",  // S_PE_PEGOU
+    "Hold to follow the fish",  // S_PE_PUXA
+    "Casts: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- FR ----------------
   {
@@ -1492,6 +1548,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "sert pour toute M\202ga-Gemme",  // S_MN_QUALQUER
     "Rien cette fois.",  // S_MN_NADA
     "SORTIR ?",  // S_MN_SAIR
+    "Touche le c\223t\202 attaqu\202 !",  // S_GD_HINT
+    "Bloqu\202 !",  // S_GD_BLOQ
+    "Parfait !",  // S_GD_PERF
+    "A\213e !",  // S_GD_AI
+    "Maintiens, l\203che au vert !",  // S_CR_HINT
+    "Sprint !",  // S_CR_PIQUE
+    "Rival battu !",  // S_CR_VENCEU
+    "Fatigu\202 !",  // S_CR_CANSOU
+    "Mauvais c\223t\202 !",  // S_GD_ERRO
+    "Le rival arrive avant !",  // S_CR_PERDEU
+    "Tape vite pour la briser !",  // S_QP_HINT
+    "Bris\202e !",  // S_QP_QUEBROU
+    "Pulv\202ris\202e !",  // S_QP_RAPIDO
+    "Tape le c\223t\202 en rythme !",  // S_FO_HINT
+    "Bien !",  // S_FO_BOM
+    "Hors rythme !",  // S_FO_ERROU
+    "Regarde et r\202p\212te !",  // S_CO_HINT
+    "Ton tour !",  // S_CO_SUA
+    "Mauvais ordre !",  // S_CO_ERROU
+    "C'est \207a !",  // S_CO_ISSO
+    "PECHE",  // S_AT_PESCA
+    "lance la ligne et p\210che des objets",  // S_AT_PESCA_SUB
+    "Touche l'eau pour lancer !",  // S_PE_LANCA
+    "Trop t\223t ! Il a fui.",  // S_PE_CEDO
+    "Il s'est \202chapp\202...",  // S_PE_ESCAPOU
+    "Attrap\202 !",  // S_PE_PEGOU
+    "Maintiens : suis le poisson",  // S_PE_PUXA
+    "Lancers : %u",  // S_PE_LANCES_FMT
   },
   // ---------------- DE ----------------
   // El aleman si lleva dieresis: la fuente 5x7 del firmware es una tabla CP437
@@ -1992,6 +2076,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "passt f\201r jeden Mega-Stein",  // S_MN_QUALQUER
     "Diesmal nichts.",  // S_MN_NADA
     "RAUS?",  // S_MN_SAIR
+    "Tippe die Angriffsseite!",  // S_GD_HINT
+    "Geblockt!",  // S_GD_BLOQ
+    "Perfekt!",  // S_GD_PERF
+    "Autsch!",  // S_GD_AI
+    "Halten, auf Gr\201n los!",  // S_CR_HINT
+    "Sprint!",  // S_CR_PIQUE
+    "Rivale besiegt!",  // S_CR_VENCEU
+    "M\201de!",  // S_CR_CANSOU
+    "Falsche Seite!",  // S_GD_ERRO
+    "Der Rivale war schneller!",  // S_CR_PERDEU
+    "Tippe schnell!",  // S_QP_HINT
+    "Zerschlagen!",  // S_QP_QUEBROU
+    "Zermalmt!",  // S_QP_RAPIDO
+    "Seite im Takt tippen!",  // S_FO_HINT
+    "Gut!",  // S_FO_BOM
+    "Aus dem Takt!",  // S_FO_ERROU
+    "Schau und wiederhole!",  // S_CO_HINT
+    "Du bist dran!",  // S_CO_SUA
+    "Falsche Reihenfolge!",  // S_CO_ERROU
+    "Genau!",  // S_CO_ISSO
+    "ANGELN",  // S_AT_PESCA
+    "Angel auswerfen, Items fangen",  // S_AT_PESCA_SUB
+    "Tippe aufs Wasser zum Werfen!",  // S_PE_LANCA
+    "Zu fr\201h! Verscheucht.",  // S_PE_CEDO
+    "Entwischt...",  // S_PE_ESCAPOU
+    "Gefangen!",  // S_PE_PEGOU
+    "Halten: folge dem Fisch",  // S_PE_PUXA
+    "W\201rfe: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- IT ----------------
   {
@@ -2487,6 +2599,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "vale per ogni megapietra",  // S_MN_QUALQUER
     "Niente stavolta.",  // S_MN_NADA
     "ESCI?",  // S_MN_SAIR
+    "Tocca il lato giusto!",  // S_GD_HINT
+    "Parato!",  // S_GD_BLOQ
+    "Perfetto!",  // S_GD_PERF
+    "Ahi!",  // S_GD_AI
+    "Tieni e lascia sul verde!",  // S_CR_HINT
+    "Scatto!",  // S_CR_PIQUE
+    "Rivale battuto!",  // S_CR_VENCEU
+    "Stanco!",  // S_CR_CANSOU
+    "Lato sbagliato!",  // S_GD_ERRO
+    "Il rivale arriva prima!",  // S_CR_PERDEU
+    "Tocca veloce e rompila!",  // S_QP_HINT
+    "Rotta!",  // S_QP_QUEBROU
+    "Polverizzata!",  // S_QP_RAPIDO
+    "Tocca il lato a tempo!",  // S_FO_HINT
+    "Bene!",  // S_FO_BOM
+    "Fuori tempo!",  // S_FO_ERROU
+    "Guarda e ripeti!",  // S_CO_HINT
+    "Tocca a te!",  // S_CO_SUA
+    "Ordine sbagliato!",  // S_CO_ERROU
+    "Esatto!",  // S_CO_ISSO
+    "PESCA",  // S_AT_PESCA
+    "lancia la lenza e pesca oggetti",  // S_AT_PESCA_SUB
+    "Tocca l'acqua per lanciare!",  // S_PE_LANCA
+    "Troppo presto! Si \212 spaventato.",  // S_PE_CEDO
+    "Scappato...",  // S_PE_ESCAPOU
+    "Preso!",  // S_PE_PEGOU
+    "Tieni premuto: segui il pesce",  // S_PE_PUXA
+    "Lanci: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- PT ----------------
   {
@@ -2979,6 +3119,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "serve para qualquer megapedra",  // S_MN_QUALQUER
     "Nada desta vez.",  // S_MN_NADA
     "SAIR?",  // S_MN_SAIR
+    "Toque o lado do ataque!",  // S_GD_HINT
+    "Bloqueou!",  // S_GD_BLOQ
+    "Perfeito!",  // S_GD_PERF
+    "Ai!",  // S_GD_AI
+    "Segure e solte no verde!",  // S_CR_HINT
+    "Arrancada!",  // S_CR_PIQUE
+    "Venceu o rival!",  // S_CR_VENCEU
+    "Cansou!",  // S_CR_CANSOU
+    "Lado errado!",  // S_GD_ERRO
+    "O rival chegou antes!",  // S_CR_PERDEU
+    "Toque r\240pido e quebre!",  // S_QP_HINT
+    "Quebrou!",  // S_QP_QUEBROU
+    "Esmagou!",  // S_QP_RAPIDO
+    "Toque o lado no ritmo!",  // S_FO_HINT
+    "Bom!",  // S_FO_BOM
+    "Perdeu o ritmo!",  // S_FO_ERROU
+    "Observe e repita!",  // S_CO_HINT
+    "Sua vez!",  // S_CO_SUA
+    "Ordem errada!",  // S_CO_ERROU
+    "Isso!",  // S_CO_ISSO
+    "PESCA",  // S_AT_PESCA
+    "lance a linha e pesque itens",  // S_AT_PESCA_SUB
+    "Toque na \240gua para lan\207ar!",  // S_PE_LANCA
+    "Cedo demais! Espantou.",  // S_PE_CEDO
+    "Escapou...",  // S_PE_ESCAPOU
+    "Pescou!",  // S_PE_PEGOU
+    "Segure: siga o peixe",  // S_PE_PUXA
+    "Lances: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- JA ----------------
   {
@@ -3497,6 +3665,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "どの メガストーンにも つかえる",  // S_MN_QUALQUER
     "なにも なかった。",  // S_MN_NADA
     "やめる？",  // S_MN_SAIR
+    "こうげきの ほうを タッチ！",  // S_GD_HINT
+    "ガード！",  // S_GD_BLOQ
+    "パーフェクト！",  // S_GD_PERF
+    "いたっ！",  // S_GD_AI
+    "おして みどりで はなす！",  // S_CR_HINT
+    "ダッシュ！",  // S_CR_PIQUE
+    "ライバルに かった！",  // S_CR_VENCEU
+    "つかれた！",  // S_CR_CANSOU
+    "ちがう ほうこう！",  // S_GD_ERRO
+    "ライバルが さきに ついた！",  // S_CR_PERDEU
+    "れんだして わろう！",  // S_QP_HINT
+    "われた！",  // S_QP_QUEBROU
+    "こなごな！",  // S_QP_RAPIDO
+    "リズムに あわせて タッチ！",  // S_FO_HINT
+    "グッド！",  // S_FO_BOM
+    "リズムが ずれた！",  // S_FO_ERROU
+    "おぼえて くりかえそう！",  // S_CO_HINT
+    "きみの ばん！",  // S_CO_SUA
+    "じゅんばんが ちがう！",  // S_CO_ERROU
+    "そのとおり！",  // S_CO_ISSO
+    "つり",  // S_AT_PESCA
+    "いとを なげて どうぐを つろう",  // S_AT_PESCA_SUB
+    "みずを タッチして なげよう！",  // S_PE_LANCA
+    "はやすぎ！ にげちゃった",  // S_PE_CEDO
+    "にげられた...",  // S_PE_ESCAPOU
+    "つれた！",  // S_PE_PEGOU
+    "おしつづけて さかなを おえ",  // S_PE_PUXA
+    "のこり: %u かい",  // S_PE_LANCES_FMT
   },
   // ---------------- KO ----------------
   // Los especificadores van en el MISMO ORDEN que en la fila inglesa aunque
@@ -3997,6 +4193,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "모든 메가스톤에 쓸 수 있다",  // S_MN_QUALQUER
     "이번엔 없다.",  // S_MN_NADA
     "그만?",  // S_MN_SAIR
+    "공격 오는 쪽을 터치!",  // S_GD_HINT
+    "막았다!",  // S_GD_BLOQ
+    "완벽!",  // S_GD_PERF
+    "아야!",  // S_GD_AI
+    "누르고 초록에서 떼!",  // S_CR_HINT
+    "대시!",  // S_CR_PIQUE
+    "라이벌을 이겼다!",  // S_CR_VENCEU
+    "지쳤다!",  // S_CR_CANSOU
+    "반대쪽이야!",  // S_GD_ERRO
+    "라이벌이 먼저 도착!",  // S_CR_PERDEU
+    "연타해서 부숴라!",  // S_QP_HINT
+    "부쉈다!",  // S_QP_QUEBROU
+    "산산조각!",  // S_QP_RAPIDO
+    "박자에 맞춰 터치!",  // S_FO_HINT
+    "좋아!",  // S_FO_BOM
+    "박자를 놓쳤다!",  // S_FO_ERROU
+    "보고 따라 하자!",  // S_CO_HINT
+    "네 차례!",  // S_CO_SUA
+    "순서가 틀렸다!",  // S_CO_ERROU
+    "바로 그거야!",  // S_CO_ISSO
+    "낚시",  // S_AT_PESCA
+    "낚싯줄을 던져 도구를 낚자",  // S_AT_PESCA_SUB
+    "물을 터치해서 던지자!",  // S_PE_LANCA
+    "너무 빨라! 도망갔다",  // S_PE_CEDO
+    "놓쳤다...",  // S_PE_ESCAPOU
+    "낚았다!",  // S_PE_PEGOU
+    "누르고 물고기를 따라가",  // S_PE_PUXA
+    "남은 횟수: %u",  // S_PE_LANCES_FMT
   },
   // ---------------- RU ----------------
   // CP866 (cirilico): tools/gen_cirilico.py + printT. Fonte: _claude_scratch/ru/ui_ru.py
@@ -4585,6 +4809,34 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "\257\256\244\345\256\244\250\342 \253\356\241\256\254\343 \254\245\243\240-\252\240\254\255\356",  // S_MN_QUALQUER
     "\202 \355\342\256\342 \340\240\247 \255\250\347\245\243\256.",  // S_MN_NADA
     "\202\233\211\222\210?",  // S_MN_SAIR
+    "\206\254\250, \256\342\252\343\244\240 \240\342\240\252\240!",  // S_GD_HINT
+    "\201\253\256\252!",  // S_GD_BLOQ
+    "\210\244\245\240\253\354\255\256!",  // S_GD_PERF
+    "\216\251!",  // S_GD_AI
+    "\206\254\250 \250 \256\342\257\343\341\342\250 \242 \247\245\253\361\255\256\254!",  // S_CR_HINT
+    "\220\353\242\256\252!",  // S_CR_PIQUE
+    "\221\256\257\245\340\255\250\252 \257\256\247\240\244\250!",  // S_CR_VENCEU
+    "\223\341\342\240\253!",  // S_CR_CANSOU
+    "\215\245 \342\240 \341\342\256\340\256\255\240!",  // S_GD_ERRO
+    "\221\256\257\245\340\255\250\252 \257\340\250\350\361\253 \257\245\340\242\353\254!",  // S_CR_PERDEU
+    "\206\254\250 \241\353\341\342\340\256 \250 \340\240\247\241\245\251!",  // S_QP_HINT
+    "\220\240\247\241\250\342\240!",  // S_QP_QUEBROU
+    "\202\244\340\245\241\245\247\243\250!",  // S_QP_RAPIDO
+    "\206\254\250 \242 \342\240\252\342!",  // S_FO_HINT
+    "\225\256\340\256\350\256!",  // S_FO_BOM
+    "\214\250\254\256 \342\240\252\342\240!",  // S_FO_ERROU
+    "\221\254\256\342\340\250 \250 \257\256\242\342\256\340\357\251!",  // S_CO_HINT
+    "\222\242\256\251 \345\256\244!",  // S_CO_SUA
+    "\215\245 \342\256\342 \257\256\340\357\244\256\252!",  // S_CO_ERROU
+    "\202\245\340\255\256!",  // S_CO_ISSO
+    "\220\233\201\200\213\212\200",  // S_AT_PESCA
+    "\247\240\252\250\255\354 \343\244\256\347\252\343 \250 \253\256\242\250 \242\245\351\250",  // S_AT_PESCA_SUB
+    "\212\256\341\255\250\341\354 \242\256\244\353, \347\342\256\241\353 \247\240\252\250\255\343\342\354!",  // S_PE_LANCA
+    "\220\240\255\256! \221\257\343\243\255\343\253.",  // S_PE_CEDO
+    "\223\350\253\240...",  // S_PE_ESCAPOU
+    "\217\256\251\254\240\253!",  // S_PE_PEGOU
+    "\204\245\340\246\250: \341\253\245\244\250 \247\240 \340\353\241\256\251",  // S_PE_PUXA
+    "\207\240\241\340\256\341\353: %u",  // S_PE_LANCES_FMT
   },
 };
 
