@@ -63,6 +63,7 @@ TEST(atu86, versoes_e_caminhos) {
   CHECK(atuComparaVersao("1.53", "1.52") > 0);
   CHECK(atuComparaVersao("1.9", "1.53") < 0);    // numeros, nao texto
   CHECK(atuComparaVersao("2.0", "1.99") > 0);
+  CHECK(atuComparaVersao("2.01", "2.0") > 0);   // a v2.01 (leva 102) chega a quem tem a 2.0
   CHECK(atuComparaVersao("1.52", "1.52") == 0);
   CHECK(atuComparaVersao("1.52.1", "1.52") > 0);
   for (const char *ok : { "/anim/a123.bin", "/mons/p001.bin", "/fx/fx.bin", "/snd/golpes.txt", "/por/x/y.bin" })

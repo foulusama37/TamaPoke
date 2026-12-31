@@ -811,6 +811,7 @@ bool atuTrabalhoAcabou(AtuRes *r) {
 #include <esp_heap_caps.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
+#include <mbedtls/platform.h>
 
 // Os certificados raiz que o nucleo ja traz (o pacote "full" do IDF):
 // conferimos de verdade o github.com, sem guardar certificado nosso que
@@ -1038,6 +1039,22 @@ static void marcaBoa() {
   if (st == ESP_OTA_IMG_VALID) apagaOutro(rod);
 }
 
+// O nucleo vem com CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC: cada sessao TLS (uns
+// 40 KB) sai da RAM interna. Visto na placa nova em 2026-12-30: a checagem
+// do arranque levava o minimo do heap a 1,6 KB. A PSRAM tem megas sobrando;
+// a interna fica so de reserva. (O IDF aceita o TLS na PSRAM no S3: e a
+// opcao CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC, so que escolhida em tempo de
+// execucao.)
+static void *tlsCalloc(size_t n, size_t tam) {
+  void *p = heap_caps_calloc(n, tam, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(n, tam, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+static void tlsFree(void *p) { heap_caps_free(p); }
+static void tlsNaPsram() {
+  if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) == 0) return;   // placa sem PSRAM
+  mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);
+}
+
 #else
 // ================================================================ PC
 // A release e uma pasta: o nome do arquivo e o fim da URL.
@@ -1151,6 +1168,9 @@ void atuInicia(const char *versaoAtual, bool temSd) {
   gTemUltimo = false;
   gNova[0] = 0;
   gBytesNova = 0;
+#ifdef ESP_PLATFORM
+  tlsNaPsram();   // antes de qualquer conexao
+#endif
   atuChecaCabo();
   Preferences p;
   if (p.begin("atu", true)) {
